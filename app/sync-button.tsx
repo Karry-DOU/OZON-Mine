@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState, type ComponentProps, type ReactNode} from 'react';
+import {useEffect, useId, useRef, useState, type ComponentProps, type ReactNode} from 'react';
 import {Check, RefreshCw} from 'lucide-react';
 
 type Props = ComponentProps<'button'> & {
@@ -31,6 +31,7 @@ export function SyncButton({
   disabled,
   ...rest
 }: Props) {
+  const progressId = useId();
   const [phase, setPhase] = useState<'idle' | 'running' | 'done'>('idle');
   const [display, setDisplay] = useState(0);
   const [wasRunning, setWasRunning] = useState(false);
@@ -111,7 +112,7 @@ export function SyncButton({
       className={className ? `${className} sync-button` : 'sync-button'}
       disabled={disabled || running}
       aria-busy={running}
-      aria-description={numeric ? `同步进度 ${pct}%` : undefined}
+      aria-describedby={[rest["aria-describedby"], numeric && progressId].filter(Boolean).join(" ") || undefined}
       data-sync={phase}
     >
       <span className="sync-fill" aria-hidden="true" style={{transform: `scaleX(${phase === 'done' ? 1 : display})`}} />
@@ -127,9 +128,10 @@ export function SyncButton({
             </span>
           )}
           <span className="sync-text">{phase === 'done' ? '已同步' : (busyLabel ?? '同步中')}</span>
-          {numeric && <span className="sync-pct">{pct}%</span>}
+          {numeric && <span className="sync-pct" aria-hidden="true">{pct}%</span>}
         </span>
       )}
+      {numeric && <span hidden id={progressId}>同步进度 {pct}%</span>}
     </button>
   );
 }

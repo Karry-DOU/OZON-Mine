@@ -88,7 +88,7 @@ const Compare=(()=>{
  const rangeTitle=s=>mode==='week'?weekCode(s)+'（'+s+' 至 '+end(s)+'）':s.slice(0,7);
  const label=s=>mode==='week'&&weekCode(s)!=='未配置编号'?weekCode(s):rangeTitle(s);
  const filter={project:'',sub:'',product:''};
- let editVer,returnIssues=[],adLast=null,liveStock=true,liveStamp='',fxBusy=false,fxMonth='',fxNotice='';
+ let editVer,returnIssues=[],liveStock=true,liveStamp='',fxBusy=false,fxMonth='',fxNotice='';
  function business(){
    if(typeof reportRoot!=='undefined')return;
    const bar=el('biz');if(!bar)return;
@@ -249,7 +249,7 @@ const Compare=(()=>{
      // Commit the matching labels and numbers in a single paint.
      if(html)region.innerHTML=html;
      if(data.reportVersion!==expected)throw Error('报表版本已变化，请刷新');
-     editVer=data.editVer;columns=data.periods;returnIssues=data.unresolved||[];last=data.latest;adLast=data.adLast;paint();enterContent(el('modules'))
+     editVer=data.editVer;columns=data.periods;returnIssues=data.unresolved||[];last=data.latest;paint();enterContent(el('modules'))
    }catch(e){
      if(active()&&region.isConnected&&requestId===id){
        if(html)region.innerHTML=html;
@@ -1095,8 +1095,8 @@ const Compare=(()=>{
 
 // Shared root and authenticated transport. No global handlers or executable HTML attributes.
 function mountManagement(initial,openRoute,notifyRegistry,onVersion,signal,upload){
- let X,page=initial,centerTab=2,seq=0;
- const center=()=>[2,3,4].includes(page),analysis=()=>false;
+ let X,page=initial,seq=0;
+ const center=()=>[2,3,4].includes(page);
  const fetch=reportRequest,icon=()=>'',sendView=notifyRegistry;
  const warn=v=>'<div class="warn" role="alert">'+esc(v)+'</div>';
  const card=(title,html)=>'<section class="box"><h2>'+esc(title)+'</h2>'+html+'</section>';
@@ -1108,7 +1108,7 @@ function mountManagement(initial,openRoute,notifyRegistry,onVersion,signal,uploa
  modal.querySelector('button').onclick=()=>modal.close();
  modal.addEventListener('close',()=>inside.replaceChildren());
  function navigate(i){
-  if([2,3,4].includes(i)&&center()){if(page!==i){page=centerTab=i;draw()}return}
+  if([2,3,4].includes(i)&&center()){if(page!==i){page=i;draw()}return}
   openRoute(i)
  }
  function frame(){
@@ -1127,7 +1127,7 @@ function mountManagement(initial,openRoute,notifyRegistry,onVersion,signal,uploa
  if(page==2){
  const asRows=v=>Array.isArray(v)?v:v&&typeof v==='object'?Object.values(v):[];
  const latest=asRows(X.api?.latest).filter(r=>Array.isArray(r)&&r.length>=4).map(([s,k,t,b])=>[s,k,t,asRows(b).filter(v=>v&&typeof v==='object')]);
- h+='<article>'+card('后台同步 · 最新快照独立于历史报表',latest.length?table('店铺 类型 最近成功 记录数',latest.map(([s,k,t,b])=>[s,k,t,Object.keys(b).length])):'尚无成功记录 · 国际在途未知')+'</article>'+card('同步失败记录',table('来源 类型 时间 原因',asRows(X.api?.errors).filter(Array.isArray)))+card('仓库快照 · 国际在途未知',table('店铺 SKU 仓库 可用 在途字段 供货字段',latest.filter(r=>r[1]=='库存'&&(!scope.value||r[0]==scope.value)).flatMap(([s,k,t,b])=>b.map(v=>[s,v.sku,v.warehouse_id,v.available_stock_count,v.transit_stock_count,v.supply_stock_count]))))+card('退货状态 · 待核实',table('店铺 SKU 件数 状态 变更时间',latest.filter(r=>r[1]=='退货'&&(!scope.value||r[0]==scope.value)).flatMap(([s,k,t,b])=>b.map(v=>[s,v.sku,v.quantity,v.status,v.date]))))}
+ h+='<article>'+card('后台同步 · 最新快照独立于历史报表',latest.length?table('店铺 类型 最近成功 记录数',latest.map(([s,k,t,b])=>[s,k,t,Object.keys(b).length])):'尚无成功记录 · 国际在途未知')+'</article>'+card('同步失败记录',table('来源 类型 时间 原因',asRows(X.api?.errors).filter(Array.isArray)))+card('仓库快照 · 国际在途未知',table('店铺 SKU 仓库 可用 在途字段 供货字段',latest.filter(r=>r[1]=='库存'&&(!scope.value||r[0]==scope.value)).flatMap(([s,,,b])=>b.map(v=>[s,v.sku,v.warehouse_id,v.available_stock_count,v.transit_stock_count,v.supply_stock_count]))))+card('退货状态 · 待核实',table('店铺 SKU 件数 状态 变更时间',latest.filter(r=>r[1]=='退货'&&(!scope.value||r[0]==scope.value)).flatMap(([s,,,b])=>b.map(v=>[s,v.sku,v.quantity,v.status,v.date]))))}
  if(page==2)h=DataCenter.summary()+'<details class="dc-fold"><summary>对账明细与快照</summary>'+h+'</details>';
  if(page==3)h=DataCenter.form();
  else if(page==4) h=DataCenter.history()+card('版本记录 · UTC',X.versions.map(v=>'<div class=pair>#'+v[0]+'　'+esc(v[1])+'　'+esc(v[2])+'　<a href="/api/report/audit?version='+v[0]+'" target="_blank" rel="noopener">动态核对</a>'+(v[0]==X.ver?'　当前':'<button data-command="undo('+v[0]+')">恢复此版本</button>')+'</div>').join(''))+'<article>'+card('最近操作',table('时间 事件',X.events))+'</article>'
@@ -1206,12 +1206,6 @@ function editStore(i,ad=false){
  catch(e){if(el('storeError'))el('storeError').textContent=e.message}
  finally{form.elements.api_key.value='';btn.disabled=false;data.delete('api_key');data.delete('client_id')}
  }
-}
-async function testStore(i,button,ad=false){
- const data=new FormData();data.set('op',ad?'perf-test':'test');data.set('name',storeList[i].name);
- button.disabled=true;button.textContent='测试中…';
- try{storeList=await storeApi(data);showStores()}
- catch(e){showStores(e.message)}
 }
 function removeStore(i,ad=false,del=false){
  const name=storeList[i].name;
@@ -1368,7 +1362,7 @@ const DataCenter=(()=>{
   }
   function form(){
     stage=null;
-    queueMicrotask(()=>{Coverage.describe();watch(true);lastUpload()});
+    queueMicrotask(()=>{Coverage.describe();lastUpload()});
     const {today}=X.publication;
     let next=X.publication.next || {start:today,end:today};
     if(next.start>today){
@@ -1385,27 +1379,22 @@ const DataCenter=(()=>{
       <p id="dc-status" role="status">${X.publication.end?'当前版本截止 '+esc(X.publication.end):''}</p>
       <div id="updateTask" aria-live="polite"></div><details class="dc-fold" id="dc-more"><summary>上传原始报表</summary>
       <div id="dc-last" hidden><button type="button" id="dc-reread">重新读取上次上传</button><span></span></div>
-      <p id="dc-manual-note" class="dc-note" hidden>可独立选日期、上传和预览。API 更新后按新版本确认写入。</p>
       <div id="dc-file-progress" role="status" hidden><progress aria-label="报表上传进度" max="100"></progress> <span></span></div>
       <div class="row"><input type="file" aria-label="来源文件" name="file" multiple required accept=".xlsx,.csv"><button id="dc-read" class="primary">读取并核对</button></div>
       ${X.hasBase?'':'<label>W51 母版<input type="file" id="dc-base" accept=".xlsx"></label>'}</details>
       </form></section><div id="dc-stage"></div>`;
   }
-  let timer=0,monitor=0,posting=false,apiBusy=false,seenRun=null;
   function syncWriteButton(){
     const btn=el('dc-confirm');
     if(!btn||btn.dataset.saving)return;
     const stale=planToken&&Number(btn.dataset.base)<Number(btn.dataset.latest||0);
-    btn.disabled=apiBusy;
-    btn.textContent=apiBusy?'等待 API 批次写入':stale?'按新版本重新预览':btn.dataset.label
+    btn.disabled=false;
+    btn.textContent=stale?'按新版本重新预览':btn.dataset.label
   }
-  function busyJob(flag){
-    apiBusy=flag;
-    reportRoot.querySelectorAll('#dc-upload [data-run]').forEach(b=>b.disabled=flag||loading);
+  function updateUploadControls(){
+    reportRoot.querySelectorAll('#dc-upload [data-run]').forEach(b=>b.disabled=loading);
     reportRoot.querySelectorAll('#cover-span').forEach(s=>s.parentElement.querySelectorAll('[data-run]').forEach(b=>b.disabled=loading));
     if(el('dc-reread'))el('dc-reread').disabled=loading;
-    const msg=el('dc-manual-note');
-    if(msg)msg.hidden=!flag;
     syncWriteButton()
   }
   function problems(errors){
@@ -1421,121 +1410,14 @@ const DataCenter=(()=>{
     if(/SKU|历史成本|毛利润/.test(text))h+='<button type="button" data-command="DataCenter.download(\'current\',this)">导出云端账本</button>';
     return h
   }
-  function paused(box,job){
-    const type={all:'销售、退货和广告',seller:'销售与退货',ads:'广告'}[job.kind];
-    const reason=job.feesReady?'计费映射已补齐，待重新校验':job.msg;
-    const options=job.canResume?
-      '<button type="button" data-run class="primary" data-op="retry">继续覆盖并核查</button><button data-run type="button" data-op="adjust">调整来源与范围</button>':'';
-    const title=job.superseded?'旧批次已有新版数据':'同步暂停';
-    const links=job.superseded?'':repairLinks([job.msg,...(job.problems||[])].join(' '),job.feesReady);
-    const remaining=(job.problems||[]).filter(x=>!job.feesReady||!x.includes('计费类型未匹配'));
-    const detail=(remaining.length>1||job.feesReady||remaining[0]?.length>210)?problems(remaining):'';
-    box.innerHTML='<section class="dc-repair"><div class="dc-repair-title"><strong>'+title+'</strong><span>'+esc(type+' · '+job.start+' 至 '+job.end)+'</span></div>'+
-      (job.superseded?fold('查看之前的报错',note(reason)):note(reason)+detail)+
-      '<div class="row">'+links+options+'<button type="button" data-run data-op="fresh">重新拉取原日期</button><button type="button" data-run data-op="upload">上传更正报表</button></div>'+
-      '<div role="status" class="dc-feedback"></div></section>'+
-      (job.steps?.length?fold('分店进度',table('店铺与来源 状态',job.steps)):'');
-    const info=box.querySelector('.dc-feedback');
-    const dates=()=>Coverage.set(job.start,job.end);
-    for(const btn of box.querySelectorAll('[data-op]'))btn.onclick=async()=>{
-      if(posting||loading)return;
-      const op=btn.dataset.op;
-      if(op==='fresh')return startJob(job.kind,job);
-      if(op==='upload'&&(!job.canResume||stage?.repair)){
-        if(stage&&!stage.repair&&!confirm('切换至原批次日期，当前未保存预览将清除。继续？'))return;
-        if(!stage?.repair)reset({target:{name:'date'}});
-        dates();el('dc-more').open=true;el('dc-upload').querySelector('[name=file]').focus();return
-      }
-      if(op==='retry'&&stage&&!confirm('继续校验将使用原始缓存，不含下方调整。要保留调整，请取消并使用「预览写入差异」。继续？'))return;
-      if(op==='retry'&&!confirm(job.start+' 至 '+job.end+' · '+type+'\n使用原批次覆盖母版与网页后再核查，不会重新请求 Ozon。'))return;
-      clearTimeout(timer);++monitor;posting=true;busyJob(true);
-      const body=new FormData();body.set('csrf',csrf);body.set('run',job.run);body.set('head',job.head);
-      info.textContent=op!=='retry'?'正在恢复已读取的来源…':'正在恢复校验…';
-      try{
-        if(op!=='retry'){
-          const draft=await act('repair-stage',body);
-          if(!box.isConnected)return;
-          render(draft);info.textContent='已恢复原批次，可补传更正报表或调整下方范围。';
-          el('dc-more').scrollIntoView({block:'start'});
-          if(op==='upload')el('dc-upload').querySelector('[name=file]').focus();
-          return
-        }
-        const res=await fetch('/update/resume',{method:'POST',body});
-        if(res.redirected)return location.reload();
-        const result=await res.json();
-        if(!res.ok)throw Error(result.error||'未能恢复，请刷新后重试');
-        if(box.isConnected){dates();stage=null;el('dc-stage').replaceChildren();el('dc-more').open=false}
-        posting=false;watch()
-      }catch(err){info.textContent=err.message}
-      finally{posting=false;busyJob(false)}
-    }
-  }
-
   async function startJob(kind,previous=null){
-    if(loading||posting)return;
+    if(loading)return;
     const a=previous?.start||el('dc-start').value,b=previous?.end||el('dc-end').value;
     if(!a||!b||b<a||b>X.publication.today){el('dc-status').textContent='请检查日期，结束日不能晚于今天';return}
     const what={seller:'销售与退货',ads:'广告',all:'销售、退货和广告'}[kind];
     if(!confirm(a+' 至 '+b+' · '+what+'\n从 Ozon 读取并覆盖，更新后核查。可回退至 #'+X.ver+'。'+(kind==='seller'?'':'\n周、月推广按累计报表更新，更晚的快照保留。')))return;
     Coverage.set(a,b);
     window.dispatchEvent(new CustomEvent('ozon:report',{detail:{kind,start:a,end:b}}));
-  }
-  function meter(box,job){
-    const p=job.progress;
-    if(!p)return;
-    let root=box.querySelector('.batchProgress');
-    if(!root){
-      root=document.createElement('section');
-      root.className='batchProgress';
-      root.innerHTML='<div class="bp-head"><strong></strong><b></b></div><div class="bp-track" role="progressbar" aria-label="覆盖更新进度" aria-valuemin="0" aria-valuemax="100"><i></i></div>'+
-        '<div class="bp-road"><span>读取</span><span>合并</span><span>覆盖</span><span>刷新透视表</span><span>核查</span></div>'+
-        '<div class="bp-stats"></div><div class="bp-wait"></div>';
-      box.prepend(root)
-    }
-    const paused=job.state==='failed',finished=job.state==='done',phase=[0,1,2,2,2,3,4,5][p.index];
-    root.classList.toggle('halted',paused);
-    root.classList.toggle('complete',finished);
-    root.querySelector('strong').textContent=paused?'更新暂停':finished?(job.reviewState==='issues'?'覆盖完成 · 有待核查项':'覆盖完成'):p.phase;
-    root.querySelector('b').textContent=p.percent+'%';
-    const track=root.querySelector('.bp-track');
-    track.setAttribute('aria-valuenow',p.percent);
-    track.firstElementChild.style.transform='scaleX('+(p.percent/100)+')';
-    root.querySelectorAll('.bp-road span').forEach((node,i)=>{
-      node.classList.toggle('is-current',i===phase);
-      node.classList.toggle('is-past',i<phase)
-    });
-    const progress=[job.start+' 至 '+job.end,'已完成 '+(p.finishedSections??(p.done===p.total?p.sections:p.section-1))+' / '+p.sections+' 段','已处理 '+p.done+' / '+p.total+' 份报表'];
-    if(p.errors)progress.push(p.errors+' 份异常');
-    root.querySelector('.bp-stats').textContent=progress.join('　');
-    const waits=(job.steps||[]).filter(([key,msg])=>/重试|排队|限流/.test(msg));
-    root.querySelector('.bp-wait').textContent=p.index===0&&waits.length?waits.map(row=>row.join(' · ')).join('\n'):'';
-    root.querySelector('.bp-wait').style.whiteSpace='pre-line';
-  }
-
-  function showTask(box,job,ongoing){
-    if(job.state==='failed'){paused(box,job);meter(box,job);return}
-    if(ongoing&&seenRun!==job.run&&!loading&&!stage&&!el('dc-more')?.open)Coverage.set(job.start,job.end);
-    seenRun=job.run;
-    if(!job.progress){
-      box.innerHTML=note(job.msg)+(job.steps?.length?fold('分店进度',table('店铺与来源 状态',job.steps)):'' );
-      return
-    }
-    if(box.dataset.job!==job.run||!box.querySelector('.batchProgress')){
-      box.replaceChildren();box.dataset.job=job.run;
-      meter(box,job);
-      box.insertAdjacentHTML('beforeend','<div class="batchResult"></div>'+fold('分店进度','<div class="bp-shops"></div>'))
-    }else meter(box,job);
-    box.querySelector('.batchResult').textContent=job.state==='done'?job.msg:'';
-    const shops=box.querySelector('.bp-shops');
-    const rows=job.steps.filter(([k])=>k!=='覆盖进度');
-    shops.closest('details').hidden=!rows.length;
-    if(shops.dataset.last!==JSON.stringify(rows)){
-      shops.dataset.last=JSON.stringify(rows);
-      shops.innerHTML=table('店铺与来源 状态',rows)
-    }
-  }
-
-  async function watch(initial=false){
   }
   function reset(e){
     Coverage.describe();
@@ -1578,7 +1460,7 @@ const DataCenter=(()=>{
       wrap.querySelector('span').textContent=saved.name+(saved.count>1?' 等 '+saved.count+' 份':'');
       wrap.querySelector('button').onclick=()=>{
         const form=el('dc-upload');
-        if(loading||posting)return;
+        if(loading)return;
         form.querySelector('[name=file]').value='';
         stage=null;
         read({target:form,preventDefault(){}},saved.ref)
@@ -1587,9 +1469,9 @@ const DataCenter=(()=>{
   }
   async function read(e,ref=null){
     e.preventDefault();const origin=e.target;
-    if(loading||posting)return;
+    if(loading)return;
     if(stage?.repair&&!confirm('更正报表将替换同类来源，财务仅替换对应店铺。请确认已选齐该范围的完整报表。'))return;
-    loading=true;busyJob(apiBusy);el('dc-read').disabled=true;if(!stage?.repair)el('dc-stage').replaceChildren();
+    loading=true;updateUploadControls();el('dc-read').disabled=true;if(!stage?.repair)el('dc-stage').replaceChildren();
     el('dc-status').textContent='';
     const data=new FormData(origin);data.set('start',el('dc-start').value);data.set('end',el('dc-end').value);
     origin.querySelectorAll('input').forEach(input=>input.disabled=true);
@@ -1602,7 +1484,7 @@ const DataCenter=(()=>{
       target.insertAdjacentHTML('beforeend',repairLinks(err.message)+problems(err.problems));
       el('dc-more').open=true
     }}
-    finally{loading=false;origin.querySelectorAll('input,#dc-read').forEach(input=>input.disabled=false);busyJob(apiBusy)}
+    finally{loading=false;origin.querySelectorAll('input,#dc-read').forEach(input=>input.disabled=false);updateUploadControls()}
   }
   async function resume(id,btn){
     btn.disabled=true;
@@ -1620,7 +1502,6 @@ const DataCenter=(()=>{
     el('adFetch').textContent='仅覆盖广告';
     const sources=a.sources,exists=j=>sources.some(s=>s.j===j&&s.valid&&s.covered!==0);
     const unavailable=j=>a.blocked.includes(j);
-    const enabled=j=>exists(j)&&!unavailable(j);
     const options=(j,title,extra='')=>exists(j)?`<div class="dc-block">${check('dc-b'+j,title,unavailable(j))}${unavailable(j)?note('存在异常，已暂停该区域。'):extra}</div>`:'';
     const dates=sources.filter(s=>s.j===0&&s.valid).map(s=>s.period).flat().sort();
     let h=(a.repair?note('补传会替换同类来源，财务按店铺替换。未勾选的区域保留原值。'):'')+exceptions(a)+card('来源核对 · '+a.issue+' · '+a.week,
@@ -1730,7 +1611,6 @@ const DataCenter=(()=>{
     }catch(e){if(status)status.textContent=e.message;else alert(e.message)}finally{btn.disabled=false}
   }
   async function save(btn){
-    if(apiBusy)return;
     if(Number(btn.dataset.base)<Number(btn.dataset.latest||0)){
       modal.close();return preview(el('dc-stage').querySelector('.dc-footer button'))
     }
@@ -1746,7 +1626,7 @@ const DataCenter=(()=>{
       }}
     catch(e){delete btn.dataset.saving;btn.disabled=false;btn.textContent='重试写入';alert(e.message)}
   }
-  return {startJob,watch,reset,form,history,summary,read,resume,preview,save,download}
+  return {startJob,reset,form,history,summary,read,resume,preview,save,download}
 })();
 
 
@@ -1934,7 +1814,7 @@ const FeeSettings=(()=>{
   else if(e.target===scope)draw();
   else if(e.target.closest('#adminFilters'))loadData()
  });
- tabs.innerHTML=['对账','数据导入','历史批次'].map((t,i)=>'<button role="tab" type="button">'+t+'</button>').join('');
+ tabs.innerHTML=['对账','数据导入','历史批次'].map(t=>'<button role="tab" type="button">'+t+'</button>').join('');
  tabs.onclick=e=>{const b=e.target.closest('button');if(b&&X)navigate(2+[...tabs.children].indexOf(b))};
  tabs.onkeydown=e=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)||!X)return;
@@ -1947,7 +1827,6 @@ const FeeSettings=(()=>{
  main.textContent='正在读取…';
  loadData().then(()=>{
    if(!X||signal.aborted)return;
-   if(page!==3&&center())DataCenter.watch(true);
    if(page===3&&upload){
     for(const k of ['start','end']){
       const input=el('dc-'+k);

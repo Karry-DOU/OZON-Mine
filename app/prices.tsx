@@ -6,7 +6,6 @@ import {SyncButton} from './sync-button';
 import {FilterSelect} from './filter-select';
 import {SkuCategoryFilter,useSkuCategories} from './sku-category-context';
 import {LiquidButton} from './liquid-controls';
-import {PriceAlertSummary} from './price-alert-summary';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {BulkPriceActions} from './bulk-price-actions';
 import type {PricePick} from '../lib/price-update';
@@ -14,7 +13,7 @@ import {PromoPrice} from './promo-price';
 import {RefreshCw} from 'lucide-react';
 import {runPriceSync} from './price-sync-client';
 import {PriceRequestStats} from './price-request-stats';
-import {projection,defaultAlertPercent,type PriceRow} from '../lib/pricing';
+import {projection,type PriceRow} from '../lib/pricing';
 import {amountsFor,type FeeRecord} from '../lib/profit';
 import {FeeDialog,ProfitValue,SimpleSummary} from './price-fees';
 import {DiscountHistory,SheetDetail,SheetProfitValue} from './sheet-analysis';
@@ -176,7 +175,7 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
   const lifecycle=useRef<AbortController|null>(null);
   const syncing=useRef(false);
   const checking=useRef(false);
-  const [syncDone,setSyncDone]=useState(false),[checkDone,setCheckDone]=useState(false);
+  const [checkDone,setCheckDone]=useState(false);
   const [checkingOffer,setCheckingOffer]=useState<string>();
   const [rechecking,setRechecking]=useState(false);
   const [syncProblem,setSyncProblem]=useState<{detail:string;limited:boolean;retryAt?:string}|null>(null);
@@ -189,24 +188,23 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
   const [picked,setPicked]=useState(new Set<string>());
   const [manufacturerEditing,setManufacturerEditing]=useState<{offer:string;amount:number|null}[]|null>(null);
   const [message,setMessage]=useState('');
-  async function api<T=View>(body?:Record<string,unknown>,signal=lifecycle.current?.signal){
+  const api=useCallback(async function request<T=View>(body?:Record<string,unknown>,signal=lifecycle.current?.signal){
     const response=await fetch('/api/prices?id='+encodeURIComponent(id),{signal,cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,id})}:{})});
     const value=await response.json() as T & {error?:string;rateLimited?:boolean;retryAt?:string};
     if(!response.ok)throw Object.assign(new Error(value.error||'价格请求失败'),{limited:response.status===429||value.rateLimited,retryAt:value.retryAt});
     return value;
-  }
+  },[id]);
   const targetWriter=useRef<ReturnType<typeof targetSettingWriter>|null>(null);
   async function sync(force=false,signal=lifecycle.current?.signal){
     if(!signal||signal.aborted||syncing.current)return;
     syncing.current=true;
-    setBusy(true);setSyncDone(false);setError('');setMessage('');setSyncProblem(null);
+    setBusy(true);setError('');setMessage('');setSyncProblem(null);
     try{
       const result=await runPriceSync(id,force,signal,body=>api(body,signal),navigator.locks);
       const view:View=await api(undefined,signal);
       setData(view);
       const success=!result.pending&&!result.error&&!result.rateLimited&&view.syncState==='ok';
       if(force&&success)setMessage('已更新 API 返回的价格');
-      setSyncDone(success);
       if(result.error||result.rateLimited)setSyncProblem({limited:!!result.rateLimited,detail:result.error??'',retryAt:result.retryAt});
       window.dispatchEvent(new CustomEvent('kroom:price-reconciled',{detail:{id}}));
     }catch(cause){const e=cause as Error & {limited?:boolean;retryAt?:string};if(!signal.aborted)setSyncProblem({limited:!!e.limited,detail:e.message,retryAt:e.retryAt});}finally{syncing.current=false;if(!signal.aborted)setBusy(false);}
@@ -238,12 +236,12 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
     };
     window.addEventListener('storage',costsChanged);
     return ()=>{control.abort();window.removeEventListener('storage',costsChanged);};
-  },[id]);
+  },[api]);
   const priceStatuses=new Map(data?.priceUpdates?.map(p=>[p.offer,p]));
-  const targets=new Map(data?.targets.map(t=>[t.offer,t]));
+  const targets=useMemo(()=>new Map(data?.targets.map(t=>[t.offer,t])),[data?.targets]);
   const manufacturerPrices=new Map(data?.manufacturerPrices?.map(t=>[t.offer,t]));
   const costs=new Map(data?.costs?.map(c=>[c.offer,c]));
-  const rows=(data?.snapshot?.rows??[]).filter(row=>!matches||matches({storeId:id,offer:row.offer,skus:skusByOffer.get(row.offer)}));
+  const rows=useMemo(()=>(data?.snapshot?.rows??[]).filter(row=>!matches||matches({storeId:id,offer:row.offer,skus:skusByOffer.get(row.offer)})),[data?.snapshot?.rows,matches,id,skusByOffer]);
   const models=new Map(data?.models?.map(m=>[m.offer,m]));
   const focus=rows.find(r=>r.offer===detailOffer);
   async function updateManufacturerPrices(records:ManufacturerChange[]){
@@ -259,14 +257,16 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
     });
     setMessage('已更新 '+records.length+' 个货号的厂家控价（仅作参考）');
   }
-  function targetValue(row:PriceRow){
+  const targetValue=useCallback((row:PriceRow)=>{
     const saved=targets.get(row.offer);
     return Number(drafts.get(row.offer)??(saved?.currency===row.siteCurrency?saved.amount:0))||null;
-  }
-  const categoryRows=category?rows.filter(row=>categories.matches(category,id,row.offer)):rows;
-  const needle=query.trim().toLowerCase();
-  const choices=categoryRows.filter(r=>!needle||r.offer.toLowerCase().includes(needle)||skusByOffer.get(r.offer)?.some(sku=>sku.toLowerCase().includes(needle)));
-  const filtered=choices.filter(r=>!product||r.offer===product);
+  },[drafts,targets]);
+  const choices=useMemo(()=>{
+    const categoryRows=category?rows.filter(row=>categories.matches(category,id,row.offer)):rows;
+    const needle=query.trim().toLowerCase();
+    return categoryRows.filter(r=>!needle||r.offer.toLowerCase().includes(needle)||skusByOffer.get(r.offer)?.some(sku=>sku.toLowerCase().includes(needle)));
+  },[category,rows,categories,id,query,skusByOffer]);
+  const filtered=useMemo(()=>choices.filter(r=>!product||r.offer===product),[choices,product]);
   const manufacturerChecked=rows.filter(row=>picked.has(row.offer)&&(row.siteCurrency==='RUB'||row.promoCurrency==='RUB'));
   const pageRows=filtered.slice(Math.max(0,start),Math.max(0,end));
   const [lastClear,setLastClear]=useState(clearVersion);
@@ -285,13 +285,13 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
         priceUpdates:[...(old.priceUpdates??[]).filter(r=>!affected.has(r.offer)),...value.priceUpdates]}:old);
     }).catch((e:Error)=>{if(!control.signal.aborted)setError(e.message);});
     return ()=>control.abort();
-  },[id,refreshOffers]);
+  },[api,refreshOffers]);
   useEffect(()=>{
     onSelection(id,filtered.filter(r=>picked.has(r.offer)).map(r=>{
       const target=targetValue(r);
       return {websiteAt:data?.siteAt,storeId:id,offer:r.offer,site:r.site,promo:r.promo,siteCurrency:r.siteCurrency,promoCurrency:r.promoCurrency,target,required:projection(r,target).required};
     }));
-  },[id,data,drafts,picked,onSelection,category,categories,scopeKey,query,product,matches]);
+  },[id,data?.siteAt,filtered,targetValue,picked,onSelection,scopeKey]);
   const pendingTargets=dirtyTargets(pageRows,drafts,targets);
   const dirty=new Set(pendingTargets.map(t=>t.offer));
   function edit(offer:string,value:string,saved:string){
@@ -324,10 +324,11 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
     }finally{savingTargets.current=false;setSaving(false);}
   }
   const editingLocked=busy||saving||rechecking||batch.running;
+  const {register}=batch;
   useLayoutEffect(()=>{
-    batch.register(id,{count:pendingTargets.length,blocked:editingLocked,run:()=>save(pendingTargets)});
+    register(id,{count:pendingTargets.length,blocked:editingLocked,run:()=>save(pendingTargets)});
   });
-  useLayoutEffect(()=>()=>batch.register(id,null),[id,batch.register]);
+  useLayoutEffect(()=>()=>register(id,null),[id,register]);
   const wasLimited=syncProblem?.limited||data?.syncState==='rate_limited';
   const limited=wasLimited&&cooling;
   const syncFailed=!!(syncProblem&&!syncProblem.limited)||data?.syncState==='error';

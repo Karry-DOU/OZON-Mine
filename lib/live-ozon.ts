@@ -67,7 +67,7 @@ async function collect(name:string,m:string){
   throw new Problem('未知模块');
  });
 }
-export async function live(input:{id:string;m:string},summary=false){
+export async function live(input:{id:string;m:string}){
  const stores=await getStores();
  const tasks=stores.flatMap(s=>modules.filter(m=>m==='ads'?s.performanceConfigured:s.sellerConfigured).map(m=>({id:s.id,name:s.name,m})));
  const task=tasks.find(t=>t.id===input.id&&t.m===input.m);

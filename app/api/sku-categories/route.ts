@@ -13,13 +13,13 @@ async function categoryStores() {
   return (await getStores()).map(s => ({id:s.id,name:s.name,clientId:s.client_id}));
 }
 
-async function readMaster(request:Request){
+async function readMaster(){
   return (await ledger()).meta['/preview-products'] as MasterProduct[];
 }
 export async function GET(request:Request) {
   try {
     await authorize(request);
-    const master=await readMaster(request);
+    const master=await readMaster();
     if(new URL(request.url).searchParams.has('delivery')){
       if(!master)return reply({error:'需要运营管理员权限'},403);
       const catalog=await readCategoryData(database(),await categoryStores(),master);
@@ -38,7 +38,7 @@ export async function POST(request:Request) {
     await assertWorkspaceOwner(request);
     if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) return reply({error:'请求格式无效'},415);
     if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'来源不正确'},403);
-    const master=await readMaster(request);
+    const master=await readMaster();
     if(!master)return reply({error:'请先登录运营副本'},403);
     const body=await request.json() as Record<string,unknown>;
     const stores=await categoryStores();

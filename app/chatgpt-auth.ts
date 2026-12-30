@@ -13,7 +13,7 @@ export async function getChatGPTUser():Promise<ChatGPTUser|null>{
   const h=await headers(), userId=h.get('x-workbench-id'), email=h.get('x-workbench-email');
   return userId&&email?{userId,email,displayName:email,fullName:null}:null;
 }
-export async function requireChatGPTUser(_returnTo:string):Promise<ChatGPTUser>{
+export async function requireChatGPTUser():Promise<ChatGPTUser>{
   const user=await getChatGPTUser();
   if(!user)redirect('/auth/login');
   return user;
