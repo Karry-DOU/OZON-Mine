@@ -1,7 +1,6 @@
 'use client';
-import {Clock,RefreshCw} from 'lucide-react';
+import {Check,ChevronRight,Clock,CloudUpload,TriangleAlert,X} from 'lucide-react';
 import {useState,useEffect,useRef} from 'react';
-import {SyncButton} from './sync-button';
 
 type Status={pending:string|null; delayed:boolean; configured:boolean};
 const endpoint='/api/ledger-sync';
@@ -17,9 +16,15 @@ async function readStatus(signal:AbortSignal,submit=false):Promise<Status>{
   return value;
 }
 
-export function LedgerSync({reload}: {reload: () => void}) {
+function formatTime(value?:string){
+  if(!value||!Number.isFinite(Date.parse(value)))return '暂无记录';
+  return new Date(value).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+
+export function LedgerSync({reload,generatedAt}: {reload: () => void; generatedAt?:string}) {
+  const dialog=useRef<HTMLDialogElement>(null);
   const [status,setStatus]=useState<Status>();
-  const [busy,setBusy]=useState(false);
+  const [busy,setBusy]=useState<'submit'|'check'|null>(null);
   const [error,setError]=useState('');
   const [done,setDone]=useState(false);
   const pending=status?.pending;
@@ -48,7 +53,7 @@ export function LedgerSync({reload}: {reload: () => void}) {
         if(disposed||controller.signal.aborted)return;
         setStatus(result);
         setError('');
-        if(pending&&!result.pending){
+        if(pending&&!result.pending&&result.configured){
           setDone(true);
           reloadRef.current();
         }
@@ -90,7 +95,7 @@ export function LedgerSync({reload}: {reload: () => void}) {
     active.current?.abort();
     const controller=new AbortController();
     active.current=controller;
-    setBusy(true);setDone(false);setError('');
+    setBusy(submit?'submit':'check');setDone(false);setError('');
     try{
       const result=await readStatus(controller.signal,submit);
       setStatus(result);
@@ -102,21 +107,42 @@ export function LedgerSync({reload}: {reload: () => void}) {
       setError(e instanceof Error&&e.message==='仅限管理员同步账本'?e.message:'同步状态暂不可用');
     }finally{
       if(active.current===controller)active.current=null;
-      setBusy(false);
+      setBusy(null);
     }
   }
 
-  const label=error?'检查同步状态':offline?'服务未连接':waiting?delayed?'等待本机响应':'账本已排队':done?'账本已同步':'同步账本';
-  const title=error?'点击检查账本同步状态':offline?'请管理员检查本机报表服务配置':waiting?
-    '提交于 '+new Date(pending).toLocaleString('zh-CN')+'，等待本机服务回执。点击检查进度，不重复提交。':
-    '从本机数据库同步到云端，不请求 Ozon';
+  const warning=!!(error||offline||delayed);
+  const Icon=warning?TriangleAlert:waiting?Clock:done?Check:CloudUpload;
+  const label=error?'账本状态异常':offline?'账本未连接':delayed?'账本同步延迟':
+    waiting?'账本已排队':busy==='submit'?'账本提交中':done?'账本已同步':'账本同步';
+  const message=busy==='submit'?'正在提交账本同步请求…':busy?'正在检查账本状态…':error||
+    (offline?'请管理员检查本机报表服务配置。':delayed?'已等待至少 5 分钟，请检查本机报表服务是否运行。':
+      waiting?'已排队，等待本机报表服务确认。页面会自动检查进度。':
+      done?'账本已同步。':status?'当前没有排队中的同步任务。':'正在读取账本状态…');
+  const action=busy==='submit'?'正在提交…':busy?'正在检查…':error||offline?'重新检查':waiting?'检查进度':'上传本机账本';
+  const title=label+' · 本机账本上传至云端工作台，查看详情';
   return <>
-    <SyncButton className="rail-settings" aria-label={label} disabled={!status&&!error}
-      running={busy} success={done&&!error} busyLabel={waiting||error||offline?'检查中':'提交中'}
-      onClick={sync} title={title}>
-      {waiting?<Clock size={16}/>:<RefreshCw size={16}/>}
-      <span className="nav-title">{label}</span>
-    </SyncButton>
-    {(error||delayed||offline)&&<small role="status">{error||(offline?'请检查本机服务配置':'已等待 5 分钟以上，请检查本机服务')}</small>}
+    <button type="button" className="ledger-trigger" aria-haspopup="dialog" aria-label={title}
+      title={title} data-warning={warning} onClick={()=>dialog.current?.showModal()}>
+      <Icon size={19} aria-hidden="true"/>
+      <span className="ledger-copy"><b>{label}</b><small>本机 → 云端</small></span>
+      <ChevronRight className="ledger-more" size={15} aria-hidden="true"/>
+    </button>
+    <dialog ref={dialog} className="ledger-dialog" aria-labelledby="ledger-title"
+      onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close()}}>
+      <div className="ledger-body">
+        <header><h2 id="ledger-title">账本同步</h2>
+          <button type="button" aria-label="关闭账本详情" onClick={()=>dialog.current?.close()}><X size={18}/></button>
+        </header>
+        <p>将本机报表服务生成的账本上传到云端工作台。此操作不会从 Ozon 拉取新数据。</p>
+        <dl>
+          <div><dt>当前账本生成时间</dt><dd>{formatTime(generatedAt)}</dd></div>
+          {pending&&<div><dt>请求提交时间</dt><dd>{formatTime(pending)}</dd></div>}
+        </dl>
+        <p role="status" data-warning={warning}>{message}</p>
+        <button type="button" className="ledger-action" disabled={!!busy||done||(!status&&!error)}
+          onClick={sync}>{action}</button>
+      </div>
+    </dialog>
   </>;
 }

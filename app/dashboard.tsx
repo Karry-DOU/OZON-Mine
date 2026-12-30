@@ -285,12 +285,11 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
         <Symbol size={19}/><span className="nav-title">{title}</span>
         {title==='补货'&&rows.some(isAlert)&&<span className="nav-count">{rows.filter(isAlert).length}</span>}
       </button>)}{label==='业务管理'&&<button className="rail-settings" title="设置" aria-label="设置" aria-current={group.title==='设置'?'page':undefined} onClick={()=>selectView(lastTabs['设置']||'accounts')}><SettingsIcon size={17}/><span className="nav-title">设置</span></button>}</section>):[['overview',LayoutDashboard,'库存总览'],['alerts',TriangleAlert,'补货提醒'],['clusters',Layers3,scope==='store'?'店铺分析':'集群分析'],['inactivity',Clock3,'滞销预警'],['advertising',Activity,'广告监控'],['prices',SlidersHorizontal,'价格监控'],['sku-categories',Tags,'货号管理'],['finance',ReceiptText,'订单监控'],['returns',PackageCheck,'退货情况'],['plans',Truck,'补货计划'],['stopped',Power,'停售货号'],['stores',Plug,'店铺与接口'],['accounts',ShieldCheck,'网站设置']].map(([id,Icon,title]:any)=><button key={id} title={title} aria-label={title} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)} className={tab===id?'active':''}><Icon size={18}/><span className="nav-title">{title}</span>{id==='alerts'&&<span className="nav-count">{rows.filter(isAlert).length}</span>}</button>)}</nav>{merged&&<div className="rail-foot">
-      <LedgerSync reload={business.reload}/>
-      <div className="local-badge" title={business.ctx?.synced?new Date(business.ctx.synced).toLocaleString('zh-CN'):''}>{business.ctx?.synced?'同步于 '+new Date(business.ctx.synced).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'私有账本'}</div>
+      <LedgerSync reload={business.reload} generatedAt={business.ctx?.synced}/>
       <div className="rail-identity">
-        <button className="account-link" title={accountEmail||'本地账号 · 网站权限'} aria-label="账号信息" onClick={()=>selectView('accounts')}>
+        <button className="account-link" title={accountEmail||'本地账号 · 网站权限'} aria-label={'账号信息 '+(accountEmail||'本地账号')} onClick={()=>selectView('accounts')}>
           <span className="rail-avatar">{accountEmail?accountEmail.slice(0,1).toUpperCase():<UserRound size={16}/>}</span>
-          <span className="identity-copy"><b>{accountEmail.split('@')[0]||'本地账号'}</b><small>{accountEmail||(loggedIn?'运营已登录':'运营未登录')}</small></span>
+          <span className="identity-copy"><b>{accountEmail.split('@')[0]||'本地账号'}</b></span>
         </button>
         
       </div>
