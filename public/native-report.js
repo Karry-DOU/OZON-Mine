@@ -661,6 +661,8 @@ const Compare=(()=>{
  function setMonitor(next,reuse){
    if(monitor===next)return;
    monitor=next;
+   // Both return views use page 8. Detach the previous view before the next read.
+   if(page===8)el('periodBody')?.replaceChildren();
    const host=el('modules');
    if(reuse&&host&&host.querySelector('.trace')){
      paint();
@@ -963,32 +965,35 @@ const Compare=(()=>{
    }
    if(page===8){
      if(!detailsOnly)host.innerHTML=panel(4,'退货','<div class="inner vizGrid">'+graph('逆向件数',[['顾客退货',p=>p.customer],['取消 / 拒收',p=>p.refused]],'count')+graph('顾客退货率',[['发起件数 / 同期销量',p=>p.customerRate]],'rate')+'</div>'+matrix([['顾客退货（件）',p=>number(p.customer,'int')],['取消 / 拒收（件）',p=>number(p.refused,'int')],['未分类（件）',p=>number(p.unknown,'int')],['母版逆向合计（件）',p=>number(p.returned,'int')],['同期实际销量',p=>number(p.units,'int')],['顾客退货率',p=>rate(p.customerRate,p.units)],['全部逆向件数 ÷ 同期销量',p=>rate(p.returnRate,p.units)]]));
-     fold('退货与取消明细','发起时间 店铺 SKU 品名 类型 货件编号 退货条码 件数 状态 退货原因 客户备注 退货ID 原表行 原因原文',p=>
-       (p.returns||[]).map(r=>[...Array.from({length:13},(_,i)=>r[i]),r[9]]));
-     if(monitor&&editVer&&returnIssues.length){
-       const form=document.createElement('form');
-       form.className='dc-fold';
-       form.innerHTML='<strong>补录退货发起时间</strong> <select aria-label="退货记录"></select> <input type="datetime-local" required aria-label="自定义发起时间"> <button>保存并重算</button> <output></output>';
-       const [select,time,button]=form.elements,out=form.querySelector('output');
-       returnIssues.forEach(([shop,id,sku],i)=>select.add(new Option(shop+' · '+id+' · SKU '+sku,i)));
-       form.onsubmit=async e=>{
-         e.preventDefault();if(button.disabled)return;
-         const [shop,id]=returnIssues[select.value];
-         button.disabled=true;out.textContent='正在核对退货并重算母版…';
-         try{await api('/returns/time',{shop,id,stamp:time.value,ver:editVer});await loadData()}
-         catch(err){out.textContent=err.message;button.disabled=false}
-       };
-       host.append(form)
+     if(split&&!monitor)returnUI.render(null);
+     if(!split||monitor){
+       fold('退货与取消明细','发起时间 店铺 SKU 品名 类型 货件编号 退货条码 件数 状态 退货原因 客户备注 退货ID 原表行 原因原文',p=>
+         (p.returns||[]).map(r=>[...Array.from({length:13},(_,i)=>r[i]),r[9]]));
+       if(monitor&&editVer&&returnIssues.length){
+         const form=document.createElement('form');
+         form.className='dc-fold';
+         form.innerHTML='<strong>补录退货发起时间</strong> <select aria-label="退货记录"></select> <input type="datetime-local" required aria-label="自定义发起时间"> <button>保存并重算</button> <output></output>';
+         const [select,time,button]=form.elements,out=form.querySelector('output');
+         returnIssues.forEach(([shop,id,sku],i)=>select.add(new Option(shop+' · '+id+' · SKU '+sku,i)));
+         form.onsubmit=async e=>{
+           e.preventDefault();if(button.disabled)return;
+           const [shop,id]=returnIssues[select.value];
+           button.disabled=true;out.textContent='正在核对退货并重算母版…';
+           try{await api('/returns/time',{shop,id,stamp:time.value,ver:editVer});await loadData()}
+           catch(err){out.textContent=err.message;button.disabled=false}
+         };
+         host.append(form)
+       }
+       if(returnIssues.length){
+         const issues=document.createElement('details');issues.className='dc-fold';
+         issues.innerHTML='<summary>缺少发起时间 · 未分配周期（'+returnIssues.length+' 条）</summary>'+
+           table('店铺 退货ID SKU 状态 核对结果',returnIssues.map(([shop,id,sku,state,why])=>
+             [shop,id,sku,returnUI.returnStatus(state),why]),returnIssues);
+         for(const cell of issues.querySelectorAll('tbody td:nth-child(4)'))cell.title=cell.dataset.raw||'未提供';
+         host.append(issues)
+       }
+       if(!split)fold('同期订单明细','处理日期 店铺 SKU 品名 订单号 发货号 状态 数量 金额 原表行',p=>p.orderLines)
      }
-     if(returnIssues.length){
-       const issues=document.createElement('details');issues.className='dc-fold';
-       issues.innerHTML='<summary>缺少发起时间 · 未分配周期（'+returnIssues.length+' 条）</summary>'+
-         table('店铺 退货ID SKU 状态 核对结果',returnIssues.map(([shop,id,sku,state,why])=>
-           [shop,id,sku,returnUI.returnStatus(state),why]),returnIssues);
-       for(const cell of issues.querySelectorAll('tbody td:nth-child(4)'))cell.title=cell.dataset.raw||'未提供';
-       host.append(issues)
-     }
-     if(!split)fold('同期订单明细','处理日期 店铺 SKU 品名 订单号 发货号 状态 数量 金额 原表行',p=>p.orderLines)
    }
    if(page===10){
      host.innerHTML=panel(6,'超时存储','<div class="inner vizGrid">'+graph('超时存储费 · RUB',[['计费金额',p=>p.storageCost]])+'</div>'+matrix([['超时存储费 · RUB',p=>number(p.storageCost)],['计费 SKU 数',p=>number(p.storageSkus,'int')],['仓库数',p=>number(p.storageWarehouses,'int')],['计费记录截至',p=>p.storageThrough||nodata]]));
@@ -1912,7 +1917,7 @@ function demo(){page=0;main.innerHTML="<div class=\"samplebar\"><b>\u793a\u4f8b\
 show('week');
 }
  return {update(next,monitor,choice,context){
-   if(page===8&&next!==8)returnUI.render(null);
+   if(page===8&&(next!==8||!monitor))returnUI.render(null);
    X=context;
    csrf=X.csrf;
    exclude.value=X.issue?'1':'0';

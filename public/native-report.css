@@ -1020,6 +1020,11 @@ div.merged .report-body.signin .login-brand span{color:#8e6314}
     color-scheme:var(--return-scheme);
   }
   & { padding-inline:clamp(8px,1.25vw,18px)!important; border-radius:14px!important }
+  & slot[name="return-breakdown"] {
+    display:block;
+    min-width:0;
+    overflow-anchor:none;
+  }
   & .traceTabs { background:var(--return-field) }
   & .traceTabs[data-pill-ready="1"]::before { background:var(--return-surface) }
   & summary, & .reverse-detail header { color:var(--return-ink); background:transparent }
