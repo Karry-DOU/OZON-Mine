@@ -41,3 +41,95 @@
   .breakdown .breakdown-row{grid-template-columns:9px minmax(0,1fr) auto 62px;gap:8px;padding-inline:3px;font-size:14px}
   .breakdown-row .reason-track{display:none}
 }
+
+/* Keep the light-DOM chart and the report's shadow controls on the same theme. */
+.native-report, .returns-page {
+  --return-surface:var(--surface-primary,#fff);
+  --return-field:var(--surface-subtle,#f3f5f8);
+  --return-ink:#172539;
+  --return-quiet:#55677d;
+  --return-accent:#205bb6;
+  --return-edge:#e2e8f0;
+  --return-warn:#885215;
+  --return-danger:#a73b3b;
+  --return-wash:#fff2df;
+  --return-scheme:light;
+  --return-tint:color-mix(in srgb,var(--return-accent) 11%,var(--return-surface));
+}
+[data-theme=dark] :is(.native-report,.returns-page) {
+  --return-surface:var(--data-surface,#19283a);
+  --return-field:#223449;
+  --return-ink:#e6eef9;
+  --return-quiet:#adbed3;
+  --return-accent:#92bdff;
+  --return-edge:#354961;
+  --return-warn:#ffcc8a;
+  --return-danger:#ff9f9f;
+  --return-wash:#483826;
+  --return-scheme:dark;
+}
+:is(.return-breakdown,.returns-page) .breakdown {
+  --surface:var(--return-surface);
+  --ink:var(--return-ink);
+  --accent:var(--return-accent);
+  --muted:var(--return-quiet);
+  --line:var(--return-edge);
+  border-block:1px solid var(--line);
+  padding:16px;
+}
+.return-breakdown { min-width:0; margin-bottom:12px }
+:is(.return-breakdown,.returns-page) .breakdown {
+  & h3 { color:var(--ink); font-size:16px }
+  & .breakdown-switch button { transition-timing-function:var(--ease-apple,ease) }
+  & .breakdown-row { font-size:14px; font-weight:500 }
+  & .breakdown-row:hover { background:var(--return-field) }
+  & .breakdown-row[aria-pressed=true], & .clear-reason, & .breakdown-switch [aria-pressed=true] {
+    color:var(--accent);
+    background:var(--return-tint);
+  }
+  & .breakdown-row[aria-pressed=true] { box-shadow:inset 3px 0 var(--accent) }
+  & .breakdown-ring .large-count { font-size:15px }
+}
+:root[data-theme=dark] body .app-shell .main .content .returns-page {
+  background:var(--return-surface);
+  color:var(--return-ink);
+  border-radius:14px;
+  --ink:var(--return-ink);
+  --muted:var(--return-quiet);
+  --accent:var(--return-accent);
+  & :is(.panel,.filterbar) { color:var(--ink) }
+  & :is(.panel-head h2, .filterbar label, .panel-head summary) { color:var(--ink) }
+  & .button:not(.primary) { color:var(--ink); background:var(--return-field) }
+  & .button.primary { color:var(--return-accent); background:var(--return-tint) }
+  & :is(.returns-filters,.filterbar) :is(input,.work-filter-trigger) {
+    color:var(--ink);
+    background-color:var(--filter-field-surface);
+    border-color:var(--filter-popup-edge);
+  }
+  & :is(.returns-filters,.filterbar) input::placeholder { color:var(--muted) }
+  & .notice.neutral { color:var(--muted); background:var(--return-field) }
+}
+.returns-page .returns-filters label {
+  display:flex;
+  gap:6px;
+  align-items:center;
+  min-width:0;
+  max-width:100%;
+  white-space:nowrap;
+}
+.returns-page .returns-filters label .work-filter-trigger { min-width:0; max-width:min(260px,100% - 64px) }
+@media(max-width:768px) {
+  :root body .app-shell .main .content .returns-page .filterbar label { flex:1 1 198px; min-width:0 }
+  .returns-page .returns-filters label { flex:1 1 220px }
+  .returns-page .returns-filters label .work-filter-trigger { flex:1; max-width:calc(100% - 64px) }
+  :is(.return-breakdown,.returns-page) .breakdown {
+    padding:14px 6px;
+    & .breakdown-content { grid-template-columns:minmax(0,1fr); gap:8px }
+    & .breakdown-head { gap:8px }
+    & .breakdown-switch button { padding:6px 8px; font-size:13px }
+    & .breakdown-row { grid-template-columns:10px minmax(0,1fr) auto 52px; gap:6px; padding:8px; font-size:13px }
+    & .reason-track { display:block; grid-area:2/2/3/5 }
+    & .reason-track, & .reason-track i { height:4px }
+    & p { font-size:12px }
+  }
+}

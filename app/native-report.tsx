@@ -1,4 +1,6 @@
 'use client';
+import {returnDisplay} from '../lib/returns-display';
+import {ReturnBreakdown,type ReturnBreakdownProps} from './reason-breakdown';
 import {TableSkeleton,PanelSkeleton} from './table-skeleton';
 import {useLayoutEffect,useEffect,useRef,useState} from 'react';
 import type {Choice,Context} from './workbench-scope';
@@ -32,10 +34,11 @@ function stylesheet(root:ShadowRoot,href:string){
  });
 }
 type ReportEngine={update(index:number,monitor:boolean,choice:Choice,ctx:Context):void};
-declare global {interface Window {createReportView(root:ShadowRoot,ctx:Context,request:(path:string,opts:RequestInit)=>Promise<unknown>,navigate:(index:number,period?:string|{start:string;end:string})=>void,reload:()=>void,registry:()=>void,signal:AbortSignal,upload:unknown,excel:()=>Promise<unknown>):ReportEngine}}
+declare global {interface Window {createReportView(root:ShadowRoot,ctx:Context,request:(path:string,opts:RequestInit)=>Promise<unknown>,navigate:(index:number,period?:string|{start:string;end:string})=>void,reload:()=>void,registry:()=>void,signal:AbortSignal,upload:unknown,excel:()=>Promise<unknown>,returns:typeof returnDisplay & {render:(value:ReturnBreakdownProps|null)=>void}):ReportEngine}}
 type Props={ctx:Context;choice:Choice;tab:string;reload:()=>void;go:(tab:string)=>void;registry:()=>void};
 export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
  const host=useRef<HTMLDivElement>(null);
+ const [breakdown,setBreakdown]=useState<ReturnBreakdownProps|null>(null);
  const latest=useRef({ctx,go,reload,registry,tab});
  useLayoutEffect(()=>{latest.current={ctx,go,reload,registry,tab}},[ctx,go,reload,registry,tab]);
  const [engine,setEngine]=useState<ReportEngine>(),[error,setError]=useState('');
@@ -65,7 +68,8 @@ export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
     if(index===3)sessionStorage.setItem('report-import',JSON.stringify(period&&typeof period!=="string"?{start:period.start,end:period.end}:{}));
     const dest=Object.keys(operations).find(name=>operations[name]===(index===3?2:index));
     if(dest)latest.current.go(dest)
-   },()=>latest.current.reload(),()=>latest.current.registry(),ac.signal,upload?JSON.parse(upload):null,()=>import('./fx-excel'));
+   },()=>latest.current.reload(),()=>latest.current.registry(),ac.signal,upload?JSON.parse(upload):null,()=>import('./fx-excel'),
+    {...returnDisplay,render:setBreakdown});
    setEngine(runtime)
   }).catch(e=>{if(!ac.signal.aborted)setError(e.message)});
   return ()=>{ac.abort();root.replaceChildren()}
@@ -77,6 +81,7 @@ export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
  return <>
   {error?<div role="alert">{error}</div>:!engine&&<PanelSkeleton cards={3} label="正在加载报表"/>}
   <div className="native-report" ref={host}>
+   {breakdown&&<div className="return-breakdown" slot="return-breakdown"><ReturnBreakdown {...breakdown}/></div>}
    {engine&&<div slot="report-loading">
     {tab==='overview'||tab==='fees'?<TableSkeleton columns={tab==='overview'?8:4} rows={6} label={label}/>:
       <PanelSkeleton cards={3} lines={4} label={label}/>}

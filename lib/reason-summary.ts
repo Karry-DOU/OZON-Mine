@@ -21,10 +21,15 @@ export function productOffers(stores:ActiveStore[],catalog:CatalogOffer[],entrie
   return (store:string,sku:string)=>offers.get(key(store,sku))||fallback.get(key(store,sku))||'';
 }
 
-export function reasonShares(labels:string[]){
+export function reasonShares(labels:string[],weights?:readonly (number|null)[]){
   const counts=new Map<string,number>();
-  for(const label of labels)counts.set(label,(counts.get(label)??0)+1);
-  const total=labels.length;
+  let total=0;
+  for(const [i,label] of labels.entries()){
+    const count=weights?(weights[i]??0):1;
+    if(!Number.isSafeInteger(count)||count<=0)continue;
+    counts.set(label,(counts.get(label)??0)+count);
+    total+=count;
+  }
   const items=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'zh-CN'))
     .map(([label,count])=>({label,count,share:count/total}));
   return {items,total};

@@ -1009,3 +1009,114 @@ div.merged .report-body.signin .login-brand span{color:#8e6314}
 .samplebar a{margin-left:auto;text-decoration:none;color:#294975;font-weight:560}
 .samplebar .seg{display:flex}.samplebar button{cursor:pointer;background:transparent;border:0;color:#51637b;font-family:inherit}
 @media(max-width:440px){.samplebar{gap:6px;font-size:12px}}
+
+/* Return filters and details share the palette of the chart projected into this shadow root. */
+#bodyContent #compare #modules .trace[data-name="退货与取消明细"] {
+  /* report-layout strips card backgrounds with !important. Restore this fold only. */
+  &, & .traceBody, & .reverse-detail {
+    background:var(--return-surface)!important;
+    color:var(--return-ink);
+    border-color:var(--return-edge);
+    color-scheme:var(--return-scheme);
+  }
+  & { padding-inline:clamp(8px,1.25vw,18px)!important; border-radius:14px!important }
+  & .traceTabs { background:var(--return-field) }
+  & .traceTabs[data-pill-ready="1"]::before { background:var(--return-surface) }
+  & summary, & .reverse-detail header { color:var(--return-ink); background:transparent }
+  & :is(summary span,.traceScope,.search-count,.reverse-detail dt,.reverse-table small) { color:var(--return-quiet) }
+  & .return-tools {
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px 12px;
+    padding-block:12px;
+    font-variant-numeric:tabular-nums;
+    min-width:0;
+  }
+  & .return-tools .traceScope { flex:1 1 180px; margin:0; min-width:0 }
+  & .return-tools .search-count { font-size:13px; white-space:nowrap }
+  & .return-tools [hidden], & .reverse-table tr[hidden] { display:none!important }
+  & .return-fields {
+    order:1;
+    flex-basis:100%;
+    display:grid;
+    grid-template-columns:1.35fr 1fr 1fr 1.35fr;
+    gap:10px;
+    min-width:0;
+  }
+  & .return-fields label {
+    display:grid;
+    min-width:0;
+    grid-template-columns:minmax(0,1fr);
+    gap:5px;
+    color:var(--return-quiet);
+    font-size:12px;
+    font-weight:500;
+  }
+  & .return-fields :is(.line-search,select) {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    height:36px;
+    padding:0 10px;
+    margin:0;
+    border:1px solid var(--return-edge);
+    border-radius:9px;
+    font:inherit;
+    font-size:14px;
+    text-overflow:ellipsis;
+    color:var(--return-ink);
+    background-color:var(--return-field);
+  }
+  & .return-fields .line-search::placeholder { color:var(--return-quiet) }
+  & .return-fields :is(.line-search,select):focus-visible { outline:2px solid var(--return-accent); outline-offset:1px }
+  & :is(.traceTabs,.return-tools,.reverse-detail,.reverse-table td:last-child) button:not(.row-delete) {
+    color:var(--return-accent);
+    border-color:transparent;
+    background:transparent;
+    font-weight:500;
+  }
+  & :is(.traceTabs,.return-tools,.reverse-detail,.reverse-table td:last-child) button:is(:hover,[aria-pressed=true]) {
+    background:var(--return-tint);
+    color:var(--return-accent);
+  }
+  & .reverse-table :is(th,td), & .reverse-table tbody tr:not(:hover) td {
+    color:var(--return-ink);
+    border-color:var(--return-edge);
+    background:var(--return-surface)!important;
+  }
+  & .reverse-table th, & .reverse-table tbody tr:hover td { background:var(--return-field)!important }
+  & .reverse-table th button { color:var(--return-quiet) }
+  & .reverse-table tr :is(td,th):last-child { box-shadow:-1px 0 var(--return-edge) }
+  & .reverse-table td:last-child .row-delete { color:var(--return-danger) }
+  & .reverse-table td:nth-child(5) .reverse-other { color:var(--return-ink); background:var(--return-field) }
+  & .reverse-table td:nth-child(5) .reverse-client { color:var(--return-accent); background:var(--return-tint) }
+  & .reverse-table td:nth-child(5) .reverse-cancel { color:var(--return-warn); background:var(--return-wash) }
+  & .reverse-detail :is(dt,dd) { border-color:var(--return-edge) }
+  & .reverse-detail dd { color:var(--return-ink); min-width:0 }
+  @container (max-width:900px) {
+    & .return-fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  }
+  @media (min-width:701px) {
+    & [role=tabpanel]:not(.reverse-full) .reverse-table :is(td,th):nth-child(10) { display:table-cell }
+  }
+  @media (max-width:768px) {
+    & .return-fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    & .return-fields :is(.line-search,select) { height:40px; padding-inline:7px }
+    & .return-tools { gap:6px }
+    & .return-tools button { padding-inline:6px }
+    & .return-tools .traceScope { flex-basis:100% }
+    & .return-tools .search-count { margin-right:auto }
+  }
+  @media (max-width:700px) {
+    & [role=tabpanel]:not(.reverse-full) .reverse-table tbody tr {
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+      border-color:var(--return-edge);
+    }
+    & [role=tabpanel]:not(.reverse-full) .reverse-table tbody tr:hover { background:var(--return-field) }
+    & [role=tabpanel]:not(.reverse-full) .reverse-table tbody tr td {
+      background:transparent!important;
+      color:var(--return-ink);
+    }
+    & [role=tabpanel]:not(.reverse-full) .reverse-table td:nth-child(5) span { max-width:100%; white-space:normal }
+  }
+}

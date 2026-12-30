@@ -4,14 +4,14 @@ import {TableSkeleton} from './table-skeleton';
 import type {ScopeMatch} from '../lib/inventory-types';
 import {IssueFold} from "./issue-fold";
 import {SyncButton} from './sync-button';
-import {ReasonBreakdown} from './reason-breakdown';
+import {ReturnBreakdown} from './reason-breakdown';
 import {FilterSelect} from './filter-select';
 import {FilterDate} from './filter-date';
 import {SkuCategoryFilter, useSkuCategories} from './sku-category-context';
 
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {fullReport, reportBody, shippedUnits,type ReportKind,type ReportRow,type ReportPage} from '../lib/returns';
-import {chineseStatus,emptyFilters,matchRow,needsTranslation,rawStatus,translateText,type Filters} from '../lib/returns-display';
+import {chineseStatus,emptyFilters,reportFacets,needsTranslation,rawStatus,returnType,returnReason,translateText,type Filters} from '../lib/returns-display';
 import {translateRemaining} from '../lib/return-translation';
 
 type Store = {id:string; name:string; enabled:boolean};
@@ -44,7 +44,7 @@ export function ReturnsPanel({stores,cache,matches}:{matches?:ScopeMatch;stores:
     <label>至<FilterDate label="结束日期" value={to} onValueChange={nextValue=>setTo(nextValue)}/></label>
     <SyncButton className="button" disabled={!!invalid||!!revision&&loaded<2} running={!!revision&&!invalid&&loaded<2} progress={loaded?loaded/2:undefined} success={loaded===2&&reportState.ok} busyLabel="读取中" onClick={()=>refresh(r=>({scope,revision:r.revision+1}))}>同步退货</SyncButton>
   </div>{invalid?<p role="alert" className="notice error">{invalid} <button onClick={resetScope}>清空筛选</button></p>:
-    <Report matches={matches} cache={cache} manual={!!revision} key={reportKey} reportKey={reportKey} onReport={setReportState} stores={selection} from={from} to={to} resetScope={resetScope}/>}</div>;
+    <Report matches={matches} cache={cache} manual={!!revision} key={reportKey} reportKey={reportKey} onReport={setReportState} stores={selection} from={from} to={to} resetScope={choice||from!==dateAgo(29)||to!==dateAgo(0)?resetScope:undefined}/>}</div>;
 }
 function useReport(kind:ReportKind,stores:Store[],from:string,to:string,cache:ReportCache,manual:boolean) {
   const [result,setResult]=useState<Result>(emptyResult);
@@ -101,7 +101,7 @@ function useReport(kind:ReportKind,stores:Store[],from:string,to:string,cache:Re
   },[kind,list,from,to,cache,manual]);
   return result;
 }
-function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onReport}:{matches?:ScopeMatch;cache:ReportCache;manual:boolean;stores:Store[];from:string;to:string;resetScope:()=>void;reportKey:string;onReport:(v:{key:string;count:number;ok:boolean})=>void}) {
+function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onReport}:{matches?:ScopeMatch;cache:ReportCache;manual:boolean;stores:Store[];from:string;to:string;resetScope?:()=>void;reportKey:string;onReport:(v:{key:string;count:number;ok:boolean})=>void}) {
   const returns=useReport('returns',stores,from,to,cache,manual);
   const removals=useReport('removals',stores,from,to,cache,manual);
   const loaded=Number(!!returns.rows)+Number(!!removals.rows);
@@ -129,19 +129,28 @@ function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onRepo
     return ()=>controller.abort();
   },[words,downloadModel]);
   const remaining=words.filter(w=>!translations.has(w)).length;
-  const choices=useMemo(()=>({
-    status:[...new Set(all.map(r=>chineseStatus(r,translations)))].sort(),
-    reason:[...new Set((returns.rows??[]).map(r=>translateText(r.reason,translations)))].sort()
-  }),[all,returns.rows,translations]);
+  const {returned,removed}=useMemo(()=>{
+    const inScope=(row:ReportRow)=>(!matches||matches(row))&&categories.matches(category,row.storeId,row.offer,row.sku);
+    return {
+      returned:reportFacets((returns.rows??[]).filter(inScope),filters,false,translations),
+      removed:reportFacets((removals.rows??[]).filter(inScope),filters,true,translations)
+    };
+  },[returns.rows,removals.rows,filters,translations,categories,category,matches]);
+  const active=tab==='returns'?returned:removed;
+  const current=tab==='returns'?returns:removals;
+  // Each report settles independently. A pending tab must not clear the other tab's filters.
+  const tags=returned.selected;
+  const staleReturn=returns.rows&&(tags.type!==filters.type||tags.status!==filters.status||tags.reason!==filters.reason);
+  const staleRemoval=removals.rows&&removed.selected.status!==filters.removalStatus;
+  if(staleReturn||staleRemoval){
+    setFilters({...filters,...(staleReturn?tags:{}),...(staleRemoval?{removalStatus:removed.selected.status}:{})});
+  }
   function update(field:keyof Filters,value:string){
     setFilters(previous=>({...previous,[field]:value}));setPage(0);
   }
   const views=useMemo(()=>({
-    returns:(returns.rows??[]).filter(r=>(!matches||matches(r))&&categories.matches(category,r.storeId,r.offer,r.sku)&&matchRow(r,filters,false,translations)),
-    removals:(removals.rows??[]).filter(r=>(!matches||matches(r))&&categories.matches(category,r.storeId,r.offer,r.sku)&&matchRow(r,filters,true,translations))
-  }),[returns.rows,removals.rows,filters,translations,categories,category,matches]);
-  const current=tab==='returns'?returns:removals;
-  const returnReasons=useMemo(()=>views.returns.map(r=>translateText(r.reason,translations)),[views.returns,translations]);
+    returns:returned.rows.map(item=>item.row),removals:removed.rows.map(item=>item.row)
+  }),[returned,removed]);
   const requiresTranslation=useMemo(()=>[...views.returns,...views.removals].some(row=>
     [chineseStatus(row,translations),row.boxStatus,row.stock,row.delivery,row.reason,row.customerNote]
       .some(text=>needsTranslation(text)&&!translations.has(text))),[views,translations]);
@@ -162,16 +171,24 @@ function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onRepo
     <h2>实际运出件数　{removals.rows&&!removals.error?shippedUnits(views.removals).toLocaleString('zh-CN')+' 件':'—'}</h2>
     <details className="operation-details"><summary>统计口径</summary><p>莫斯科时间 · 移出按申请日，退货按物流退货日</p></details>
   </div><button className="button primary" disabled={!returns.rows||!removals.rows||!!returns.error||!!removals.error||requiresTranslation||translating||exporting} onClick={download}>{exporting?'正在导出…':requiresTranslation?'翻译完成后可导出':'导出 Excel（两张表）'}</button></div>
-  <div className="table-controls work-filter-surface">
+  <div className="table-controls work-filter-surface returns-filters">
     <SkuCategoryFilter value={category} onChange={value=>{setCategory(value);setPage(0);}}/>
-    <input aria-label="搜索退货或移出明细" placeholder="单号、货号或 SKU" value={filters.search} onChange={e=>update('search',e.target.value)}/>
+    <input aria-label="搜索退货或移出明细" placeholder="单号、货号、SKU 或关键词" value={filters.search} onChange={e=>update('search',e.target.value)}/>
     {([['barcode','退货条形码'],['box','箱号'],['note','客户备注关键词']] as const).map(([field,label])=>
       <input key={field} type="search" aria-label={label} placeholder={label} value={filters[field]} onChange={e=>update(field,e.target.value)}/>)}
-    {([['status','原始状态'],['reason','具体退货原因']] as const).map(([field,label])=><label key={field}>{label} <FilterSelect aria-label={label} value={filters[field]} onValueChange={nextValue=>update(field,nextValue)}>
-      <option value="">全部</option>{choices[field].map(s=><option key={s}>{s}</option>)}</FilterSelect></label>)}
+    {(tab==='returns'?([['type','退货类型'],['status','退货状态'],['reason','退货原因']] as const):
+      ([['status','移出状态']] as const)).map(([field,label])=>
+      <label key={field}>{label}
+        <FilterSelect aria-label={label} value={active.selected[field]}
+          onValueChange={value=>update(tab==='removals'?'removalStatus':field,value)}>
+          <option value="">全部 ({active.choices[field].reduce((sum,[,count])=>sum+count,0)})</option>
+          {active.choices[field].map(([value,count])=><option key={value} value={value}>{value} ({count})</option>)}
+        </FilterSelect>
+      </label>)}
     <label>移出归类 <FilterSelect value={filters.category} onValueChange={nextValue=>{update('category',nextValue);setTab('removals');}}>
     <option value="">全部</option>{['已运出','待处理','已销毁','待核实'].map(s=><option key={s}>{s}</option>)}</FilterSelect></label>
-    <button className="button" onClick={()=>{setCategory('');setFilters(emptyFilters);setPage(0);resetScope();}}>清空筛选</button>
+    {(resetScope||category||Object.values(filters).some(Boolean))&&
+      <button className="button" onClick={()=>{setCategory('');setFilters(emptyFilters);setPage(0);resetScope?.();}}>重置筛选</button>}
   </div>
   {remaining>0&&<div className="notice neutral" role="status">{translationError||(translating?'正在准备本地翻译…':remaining+' 项文本待翻译，目前显示原文。首次启用备用翻译引擎需下载数百 MB 的本地语言模型。')}
     {!translating&&<button className="button" onClick={()=>{
@@ -185,17 +202,18 @@ function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onRepo
   <div className="table-controls">{(['returns','removals'] as const).map(kind=><button key={kind} className={'button'+(kind===tab?' primary':'')} aria-pressed={kind===tab} onClick={()=>{setTab(kind);setPage(0);}}>
     {kind==='returns'?'退货列表':'移出及处置明细'}　{(kind==='returns'?returns:removals).rows?views[kind].length:'—'}</button>)}</div>
   {tab==='returns'&&returns.rows&&(!returns.error||returns.rows.length>0)&&
-    <ReasonBreakdown title="退货原因占比" labels={returnReasons} unit="条"
-      caption={(returns.error||returns.excluded.length?'仅含已读取记录 · ':'')+'按筛选后的全部退货记录统计，含未提供原因的记录'}
-      selection={filters.reason} onSelect={s=>update('reason',s)}/>}
-  {!current.rows&&!current.error&&<TableSkeleton columns={tab==='returns'?13:9} rows={8} label={tab==='returns'?'正在读取退货列表':'正在读取移出及处置明细'}/>}
+    <ReturnBreakdown records={returned.breakdown} partial={!!returns.error||!!returns.excluded.length}
+      selection={tags.reason} onSelect={s=>update('reason',s)}/>}
+  {!current.rows&&!current.error&&<TableSkeleton columns={tab==='returns'?14:9} rows={8} label={tab==='returns'?'正在读取退货列表':'正在读取移出及处置明细'}/>}
   {current.rows&&<><div className="table-scroll wb-table-scroll"><table className="returns-table wb-table wb-freeze-1"><thead><tr>
-    {['所属店铺','业务单号','货号 / Ozon SKU','分类','商品数量','业务时间','原始状态',...(tab==='returns'?['发货单号','退货条形码','箱号','具体退货原因','客户备注']:['箱号 / 箱状态']),'归类状态'].map(h=><th key={h} className={h==='商品数量'||h==='业务时间'?'num':undefined}>{h}</th>)}
+    {['所属店铺','业务单号','货号 / Ozon SKU','分类','商品数量','业务时间',...(tab==='returns'?['退货类型','退货状态','发货单号','退货条形码','箱号','具体退货原因','客户备注']:['移出状态','箱号 / 箱状态']),'归类状态'].map(h=><th key={h} className={h==='商品数量'||h==='业务时间'?'num':undefined}>{h}</th>)}
   </tr></thead><tbody>{rows.slice(index*40,index*40+40).map((r,i)=><tr key={i}>
     <td>{r.storeName}</td><td>{tableValue(r.number)}</td><td>{tableValue(r.offer)}<small>{tableValue(r.sku)}</small></td><td>{categories.label(r.storeId,r.offer,r.sku)}</td><td className="num">{tableValue(r.quantity)}</td>
-    <td className="num">{tableValue(r.time)}</td><td title={r.original}>{chineseStatus(r,translations)}</td>
+    <td className="num">{tableValue(r.time)}</td>
+    {tab==='returns'&&<td title={r.returnType}>{returnType(r.returnType)}</td>}
+    <td title={r.original}>{chineseStatus(r,translations)}</td>
     {tab==='returns'?<><td>{tableValue(r.posting)}</td><td>{r.returnBarcode||'未提供'}</td><td>{r.box||'未提供'}</td>
-      <td title={r.reason}>{tableValue(translateText(r.reason,translations))}</td><td title={r.customerNote}>{tableValue(translateText(r.customerNote,translations))}</td></>:
+      <td title={r.reason||r.rawReason}>{returnReason(r.reason,translations)}</td><td title={r.customerNote}>{tableValue(translateText(r.customerNote,translations))}</td></>:
       <td>{r.box||'未提供'}<small title={r.boxStatus}>{tableValue(translateText(r.boxStatus,translations))}</small></td>}
     <td>{r.category}{r.review&&<small>{r.review}</small>}</td></tr>)}</tbody></table></div>
     {!rows.length&&<p className="ads-empty">当前筛选下没有记录</p>}
