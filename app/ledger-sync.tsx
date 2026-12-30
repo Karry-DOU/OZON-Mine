@@ -1,6 +1,6 @@
 'use client';
 import {RefreshCw} from 'lucide-react';
-import {useState, useEffect} from 'react';
+import {useState, useEffect, useRef} from 'react';
 import {SyncButton} from './sync-button';
 
 export function LedgerSync({reload}: {reload: () => void}) {
@@ -9,7 +9,12 @@ export function LedgerSync({reload}: {reload: () => void}) {
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
 
+  const initialRead = useRef(true);
+  const reloadRef = useRef(reload);
+  useEffect(() => { reloadRef.current = reload; }, [reload]);
+
   useEffect(() => {
+    if (busy) return;
     const controller = new AbortController();
     let checking=false;
     async function check() {
@@ -22,7 +27,7 @@ export function LedgerSync({reload}: {reload: () => void}) {
         if (controller.signal.aborted) return;
         if (pending && !status.pending) {
           setDone(true);
-          reload();
+          reloadRef.current();
         }
         setPending(status.pending);
         setError(current=>current==='同步状态暂不可用'?'':current);
@@ -30,18 +35,32 @@ export function LedgerSync({reload}: {reload: () => void}) {
         if (!controller.signal.aborted) setError('同步状态暂不可用');
       } finally { checking=false; }
     }
-    if (!busy && !pending && !done) void check();
+    // Only mount triggers an immediate read. Completion and its UI reset never do.
+    if (initialRead.current) {
+      queueMicrotask(() => {
+        if (controller.signal.aborted) return;
+        initialRead.current = false;
+        void check();
+      });
+    }
     const timer = setInterval(() => {
-      if (!document.hidden && !busy) void check();
+      if (!document.hidden) void check();
     }, pending ? 10000 : 120000);
     return () => {
       controller.abort();
       clearInterval(timer);
     };
-  }, [pending, busy, reload, done]);
+  }, [pending, busy]);
+
+  useEffect(() => {
+    if (!done || busy || pending) return;
+    const timer = setTimeout(() => setDone(false), 1000);
+    return () => clearTimeout(timer);
+  }, [done, busy, pending]);
 
   async function sync() {
     if (busy || pending) return;
+    initialRead.current = false;
     setBusy(true);
     setDone(false);
     setError('');
