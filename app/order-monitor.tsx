@@ -111,7 +111,7 @@ export function OrderMonitor({stores,matches}:{matches?:(r:any)=>boolean;stores:
       {api?<><label>从<FilterDate label="计费开始日" value={from} disabled={loading} onValueChange={s=>{setFrom(s);reset();setRequest({scope:'',revision:0});}} max={ago(0)}/></label>
         <label>至<FilterDate label="计费结束日" value={to} disabled={loading} onValueChange={s=>{setTo(s);reset();setRequest({scope:'',revision:0});}} max={ago(0)}/></label>
         <SyncButton className="button primary" running={loading} success={loaded&&!result.warnings.length&&!error} progress={progress}
-          busyLabel={'读取中 '+Math.floor(progress*100)+'%'} onClick={()=>setRequest(r=>({scope,revision:r.revision+1}))}><RefreshCw size={16}/>同步账单</SyncButton></>:
+          busyLabel="读取中" onClick={()=>setRequest(r=>({scope,revision:r.revision+1}))}><RefreshCw size={16}/>同步账单</SyncButton></>:
         <><label>缺省币种<FilterSelect aria-label="缺省币种" value={unit} disabled={loading} onValueChange={s=>{setUnit(s);setSheet(undefined);}}>
           {['RUB','CNY','USD'].map(s=><option key={s} value={s}>{s}</option>)}</FilterSelect></label>
           <input type="file" hidden ref={file} accept=".xlsx,.csv" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void upload(f);}}/>

@@ -42,6 +42,29 @@ async function api(path:string,body?:any):Promise<any> {const r=await fetch('/ap
 import {NativeReport} from './native-report';
 import {useWorkbench,ScopeControls,scopedData,routeId,empty,type Choice} from './workbench-scope';
 const demoContext={csrf:'',items:[],ver:-1,bizCalendar:{}};
+function MergeTabs({label,items,active,scope,onSelect}:{label:string;items:typeof groups[number]["items"];active:string;scope:ViewScope;onSelect:(id:string)=>void}) {
+  const wrapRef=useRef<HTMLDivElement>(null);
+  const [pill,setPill]=useState<{x:number;w:number;ready:boolean}>({x:0,w:0,ready:false});
+  useLayoutEffect(()=>{
+    const wrap=wrapRef.current;
+    if(!wrap)return;
+    const sync=()=>{
+      const btn=wrap.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+      if(!btn){setPill(p=>({...p,ready:false}));return;}
+      setPill({x:btn.offsetLeft,w:btn.offsetWidth,ready:true});
+    };
+    sync();
+    if(typeof ResizeObserver==='undefined')return;
+    const ro=new ResizeObserver(sync);
+    ro.observe(wrap);
+    wrap.querySelectorAll("button").forEach(button=>ro.observe(button));
+    return ()=>ro.disconnect();
+  },[active,items,scope]);
+  return <div ref={wrapRef} className="merge-tabs" role="group" aria-label={label}>
+    {pill.ready&&<span className="merge-tab-pill" aria-hidden="true" style={{transform:`translate3d(${pill.x}px,0,0)`,width:pill.w}}/>}
+    {items.map(([id,title])=><button key={id} aria-pressed={active===id} onClick={()=>onSelect(id)}>{id==='clusters'&&scope==='store'?'店铺分析':title}</button>)}
+  </div>;
+};
 export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLogVisible:boolean;email:string;loginAdmin:boolean}) {
   const [compactNav,setCompactNav]=useState(false);
   useEffect(()=>{try{setCompactNav(localStorage.getItem('kroom:compact-nav')==='1');}catch{}},[]);
@@ -276,9 +299,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
     <div className="main">
       <main className="content" data-view={tab}><IssueArea><div className="page-heading" data-module={tab}>{merged&&<button type="button" className="merge-rail" aria-label={railHidden?'打开侧栏':'隐藏侧栏'} aria-controls="workbench-nav" aria-expanded={!railHidden} onClick={()=>{if(railHidden&&compactNav&&!narrowScreen)toggleNav();hideRail(!railHidden)}}>{railHidden?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button>}
       <div className="page-title"><h1>{merged?({'销售':'销售数据','广告':'广告数据','库存':'库存数据','商品':'商品管理','汇率':'汇率管理','数据':'数据中心','店铺':'店铺管理','价格':'价格监控','补货':'补货管理'} as Record<string,string>)[group.title]||group.title:({overview:'库存总览',alerts:'补货提醒',clusters:scope==='store'?'店铺分析':'集群分析',plans:'补货计划',advertising:'广告监控',prices:'价格监控','sku-categories':'货号管理',finance:'订单监控',returns:'退货情况',inactivity:'滞销预警',stopped:'停售货号',stores:'店铺与接口',accounts:'网站设置',strategy:'网站设置'} as any)[tab]}</h1><IssueDot/></div><span className="workbench-ver-badge">{business.ctx?.synced?'#'+business.ctx.ver+' · 云端':'连接中'}</span>
-      {merged&&group.items.length>1&&<div className="merge-tabs" role="group" aria-label={group.title}>
-        {group.items.map(([id,title])=><button key={id} aria-pressed={tab===id} onClick={()=>selectView(id)}>{id==='clusters'&&scope==='store'?'店铺分析':title}</button>)}
-      </div>}
+      {merged&&group.items.length>1&&<MergeTabs label={group.title} items={group.items} active={tab} scope={scope} onSelect={selectView}/>}
       {merged&&loggedIn&&monitorViews.includes(tab)&&<button type="button" className="tool-link" aria-expanded={tool===tab} onClick={()=>setTool(tool===tab?'':tab)}>{tool===tab?'返回周期数据':({finance:'订单工具',advertising:'投放工具',returns:'退货工具'} as Record<string,string>)[tab]}</button>}
       {loggedIn&&!adminPage&&!preview&&<ScopeControls model={business} change={changeScopeFilters}/>}
       

@@ -49,16 +49,15 @@ export function LiveOzon({tab,refresh}:{tab:string;refresh:()=>void}){
   return ()=>window.removeEventListener('ozon:report',startJob)
  });
  if(!kinds[tab])return null;
- const status=message||(job&&job.kind===kinds[tab]?[labels[job.kind],job.kind==='stock'?'':job.start+' 至 '+job.end,job.message,job.running?job.percent+'%':''].join(' '):'');
+ const status=message||(job&&job.kind===kinds[tab]?[labels[job.kind],job.kind==='stock'?'':job.start+' 至 '+job.end,job.message].filter(Boolean).join(' '):'');
  const warning=status&&(!message&&job?.failed||/失败|不全|未配置|异常|无法|限流|保留原值/.test(status));
  const direct=['stock','products'].includes(kinds[tab]);
  return <div className="ozon-live">
- <SyncButton className="button primary" running={busy||!!job?.running} success={!!job&&!job.failed&&!message} busyLabel="同步中" disabled={!today} aria-expanded={direct?undefined:open} onClick={()=>direct?submit(kinds[tab]):toggle(!open)}><RefreshCw size={16}/>{direct?'同步'+labels[kinds[tab]]:'按日期同步'}</SyncButton>
+ <SyncButton className="button primary" running={busy||!!job?.running} progress={job?.running&&Number.isFinite(job.percent)?Math.max(0,Math.min(1,(job.percent||0)/100)):undefined} success={!!job&&!job.failed&&!message} busyLabel="同步中" disabled={!today} aria-expanded={direct?undefined:open} onClick={()=>direct?submit(kinds[tab]):toggle(!open)}><RefreshCw size={16}/>{direct?'同步'+labels[kinds[tab]]:'按日期同步'}</SyncButton>
  {open&&<><select aria-label="覆盖模块" value={kind} onChange={e=>select(e.target.value)}>{['all','seller','ads'].map(k=><option key={k} value={k}>{labels[k]}</option>)}</select>
  <input type="date" aria-label="覆盖开始" value={start} max={end||today} onChange={e=>a(e.target.value)}/>至
  <input type="date" aria-label="覆盖结束" min={start} max={today} value={end} onChange={e=>z(e.target.value)}/>
  <button disabled={busy||job?.running} onClick={()=>submit(kind)}>确认覆盖</button></>}
- {job?.running&&<progress max={100} value={job.percent}/>}
  {warning?<IssueFold dataIssue label="同步异常"><p>{status}</p></IssueFold>:<span role="status">{status}</span>}
  </div>
 }

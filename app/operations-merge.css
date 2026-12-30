@@ -9,17 +9,26 @@
 .merge-shell .merge-rail:hover { background: #e7eff8; color: #1457cc; }
 
 .merge-shell .merge-tabs {
-  display: flex; align-items: center; padding: 3px; border: 0; gap: 2px;
-  background: #eef1f6; box-shadow: none; border-radius: 8px;
+  position: relative; display: flex; align-items: center; padding: 3px;
+  border: 1px solid var(--border-subtle, rgb(15 23 42 / .08)); gap: 2px;
+  background: var(--surface-subtle, #f3f5f8); box-shadow: none; border-radius: 9px;
   overflow-x: auto; max-width: 100%; scrollbar-width: thin; margin-left: 8px;
 }
-.merge-shell .merge-tabs button {
-  flex: none; border: 0; color: #54647e; background: none; border-radius: 6px;
-  padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 550;
-  white-space: nowrap; transition: background .14s, color .14s;
+.merge-shell .merge-tabs .merge-tab-pill {
+  position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 6px;
+  background: var(--surface-primary, #fff);
+  box-shadow: 0 1px 2px rgb(15 23 42 / .08), 0 2px 6px rgb(15 23 42 / .04);
+  transition: transform 220ms var(--ease-apple, cubic-bezier(.22, 1, .36, 1)), width 220ms var(--ease-apple, cubic-bezier(.22, 1, .36, 1));
+  pointer-events: none; z-index: 0;
 }
-.merge-shell .merge-tabs button:hover { background: #ffffff82; }
-.merge-shell .merge-tabs button[aria-pressed=true] { background: #fff; color: #1b2b47; box-shadow: 0 1px 4px #3545661c; }
+.merge-shell .merge-tabs button {
+  position: relative; z-index: 1; flex: none; border: 0; color: #54647e;
+  background: transparent; border-radius: 6px; padding: 6px 12px;
+  font: inherit; font-size: 13px; font-weight: 550; white-space: nowrap;
+  transition: color 160ms var(--ease-apple, cubic-bezier(.22, 1, .36, 1));
+}
+.merge-shell .merge-tabs button:hover { color: #1e293b; }
+.merge-shell .merge-tabs button[aria-pressed=true] { background: transparent; color: #111827; box-shadow: none; }
 .merge-shell .merge-tabs button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
 
 .merge-stamps { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 4px 5px 12px; color: #415c79; font-size: 14px; line-height: 1.5; }
