@@ -4,7 +4,7 @@ import {CostEditor,type CostLine} from './cost-editor';
 import {CostImport} from './cost-import';
 import {costKey,indexCosts,offerSkus,type CostSource} from '../lib/sku-costs';
 import {FilterSelect} from './filter-select';
-import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useMemo,useRef,useState,type CSSProperties,type FormEvent} from 'react';
 import {Search,Tags,Plus} from 'lucide-react';
 import {FeeDialog} from './price-fees';
 import {CategoryRequestError,SkuCategoryFilter,UNCATEGORIZED,useSkuCategories} from './sku-category-context';
@@ -85,6 +85,11 @@ export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:(r
   },[refresh]);
   const projects=useMemo(()=>[...new Set((data?.products??[]).flatMap(p=>p.master?.project?[p.master.project]:[]))].sort(),[data]);
   const names=useMemo(()=>new Map(data?.categories.map(c=>[c.id,c.name])),[data]);
+  // Use the complete ID list so filtering, pagination and renaming preserve colors.
+  const chipStyles=useMemo(()=>{
+    const ids=(data?.categories??[]).map(c=>c.id).sort();
+    return new Map(ids.map((id,i)=>[id,{'--category-tone':'0.125 '+((255+i*137.508)%360)} as CSSProperties]));
+  },[data?.categories]);
   const rows=useMemo(()=>{
     const needle=query.trim().toLowerCase();
     return (data?.products??[]).filter(row=>
@@ -207,7 +212,7 @@ export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:(r
         <td>{row.master?.project||'—'}</td><td>{row.storeName}</td>
         <td className="num">{cny(row.master?.purchase)}</td><td className="num">{cny(row.master?.pack)}</td>
         <td className="num"><b>{cny(row.master?.total)}</b></td>
-        <td><button type="button" title="设置分类" onClick={()=>open({kind:'assign',items:[row]})} className={row.categoryId?'sku-category-chip':'sku-category-muted'}>{names.get(row.categoryId??'')??'未分类'}</button></td>
+        <td><button type="button" title="设置分类" onClick={()=>open({kind:'assign',items:[row]})} className="sku-category-chip" style={chipStyles.get(row.categoryId??'')}>{names.get(row.categoryId??'')??'未分类'}</button></td>
         <td className="num">{(()=>{
           const c=row.offer?costs.get(keyFor(row)):undefined;
           return <button className="text-button sku-total" disabled={!sources} aria-label={'查看 '+row.storeName+' SKU '+row.sku+' 总成本'} onClick={()=>startCosts([row],true)}>
@@ -240,7 +245,7 @@ export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:(r
     {dialog&&<FeeDialog key={dialog.kind} title={dialogTitle} locked={busy} onClose={close}>
       {dialog.kind==='taxonomy'?<>
         <div className="sku-category-taxonomy">
-          {data?.categories.map(c=><div key={c.id} className="sku-category-taxonomy-row"><span><b>{c.name}</b><small>{format(c.count)} 个 SKU</small></span>
+          {data?.categories.map(c=><div key={c.id} className="sku-category-taxonomy-row"><span><b className="sku-category-chip" style={chipStyles.get(c.id)}>{c.name}</b><small>{format(c.count)} 个 SKU</small></span>
             <button type="button" className="text-button" disabled={busy} onClick={()=>open({kind:'rename',category:c})}>重命名</button>
             <button type="button" className="text-button sku-category-danger" disabled={busy} onClick={()=>void run(()=>deletePreview(c.id))}>删除</button></div>)}
           {!data?.categories.length&&<p className="muted-text">尚未创建分类</p>}

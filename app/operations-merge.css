@@ -132,7 +132,6 @@ html:has(.merge-shell), html:has(.merge-shell) body { background: #f7f9fc; }
 .merge-shell .sku-category-table :is(td, th) { padding: 13px 10px; white-space: nowrap; font-size: 14px; }
 .merge-shell .sku-category-table th { position: sticky; top: 0; z-index: 2; background: #f1f6fb; }
 .merge-shell .sku-category-table td.sku-category-product-name { white-space: normal; min-width: 146px; }
-.merge-shell .sku-category-table td button.sku-category-muted { background: none; border: 0; color: #175ac7; }
 .merge-shell .sku-category-table td.num b { color: #144fae; }
 
 .merge-shell :is(.stock-section, #cluster-stock) {
