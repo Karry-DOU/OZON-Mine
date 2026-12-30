@@ -5,8 +5,8 @@
 .breakdown .breakdown-head{justify-content:space-between;flex-wrap:wrap;gap:12px}
 .breakdown h3{font-size:18px;font-weight:650;margin:0}
 .breakdown .breakdown-switch{border-radius:12px;border:1px solid var(--line);padding:3px;gap:2px}
-.breakdown .breakdown-switch button,.breakdown .clear-reason{color:inherit;font-size:14px;border-radius:9px;padding:6px 11px;line-height:1.4}
-.breakdown .clear-reason,.breakdown .breakdown-switch [aria-pressed=true]{background:#eaf2ff;color:#165aba;font-weight:600}
+.breakdown .breakdown-switch button,.breakdown .clear-reason{color:inherit;font-size:14px;font-weight:560;border-radius:9px;padding:6px 11px;line-height:1.4;transition:background-color 180ms cubic-bezier(.22,1,.36,1),color 180ms cubic-bezier(.22,1,.36,1)}
+.breakdown .clear-reason,.breakdown .breakdown-switch [aria-pressed=true]{background:#eaf2ff;color:#165aba;font-weight:560}
 .breakdown .clear-reason{max-width:100%;overflow-wrap:anywhere;text-align:left}
 .breakdown .clear-reason svg{flex-shrink:0}
 .breakdown-content{display:grid;grid-template-columns:minmax(120px,20%) minmax(0,1fr);align-items:center;gap:24px;margin-block:12px}

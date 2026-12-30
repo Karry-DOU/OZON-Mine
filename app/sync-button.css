@@ -146,7 +146,7 @@ button.sync-button.rail-settings .sync-label {
   }
 }
 
-.sync-button .sync-label[data-numeric=true] {
+.sync-button .sync-label {
   container-type: inline-size;
   padding-inline: 4px;
   gap: 4px;
@@ -155,7 +155,8 @@ button.sync-button.rail-settings .sync-label {
   .sync-label[data-numeric=true] .sync-text { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
 }
 @container (max-width: 60px) {
-  .sync-label[data-numeric=true] .sync-pct { display:none }
+  .sync-label .sync-pct { display:none }
+  .sync-label .sync-text { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
 }
 @media (prefers-reduced-motion:reduce) {
   .merge-shell .merge-tabs .merge-tab-pill, .scope-switch.moving-lens .scope-thumb {transition:none!important}

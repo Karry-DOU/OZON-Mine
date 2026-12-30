@@ -8,9 +8,9 @@ div.merged .report-body #bodyContent #compare .toolbar button:not(.ruleButton){c
 .admin-head,#adminFilters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .admin-head:not(:has(#subtabs[hidden])){justify-content:space-between;padding-block:10px 14px}
 #adminFilters[hidden],#subtabs[hidden],#coverage-notice[hidden]{display:none!important}
-div.merged .report-body #bodyContent .admin-head #subtabs{display:inline-flex;width:auto;max-width:100%;min-width:0;padding:3px;gap:2px;border-radius:9px;background:#eff3f8;border:0}
-div.merged .report-body #bodyContent #subtabs button{padding:0 12px;height:28px;border-radius:6px;font-size:13px;border:0;background:transparent}
-div.merged .report-body #bodyContent #subtabs button[aria-selected=true]{color:#223c5c;background:#fff;box-shadow:0 1px 4px #2539541a}
+div.merged .report-body #bodyContent .admin-head #subtabs{position:relative;display:inline-grid;grid-template-columns:repeat(var(--count,3),minmax(0,1fr));isolation:isolate;width:auto;max-width:100%;min-width:0;padding:3px;gap:2px;border-radius:9px;background:#eff3f8;border:0}
+div.merged .report-body #bodyContent #subtabs button{position:relative;z-index:1;padding:0 12px;height:28px;border-radius:6px;font-size:13px;font-weight:560;border:0;background:transparent;transition:color 180ms cubic-bezier(.22,1,.36,1)}
+div.merged .report-body #bodyContent #subtabs button[aria-selected=true]{color:#104fbc;background:transparent;box-shadow:none}
 div.merged .report-body #bodyContent main:is([data-page="7"],[data-page="12"],[data-page="2"],[data-page="3"],[data-page="4"]) .box{border:1px solid #e0e7f0;border-radius:12px;background:white;box-shadow:none;padding:18px;margin:10px 0}
 div.merged .report-body #bodyContent .box h2{font-size:16px;font-weight:620}
 div.merged .report-body #bodyContent .box .scroll{max-width:100%;overflow:auto}
@@ -18,7 +18,7 @@ div.merged .report-body dialog#modal{max-width:min(92vw,920px);max-height:88dvh;
 div.merged .report-body dialog#modal:has(.credential){width:min(430px,94vw)}
 div.merged .report-body .credential{display:grid;gap:14px}
 div.merged .report-body .credential label{display:grid;gap:6px}
-div.merged .report-body #bodyContent .admin-head #subtabs:before{display:none}
+div.merged .report-body #bodyContent .admin-head #subtabs::before{display:block;z-index:0}
 
 
 div.merged .report-body #bodyContent #compare {
@@ -133,8 +133,8 @@ div.merged .report-body #bodyContent{
   & #compare .detail-view:has(.trace)>.chips{display:none}
   & #compare #modules.monitor-mode{gap:6px;margin-top:14px}
   & #compare .trace[open] .traceTabs{gap:4px;scroll-padding-inline:8px;overscroll-behavior-x:contain;max-width:100%}
-  & #compare .trace .traceTabs button{font-weight:500!important;font-size:13px;min-height:31px;color:var(--quiet);box-shadow:none;border:none!important;background:none}
-  & #compare .trace .traceTabs button[aria-selected=true]{color:#194f99;background:#fff;box-shadow:0 1px 4px #1a36571a;font-weight:600!important}
+  & #compare .trace .traceTabs button{font-weight:560!important;font-size:13px;min-height:31px;color:var(--quiet);box-shadow:none;border:none!important;background:none;transition:color 180ms cubic-bezier(.22,1,.36,1),background-color 180ms cubic-bezier(.22,1,.36,1),box-shadow 180ms cubic-bezier(.22,1,.36,1)}
+  & #compare .trace .traceTabs button[aria-selected=true]{color:#194f99;background:#fff;box-shadow:0 1px 4px #1a36571a;font-weight:560!important}
   & #compare .trace .traceTabs small{font-size:12px}
   & #compare :is(.trace,.hscroll) table :is(th,td){border-color:#e9eef5!important}
   & #compare .trace tbody tr:not(:hover) td{background:white!important}

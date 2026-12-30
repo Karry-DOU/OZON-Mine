@@ -182,9 +182,12 @@ div.merged .report-body #bodyContent :is(.seg,.focusPeriods){
   border:1px solid #97b1cc42;box-shadow:inset 0 1px 2px #233f6610;
 }
 :root body .merge-shell .merge-tabs button[aria-pressed=true],
-div.merged .report-body #bodyContent :is(.seg,.focusPeriods) button:is(.active,.on,[aria-pressed=true]){
-  color:#104fbc;font-weight:650;border-radius:10px;background:white;
-  box-shadow:0 2px 5px #1d44671a,0 0 0 1px #9cb8d32b;
+div.merged .report-body #bodyContent .seg button:is(.active,.on,[aria-pressed=true],[aria-selected=true]){
+  color:#104fbc;font-weight:560;border-radius:6px;background:transparent;box-shadow:none;
+}
+div.merged .report-body #bodyContent .focusPeriods button:is(.active,.on,[aria-pressed=true]){
+  color:#104fbc;font-weight:560;border-radius:6px;background:white;
+  box-shadow:0 1px 4px #1d44671a,0 0 0 1px #9cb8d32b;
 }
 :is(div.merged .report-body #bodyContent,:root body .merge-shell) :is(button,input,select,summary,a):focus-visible{
  outline:2px solid #206ce1;outline-offset:2px
@@ -237,13 +240,13 @@ div.merged .report-body #bodyContent #compare .vizBox h3{font-size:14px;letter-s
 div.merged .report-body #bodyContent #compare .vizBox h3 small{font-weight:450;color:#61708b}
 div.merged .report-body #bodyContent #compare .chart text{font-family:ui-monospace,Consolas,monospace;fill:#556885}
 div.merged .report-body #bodyContent #compare .chart .axis{stroke:#e6ebf2}
-div.merged .report-body #bodyContent #compare .chartHit[aria-pressed=true]{background:#337ef50b;color:#1557bd;font-weight:650}
+div.merged .report-body #bodyContent #compare .chartHit[aria-pressed=true]{background:#337ef50b;color:#1557bd;font-weight:560}
 div.merged .report-body #bodyContent #compare .chartHit[aria-pressed=true]::before{content:"";position:absolute;left:50%;bottom:24px;height:5px;width:5px;border-radius:50%;background:#337ef5}
 div.merged .report-body #bodyContent #compare .chartHit:is(:hover,:focus-visible){background:#337ef519;box-shadow:none}
 div.merged .report-body #bodyContent :is(.seg,.focusPeriods){border:0;box-shadow:none;background:#edf1f6;border-radius:8px;padding:3px}
 div.merged .report-body #bodyContent :is(.seg,.focusPeriods) button{font-size:13px;padding:6px 10px;border-radius:6px}
-div.merged .report-body #bodyContent #compare .focusPeriods .periodKey[aria-pressed=true],
-div.merged .report-body #bodyContent .seg button:is(.active,.on,[aria-pressed=true]){background:white;color:#193659;box-shadow:0 1px 4px #23304220;border-radius:6px}
+div.merged .report-body #bodyContent #compare .focusPeriods .periodKey[aria-pressed=true]{background:white;color:#193659;box-shadow:0 1px 4px #23304220;border-radius:6px}
+div.merged .report-body #bodyContent .seg button:is(.active,.on,[aria-pressed=true],[aria-selected=true]){background:transparent;color:#104fbc;box-shadow:none;border-radius:6px}
 div.merged .report-body #bodyContent :is(.select-trigger,input[type=search],select,.action,.chipAction){border-radius:8px;min-height:34px;font-size:13px;border-color:#dce3ed}
 div.merged .report-body #bodyContent #compare .salesMatrix{font-size:13px}
 div.merged .report-body #bodyContent #compare .salesMatrix :is(td,th):not(:first-child){text-align:right}
@@ -316,7 +319,17 @@ div.merged .report-body #bodyContent :is(.seg,.focusPeriods,.traceTabs){
 }
 :root body .app-shell.merge-shell .main :is(.merge-tabs,.scope-switch)>button,
 div.merged .report-body #bodyContent :is(.seg,.focusPeriods,.traceTabs)>button{
- box-sizing:border-box;height:var(--segment-size)!important;min-height:var(--segment-size)!important;padding:0 11px!important;font-size:13px!important;line-height:1.3;border-radius:6px!important;white-space:nowrap
+ box-sizing:border-box;height:var(--segment-size)!important;min-height:var(--segment-size)!important;padding:0 11px!important;font-size:13px!important;font-weight:560!important;letter-spacing:0;line-height:1.3;border-radius:6px!important;white-space:nowrap;
+ transition:color 180ms cubic-bezier(.22,1,.36,1),background-color 180ms cubic-bezier(.22,1,.36,1),box-shadow 180ms cubic-bezier(.22,1,.36,1)
+}
+:root body .app-shell.merge-shell .main .merge-tabs>button[aria-pressed=true],
+:root[data-theme=light] body .app-shell.merge-shell .main .scope-switch.moving-lens>button[aria-checked=true]{
+ background:transparent!important;box-shadow:none!important;color:#0f172a!important
+}
+div.merged .report-body #bodyContent :is(.seg,#subtabs)::before{
+ inset:3px auto 3px 3px;width:calc((100% - 6px - (var(--count,2) - 1)*2px)/var(--count,2));
+ border-radius:6px;background:#fff;box-shadow:0 1px 2px rgb(15 23 42 / .08),0 2px 6px rgb(15 23 42 / .05);
+ transition:transform 240ms cubic-bezier(.22,1,.36,1)
 }
 div.merged .report-body #bodyContent #compare .rangeChip{box-sizing:border-box;min-height:var(--control-size);border-radius:var(--control-radius);background:#f7f9fc;border-color:#d9e2ed;overflow:hidden}
 div.merged .report-body #bodyContent #compare .rangeChip:has([aria-pressed=true]){background:#e7eff8;border-color:#a5bdd8}
@@ -346,11 +359,11 @@ div.merged .report-body dialog :is(.credential input,.credential button,.row but
  border-radius:var(--control-radius)!important;font-size:13px!important;line-height:1.35!important;font-weight:520;
  padding:0 12px!important;box-shadow:none!important;white-space:nowrap
 }
-:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.work-filter-trigger,.filter-period,.button:not(.primary,.danger),.search,.sku-category-search,.table-controls>input,.workspace-login input),
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.work-filter-trigger,.filter-period,.button:not(.primary,.danger,.sync-button[data-sync=done]),.search,.sku-category-search,.table-controls>input,.workspace-login input),
 div.merged .report-body #bodyContent :is(.registry,.admin-head,main[data-page="2"],main[data-page="3"],main[data-page="4"],main[data-page="12"]) :is(select,button:not(.orderBy,.primary,.danger,.remove,[role=tab]),input:not([type=checkbox],[type=radio],[type=file])){
  background:var(--field-fill)!important;border:1px solid var(--field-edge)!important;color:var(--field-ink)!important
 }
-:root[data-theme=light] body .app-shell.merge-shell .main .content .button.primary,div.merged .report-body #bodyContent .registry .primary,div.merged .report-body dialog .credential .primary{
+:root[data-theme=light] body .app-shell.merge-shell .main .content .button.primary:not(.sync-button[aria-busy=true],.sync-button[data-sync=done]),div.merged .report-body #bodyContent .registry .primary,div.merged .report-body dialog .credential .primary{
  background:#41689c!important;color:white!important;border:1px solid transparent!important
 }
 :root[data-theme=light] body .app-shell.merge-shell .main .content .button.primary:enabled:hover{background:#345882!important}

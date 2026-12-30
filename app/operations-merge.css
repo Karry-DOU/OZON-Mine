@@ -15,20 +15,20 @@
   overflow-x: auto; max-width: 100%; scrollbar-width: thin; margin-left: 8px;
 }
 .merge-shell .merge-tabs .merge-tab-pill {
-  position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 6px;
+  position: absolute; top: 0; left: 0; border-radius: 6px;
   background: var(--surface-primary, #fff);
   box-shadow: 0 1px 2px rgb(15 23 42 / .08), 0 2px 6px rgb(15 23 42 / .04);
-  transition: transform 220ms var(--ease-apple, cubic-bezier(.22, 1, .36, 1)), width 220ms var(--ease-apple, cubic-bezier(.22, 1, .36, 1));
-  pointer-events: none; z-index: 0;
+  transition: transform 240ms var(--ease-apple, cubic-bezier(.22, 1, .36, 1)), width 240ms var(--ease-apple, cubic-bezier(.22, 1, .36, 1));
+  will-change: transform, width; pointer-events: none; z-index: 0;
 }
 .merge-shell .merge-tabs button {
   position: relative; z-index: 1; flex: none; border: 0; color: #54647e;
   background: transparent; border-radius: 6px; padding: 6px 12px;
-  font: inherit; font-size: 13px; font-weight: 550; white-space: nowrap;
-  transition: color 160ms var(--ease-apple, cubic-bezier(.22, 1, .36, 1));
+  font: inherit; font-size: 13px; font-weight: 560; white-space: nowrap;
+  transition: color 180ms var(--ease-apple, cubic-bezier(.22, 1, .36, 1));
 }
 .merge-shell .merge-tabs button:hover { color: #1e293b; }
-.merge-shell .merge-tabs button[aria-pressed=true] { background: transparent; color: #111827; box-shadow: none; }
+.merge-shell .merge-tabs button[aria-pressed=true] { background: transparent; color: #0f172a; font-weight: 560; box-shadow: none; }
 .merge-shell .merge-tabs button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
 
 .merge-stamps { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 4px 5px 12px; color: #415c79; font-size: 14px; line-height: 1.5; }
