@@ -32,6 +32,7 @@ const origin='https://test.invalid';
 const files=readdirSync('dist/server',{recursive:true}).filter(x=>x.endsWith('.js')&&x!=='index.js');
 const modules=['index.js',...files].map(x=>({type:'ESModule',path:'dist/server/'+x.replaceAll('\\','/')}));
 const requested=[];
+let incomplete=false,emptySales=false;
 const mf=new Miniflare({
   modules,compatibilityFlags:['nodejs_compat'],compatibilityDate:'2025-10-01',d1Databases:['DB'],
   bindings:{LEDGER_OWNER_EMAIL:owner,LOGIN_SETUP_SECRET:secret,STORE_KEY_V2:randomBytes(32).toString('hex'),SYNC_VERIFY_KEY:randomBytes(32).toString('hex')},
@@ -43,6 +44,8 @@ const mf=new Miniflare({
     if(path==='/v3/product/info/list')return Response.json({items:[{sku:42,offer_id:'toy',name:'Toy'}]});
     if(path==='/v1/analytics/stocks')return Response.json({items:[{sku:42,cluster_id:149,cluster_name:'Казань',warehouse_id:1,available_stock_count:1}]});
     assert.equal(path,'/v3/posting/fbo/list');
+    if(emptySales)return Response.json({postings:[],has_next:false});
+    if(incomplete)return Response.json({postings:[],has_next:true});
     const quantity=Date.now()-Date.parse(body.filter.since)<60*86400000?28:14;
     const order={posting_number:'one',status:'delivered',created_at:body.filter.since,
       products:[{offer_id:'toy',sku:42,quantity}],financial_data:{cluster_to:'149',cluster_from:'2'}};
@@ -90,6 +93,34 @@ try{
   assert.equal(dashboard.aggregatedRows[0].recent,28);
   assert.equal((await request('a','recent')).cached,true);
   assert.equal(requested.filter(p=>p==='/v3/posting/fbo/list').length,2);
+  const dailyPath=endpoint+'?daily=1';
+  const dailyPost=JSON.stringify({id:'a',kind:'daily',part:'today'});
+  assert.equal((await json(dailyPath)).shops[0].today,undefined);
+  assert.equal((await json(dailyPath,dailyPost,headers)).ok,true);
+  const daily=await json(dailyPath);
+  assert.equal(daily.canSync,true);
+  assert.deepEqual(daily.shops[0].rows.map(r=>[r.date,r.quantity]),[[daily.first,28],[daily.today,28]]);
+  assert.equal((await json(dailyPath,dailyPost,headers)).cached,true);
+  assert.equal((await json('/api/dashboard')).aggregatedRows[0].recent,28);
+  incomplete=true;
+  const liveKey='sales-live:a';
+  const snapshot=JSON.parse((await db.prepare('SELECT value FROM monitor_state WHERE key=?').bind(liveKey).first()).value);
+  snapshot.at='2000-01-01T00:00:00Z';
+  await put(liveKey,JSON.stringify(snapshot));
+  assert.equal((await call(dailyPath,dailyPost,headers)).status,400);
+  assert.deepEqual((await json(dailyPath)).shops[0].rows,daily.shops[0].rows);
+  incomplete=false;
+  snapshot.window.start='2000-01-01T00:00:00Z';
+  await put(liveKey,JSON.stringify(snapshot));
+  const rolled=await json(dailyPath);
+  assert.equal(rolled.shops[0].today,undefined);
+  assert.equal(rolled.shops[0].rows.length,1);
+  emptySales=true;
+  await json(dailyPath,dailyPost,headers);
+  const zero=await json(dailyPath);
+  assert.ok(zero.shops[0].today);
+  assert.equal(zero.shops[0].rows.length,1);
+  emptySales=false;
   await assert.rejects(request('a','prices'),/参数无效/);
   assert.equal((await call(endpoint,'{}',{...headers,origin:'https://other.invalid'})).status,403);
   const refresh=()=>json(endpoint,'{}',{'X-Sync-Action':'refresh'});
@@ -115,7 +146,7 @@ try{
   for(const bad of ['0','-1','12.123456789','NaN','']){
     assert.equal((await call(apply,entry(bad))).status,400);
   }
-  assert.equal((await call(apply,entry('12',oldDay))).status,400);
+  assert.equal((await call(apply,entry('12','2026-02-29'))).status,400);
   assert.equal((await call(apply,entry('12','2099-01-01'))).status,400);
   assert.equal((await call(apply,entry('12'),{origin:'https://other.invalid'})).status,403);
   assert.equal((await call(fxPath,entry('12'))).status,403);
@@ -133,10 +164,23 @@ try{
   assert.equal(refreshed.rates[fxDay],12.5);
   assert.equal(refreshed.rates[oldDay],11.1);
   assert.deepEqual(refreshed.history[0].slice(1),[fxDay,12.12345678,12.5]);
+  const edits=[{day:oldDay,rate:'12',revision:refreshed.ledger},{day:'2020-12-30',rate:'11.87',revision:refreshed.ledger}];
+  const batch=rows=>new URLSearchParams({ledger:refreshed.ledger,changes:JSON.stringify(rows)});
+  assert.equal((await call(apply,batch([edits[0],edits[0]]))).status,400);
+  assert.equal((await call(apply,batch([edits[0],{...edits[1],revision:'stale'}]))).status,409);
+  assert.equal((await json(fxPath)).rates[oldDay],11.1);
+  assert.equal((await json(apply,batch(edits))).count,2);
+  const imported=await json(fxPath);
+  assert.equal(imported.rates[oldDay],12);
+  assert.equal(imported.rates['2020-12-30'],11.87);
+  await json(apply,entry('12.3',oldDay,imported.revisions[oldDay]));
+  assert.equal((await json(fxPath)).rates[oldDay],12.3);
   const staff='reader@example.invalid';
   assert.equal((await call('/auth/create',new URLSearchParams({email:staff,password}))).status,303);
   const staffLogin=await call('/auth/login',new URLSearchParams({email:staff,password}));
   cookie=staffLogin.headers.get('set-cookie').split(';')[0];
+  assert.equal((await json(dailyPath)).canSync,false);
+  assert.equal((await call(dailyPath,dailyPost,headers)).status,403);
   assert.equal((await json(fxPath)).canEdit,false);
   assert.equal((await call(apply,entry('13',fxDay,refreshed.revision))).status,403);
   assert.equal((await json(fxPath)).rates[fxDay],12.5);

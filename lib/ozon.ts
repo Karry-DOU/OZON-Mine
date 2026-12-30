@@ -83,8 +83,8 @@ async function sharedSales(store:Store,window:SalesRange,incremental:boolean){
   if(!recent||recent.start>=window.end||recent.end<=window.start)return null;
   return readState<CompleteSales>('sales:'+store.id+':'+recent.start+':'+recent.end);
 }
-export async function sales(store:Store,window:SalesRange,zone=defaultZone,force=false,incremental=false) {
-  const key='sales:'+store.id+':'+window.start+':'+window.end+(zone===defaultZone?'':':'+zone);
+export async function sales(store:Store,window:SalesRange,zone=defaultZone,force=false,incremental=false,liveKey?:string) {
+  const key=liveKey??'sales:'+store.id+':'+window.start+':'+window.end+(zone===defaultZone?'':':'+zone);
   const cached=await readState<any>(key);
   if(!force&&reusableSales(cached,store,1800000)&&cached.window.start===window.start&&cached.window.end===window.end)return cached;
   const map=new Map<string,any>(); let cursor=''; const cursors=new Set<string>(),postings=new Set<string>(); let count=0,unmapped=0;
@@ -106,7 +106,7 @@ export async function sales(store:Store,window:SalesRange,zone=defaultZone,force
         if(row.cluster==='未映射集群')unmapped+=row.quantity;
       }
     }
-  }else if(zone===defaultZone){
+  }else if(!liveKey&&zone===defaultZone){
     const shared=await sharedSales(store,window,incremental);
     if(reusableSales(shared,store,7200000)){
       const start=shared.window.start>window.start?shared.window.start:window.start;
@@ -135,7 +135,7 @@ export async function sales(store:Store,window:SalesRange,zone=defaultZone,force
     for(const p of response.postings) {
       if(!p.posting_number) throw new OzonError('订单缺少唯一标识，无法去重');
       if(postings.has(p.posting_number)) continue;postings.add(p.posting_number);
-      if(String(p.status).startsWith('cancel')) continue;
+      if(String(p.status).toLowerCase().startsWith('cancel')) continue;
       const created=new Date(p.created_at||p.in_process_at).getTime();
       if(!Number.isFinite(created)) throw new OzonError('订单缺少日期，无法统计同期销量');
       if(created<new Date(since).getTime() || created>=new Date(until).getTime()) continue;
@@ -155,7 +155,7 @@ export async function sales(store:Store,window:SalesRange,zone=defaultZone,force
       }
     }
     const next=response.cursor||response.next_cursor||'';
-    if(response.has_next===false || (!next && response.postings.length<100) || response.postings.length===0) break;
+    if(response.has_next===false || (response.has_next==null && !next && response.postings.length<100)) break;
     if(!next || cursors.has(next)) throw new OzonError('订单分页未完成或游标重复，未使用部分销量');
     cursor=next;cursors.add(next);
     if(page===499) throw new OzonError('订单超过分页上限，未使用部分销量');

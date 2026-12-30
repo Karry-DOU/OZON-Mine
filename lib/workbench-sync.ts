@@ -58,7 +58,8 @@ export async function runPart(store:Store,part:Part,force=false){
     if(same&&((!retryAt&&now-last<10000)||(!retryFailure&&reusable(part,range,health,signature,now)))){
       if(health[part+'Error'])throw new Error(health[part+'Error']);
       const snapshot=part==='inventory'?'inventory:'+store.id:part==='advice'?signature:'sales:'+store.id+':'+range[part].start+':'+range[part].end;
-      if(await readState(snapshot))return {cached:true};
+      const cached=await readState<{clientId?:string}>(snapshot);
+      if(cached&&((part!=='recent'&&part!=='comparison')||cached.clientId===store.client_id))return {cached:true};
     }
     try{
       if(part==='inventory')await inventory(store);

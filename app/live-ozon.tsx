@@ -10,6 +10,7 @@ const labels:Record<string,string>={seller:'销售、计费与退货',ads:'广�
 type Job={ticket:string;kind:string;running:boolean;failed:boolean;percent:number;message:string;start:string;end:string;at:number};
 const endpoint='/api/ledger-sync?ozon=1';
 export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;stores?:Parameters<typeof refreshClusters>[0]}){
+ const [connected,setConnected]=useState(false);
  const [step,setStep]=useState<{value:number;label:string}>();
  const [stockDone,setStockDone]=useState(false);
  const [job,set]=useState<Job>(),[busy,b]=useState(false),[message,note]=useState(''),[open,toggle]=useState(false);
@@ -21,9 +22,9 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
   async function poll(){
    try{
     const r=await fetch(endpoint,{cache:'no-store'});if(!r.ok)throw Error();
-    const data=await r.json() as {today:string;job?:Job;latest:string};
+    const data=await r.json() as {today:string;job?:Job;latest:string;configured:boolean};
     if(stopped)return;
-    day(data.today);a(old=>old||data.latest||data.today);z(old=>old||data.today);
+    setConnected(data.configured);day(data.today);a(old=>old||data.latest||data.today);z(old=>old||data.today);
     const prev=current.current,j=data.job;
     if(prev&&j&&!j.running&&!j.failed&&(prev.running||prev.ticket!==j.ticket))latest.current();
     if(!prev||j&&j.at>=prev.at){current.current=j;set(j)}
@@ -71,12 +72,12 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
   window.addEventListener('ozon:report',startJob);
   return ()=>window.removeEventListener('ozon:report',startJob)
  });
- if(!kinds[tab])return null;
+ if(!kinds[tab]||(tab==='sales'&&!connected))return null;
  const status=step?.label||message||(job&&job.kind===kinds[tab]?[labels[job.kind],job.kind==='stock'?'':job.start+' 至 '+job.end,job.message].filter(Boolean).join(' '):'');
  const warning=status&&(!message&&job?.failed||/失败|不全|未配置|异常|无法|限流|保留原值/.test(status));
  const direct=['stock','products'].includes(kinds[tab]);
  return <div className="ozon-live">
- <SyncButton className="button primary" running={busy||!!job?.running} progress={step?step.value:job?.running&&Number.isFinite(job.percent)?Math.max(0,Math.min(1,(job.percent||0)/100)):undefined} success={kinds[tab]==='stock'?stockDone:!!job&&!job.failed&&!message} busyLabel="同步中" disabled={!today||(kinds[tab]==='stock'&&!stores)} aria-expanded={direct?undefined:open} onClick={()=>direct?submit(kinds[tab]):toggle(!open)}><RefreshCw size={16}/>{direct?'同步'+labels[kinds[tab]]:'按日期同步'}</SyncButton>
+ <SyncButton className="button primary" running={busy||!!job?.running} progress={step?step.value:job?.running&&Number.isFinite(job.percent)?Math.max(0,Math.min(1,(job.percent||0)/100)):undefined} success={kinds[tab]==='stock'?stockDone:!!job&&!job.failed&&!message} busyLabel="同步中" disabled={!today||(kinds[tab]==='stock'&&!stores)} aria-expanded={direct?undefined:open} onClick={()=>direct?submit(kinds[tab]):toggle(!open)}><RefreshCw size={16}/>{direct?'同步'+labels[kinds[tab]]:tab==='sales'?'同步结算报表':'按日期同步'}</SyncButton>
  {open&&<><select aria-label="覆盖模块" value={kind} onChange={e=>select(e.target.value)}>{['all','seller','ads'].map(k=><option key={k} value={k}>{labels[k]}</option>)}</select>
  <input type="date" aria-label="覆盖开始" value={start} max={end||today} onChange={e=>a(e.target.value)}/>至
  <input type="date" aria-label="覆盖结束" min={start} max={today} value={end} onChange={e=>z(e.target.value)}/>

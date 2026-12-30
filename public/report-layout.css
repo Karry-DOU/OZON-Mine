@@ -247,3 +247,19 @@ div.merged .report-body {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
   row-gap: 14px;
 }
+
+div.merged .report-body #bodyContent {
+  & .admin-head:has(#subtabs:not([hidden])) { align-items:center; margin:0; padding:10px 0; }
+  & .admin-head :is(#subtabs,#adminFilters):not([hidden]) { margin:0; align-items:center; }
+  & #main[data-page="2"] { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:0; margin:0; }
+  & #main[data-page="2"] > .box:first-child { display:grid; gap:10px; margin:0; padding-block:0; }
+  & #main[data-page="2"] > .box:first-child > :is(h2,.dc-metrics) { margin:0; }
+  & #main[data-page="2"] .dc-metrics > div { border:1px solid #d5dfec; padding:12px 16px; border-radius:10px; }
+  & #main[data-page="2"] .dc-fold { margin:0; border:1px solid #cdd9e8; background:#fafcff; padding-inline:15px; }
+  & #main[data-page="2"] .dc-fold > summary { padding:12px 0; line-height:22px; font-size:14px; }
+  & .fxBoard .fxEntry { align-items:flex-end; flex-wrap:wrap; gap:10px; }
+  & .fxBoard .fxEntry label { display:grid; gap:5px; font-size:13px; }
+  & .fxBoard .fxFiles :is(p,.row) { margin:8px 0; line-height:1.65; }
+  & .fxBoard #fxFile[hidden] { display:none; }
+  & .fxBoard #fxNote:not(:empty) { margin-block:8px; color:#174ea3; }
+}
