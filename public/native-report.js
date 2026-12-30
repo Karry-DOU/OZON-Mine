@@ -1,5 +1,5 @@
 // The React host owns routing, authentication and the business scope.
-window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,registry,signal,upload,loadExcel){
+window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,registry,signal,upload,loadExcel,returnUI){
  const el=id=>reportRoot.getElementById(id),main=el('main'),filters=el('filters');
  const loadingSlot='<slot name="report-loading"></slot>';
  let csrf=X.csrf;
@@ -749,22 +749,81 @@ const Compare=(()=>{
      };
      grid.closest('.traceBody').append(modal);modal.showModal();
    }
+   function returnFilters(box,panel,tools,search,hits){
+     const {returnFacets,returnKey,emptyTags,render}=returnUI;
+     const fields=[['type','退货类型'],['status','退货状态'],['reason','退货原因']];
+     const inputs=new Map();
+     let selected={...emptyTags};
+     tools.classList.add('return-tools');
+     const group=document.createElement('div'),keyword=document.createElement('label');
+     group.className='return-fields';
+     keyword.append('关键词',search);group.append(keyword);tools.append(group);
+     for(const [field,caption] of fields){
+       const label=document.createElement('label'),select=document.createElement('select');
+       select.setAttribute('aria-label',caption);
+       select.onchange=()=>choose(field,select.value);
+       label.append(caption,select);group.append(label);inputs.set(field,select)
+     }
+     const clear=document.createElement('button');
+     clear.type='button';clear.textContent='重置筛选';clear.className='return-reset';
+     clear.onclick=()=>{selected={...emptyTags};search.value='';refreshRows();search.focus()};
+     tools.append(clear);
+     const chart=document.createElement('slot');chart.name='return-breakdown';
+     panel.before(chart);
+     hits.setAttribute('role','status');
+     search.placeholder='货号、单号或关键词';
+     function choose(field,value){
+       selected[field]=value;refreshRows(field)
+     }
+     function refreshRows(changed){
+       if(!box.isConnected||!box.records)return;
+       const q=returnKey(search.value);
+       const scoped=q?box.records.filter(item=>item.search.includes(q)):box.records;
+       const {choices,rows,breakdown,selected:valid}=returnFacets(scoped,selected,changed);
+       selected=valid;
+       const matches=new Set(rows);
+       for(const item of box.records)item.tr.hidden=!matches.has(item);
+       for(const [field,caption] of fields){
+         const input=inputs.get(field),options=choices[field];
+         const total=options.reduce((sum,[,count])=>sum+count,0);
+         input.replaceChildren(new Option('全部 ('+total+')',''),...options.map(([key,count])=>new Option(key+' ('+count+')',key)));
+         input.value=selected[field];
+         input.title=selected[field]||'全部'+caption;
+         input.disabled=!total
+       }
+       clear.hidden=!q&&!Object.values(selected).some(Boolean);
+       hits.textContent='命中 '+rows.length+' / '+box.records.length+' 条';
+       panel.querySelector('.scroll').scrollTop=0;
+       render({records:breakdown.map(({reason,quantity})=>({reason,quantity})),
+         selection:selected.reason,onSelect:value=>choose('reason',value)})
+     }
+     return ()=>refreshRows()
+   }
    function returnTable(grid,labels){
-     const version=editVer;
+     const version=monitor?editVer:null;
+     const {returnKey,returnType,returnStatus,returnReason}=returnUI;
+     const records=[];
      grid.classList.add('reverse-table');
      const head=document.createElement('th');head.textContent='操作';grid.tHead.rows[0].append(head);
      for(const tr of grid.tBodies[0].rows){
+       // Preserve the source values for editing, including the status code and the verbatim reason.
+       const raw=Array.from(tr.cells,c=>c.dataset.raw);
        const values=Array.from(tr.cells,c=>c.textContent);
+       const type=returnType(raw[4]),status=returnStatus(raw[8]),reason=returnReason(raw[9]);
+       values[4]=type;values[8]=status;values[9]=reason;
+       records.push({tr,type,status,reason,quantity:Number(raw[7])||null,
+         search:returnKey([...raw,type,status,reason].join(' '))});
        const date=values[0].split(' ');
        if(date.length===2){
          const time=document.createElement('small');time.textContent=date[1];
          tr.cells[0].replaceChildren(date[0],time);
        }
        for(const n of [3,4,8,9]){
-         const span=document.createElement('span');
-         span.textContent=span.title=values[n];
-         if(n===4)span.className=values[n]==='顾客退货'?'reverse-client':'reverse-cancel';
-         tr.cells[n].replaceChildren(span);
+         const span=document.createElement('span'),cell=tr.cells[n];
+         span.textContent=values[n];
+         cell.title=span.title=raw[n]||'未提供';
+         if(n===4)span.className=type==='顾客退货'?'reverse-client':type==='取消 / 拒收'?'reverse-cancel':'reverse-other';
+         cell.replaceChildren(span);
        }
        const action=document.createElement('button');action.type='button';action.textContent='详情';
        action.setAttribute('aria-label','查看详情 '+values[5]);
@@ -772,7 +831,10 @@ const Compare=(()=>{
          const dialog=document.createElement('dialog');dialog.className='reverse-detail';
          dialog.setAttribute('aria-label','退货与取消详情');
          dialog.innerHTML='<header><strong>退货与取消详情</strong><button type="button">关闭</button></header><dl>'+
-           labels.map((label,i)=>'<dt>'+esc(label)+'</dt><dd>'+esc(values[i])+'</dd>').join('')+'</dl>';
+           labels.map((label,i)=>{
+             const original=i===4||i===8?'<dt>'+label+'原文</dt><dd>'+esc(raw[i]||'未提供')+'</dd>':'';
+             return '<dt>'+esc(label)+'</dt><dd>'+esc(i===13?raw[i]||'未提供':values[i])+'</dd>'+original
+           }).join('')+'</dl>';
          dialog.querySelector('button').onclick=()=>dialog.close();
          dialog.onclose=()=>dialog.remove();
          grid.closest('.traceBody').append(dialog);dialog.showModal()
@@ -780,7 +842,6 @@ const Compare=(()=>{
        const cell=tr.insertCell();cell.append(action);
        tr.cells[7].setAttribute('aria-label',values[7]+' 件');
        if(version){
-         const raw=Array.from(tr.cells,c=>c.dataset.raw);
          for(const [op,label] of [['edit','编辑'],['delete','删除']]){
            const button=document.createElement('button');button.type='button';button.textContent=label;
            button.className='row-'+op;button.title=label+' · '+values[5];
@@ -789,6 +850,7 @@ const Compare=(()=>{
          }
        }
      }
+     return records
    }
    const fold=(title,heads,get)=>{
      const data=columns.map(p=>get(p)||[]);
@@ -831,7 +893,7 @@ const Compare=(()=>{
        panel.setAttribute('aria-label',short(p));
        const labels=heads.split(' ');
        panel.innerHTML=table(heads,rows.map(row=>row.map((x,n)=>labels[n]==='CTR'?number(x,'pct'):x==null||x===''?'暂无数据':typeof x==='number'&&!Number.isInteger(x)?fmt(x):x)),rows);
-       if(title==='退货与取消明细')returnTable(panel.querySelector('table'),labels);
+       if(title==='退货与取消明细')box.records=returnTable(panel.querySelector('table'),labels);
        if(box.search)box.search();
        if(box.order)sortTables(panel.querySelector('table'),...box.order);
        const scroller=panel.querySelector('.scroll');
@@ -842,7 +904,10 @@ const Compare=(()=>{
      search.type='search';search.className='line-search';search.placeholder='查找明细';search.setAttribute('aria-label','查找'+title);
      const hits=document.createElement('span');hits.className='search-count';
      const tools=document.createElement('div');tools.className='trace-tools';tools.append(box.querySelector('.traceScope'),search,hits);
+     panel.before(tools);
      if(title==='退货与取消明细'){
+       box.search=returnFilters(box,panel,tools,search,hits);
+       box.open=true;
        const toggle=document.createElement('button');toggle.type='button';toggle.textContent='全部列';
        toggle.setAttribute('aria-pressed','false');
        toggle.onclick=()=>{
@@ -850,10 +915,9 @@ const Compare=(()=>{
          toggle.textContent=full?'精简列':'全部列';toggle.setAttribute('aria-pressed',String(full));
          panel.querySelector('.scroll').scrollLeft=0
        };
-       tools.append(toggle)
+       toggle.className='return-columns';tools.append(toggle)
      }
-     panel.before(tools);
-     box.search=()=>{
+     box.search??=()=>{
        const q=search.value.trim().toLowerCase();
        let n=0;
        for(const row of panel.querySelectorAll('tbody tr')){
@@ -898,22 +962,9 @@ const Compare=(()=>{
    }
    if(page===8){
      if(!detailsOnly)host.innerHTML=panel(4,'退货','<div class="inner vizGrid">'+graph('逆向件数',[['顾客退货',p=>p.customer],['取消 / 拒收',p=>p.refused]],'count')+graph('顾客退货率',[['发起件数 / 同期销量',p=>p.customerRate]],'rate')+'</div>'+matrix([['顾客退货（件）',p=>number(p.customer,'int')],['取消 / 拒收（件）',p=>number(p.refused,'int')],['未分类（件）',p=>number(p.unknown,'int')],['母版逆向合计（件）',p=>number(p.returned,'int')],['同期实际销量',p=>number(p.units,'int')],['顾客退货率',p=>rate(p.customerRate,p.units)],['全部逆向件数 ÷ 同期销量',p=>rate(p.returnRate,p.units)]]));
-     if(!split||monitor){
-     const reasons={
-       'Покупатель отказался при вручении: товар не подошел':'签收时拒收，商品不合适',
-       'Покупатель отменил заказ: нашел дешевле':'取消订单，找到更低价',
-       'Покупатель отменил заказ':'买家取消订单','Покупатель не забрал заказ':'买家未取件',
-       'Покупатель отменил заказ: не устроил срок доставки':'取消订单，配送时效不符预期',
-       'Товар не работает / брак':'商品故障或瑕疵','Покупатель передумал':'买家改变主意',
-       'Покупатель отказался при вручении: недоволен качеством товара':'签收时拒收，不满意商品质量',
-       'Упаковка и товар повреждены':'包装与商品受损','Товар поддельный':'买家反馈疑似假货',
-       'Покупатель отказался при вручении: в заказе не тот товар':'签收时拒收，商品不符',
-       'Не удалось доставить заказ':'无法配送'
-     };
-     fold('退货与取消明细','发起时间 店铺 SKU 品名 类型 货件编号 退货条码 件数 状态 退货原因 客户备注 退货ID 原表行 原因原文',p=>p.returns.map(r=>{
-       const row=r.slice();row.push(r[9]);row[9]=reasons[r[9]]||r[9];return row
-     }));
-     if(editVer&&returnIssues.length){
+     fold('退货与取消明细','发起时间 店铺 SKU 品名 类型 货件编号 退货条码 件数 状态 退货原因 客户备注 退货ID 原表行 原因原文',p=>
+       (p.returns||[]).map(r=>[...Array.from({length:13},(_,i)=>r[i]),r[9]]));
+     if(monitor&&editVer&&returnIssues.length){
        const form=document.createElement('form');
        form.className='dc-fold';
        form.innerHTML='<strong>补录退货发起时间</strong> <select aria-label="退货记录"></select> <input type="datetime-local" required aria-label="自定义发起时间"> <button>保存并重算</button> <output></output>';
@@ -928,7 +979,13 @@ const Compare=(()=>{
        };
        host.append(form)
      }
-     if(returnIssues.length)host.insertAdjacentHTML('beforeend','<details class="dc-fold"><summary>缺少发起时间 · 未分配周期（'+returnIssues.length+' 条）</summary>'+table('店铺 退货ID SKU 状态 核对结果',returnIssues.map(([shop,id,sku,state,why])=>[shop,id,sku,({Approved:'已批准',CrmRejected:'已拒绝'})[state]||state,why]))+'</details>');
+     if(returnIssues.length){
+       const issues=document.createElement('details');issues.className='dc-fold';
+       issues.innerHTML='<summary>缺少发起时间 · 未分配周期（'+returnIssues.length+' 条）</summary>'+
+         table('店铺 退货ID SKU 状态 核对结果',returnIssues.map(([shop,id,sku,state,why])=>
+           [shop,id,sku,returnUI.returnStatus(state),why]),returnIssues);
+       for(const cell of issues.querySelectorAll('tbody td:nth-child(4)'))cell.title=cell.dataset.raw||'未提供';
+       host.append(issues)
      }
      if(!split)fold('同期订单明细','处理日期 店铺 SKU 品名 订单号 发货号 状态 数量 金额 原表行',p=>p.orderLines)
    }
@@ -1854,6 +1911,7 @@ function demo(){page=0;main.innerHTML="<div class=\"samplebar\"><b>\u793a\u4f8b\
 show('week');
 }
  return {update(next,monitor,choice,context){
+   if(page===8&&next!==8)returnUI.render(null);
    X=context;
    csrf=X.csrf;
    exclude.value=X.issue?'1':'0';

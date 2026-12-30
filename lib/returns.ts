@@ -1,7 +1,7 @@
 export type ReportKind = 'returns' | 'removals';
 export type Category = '已运出' | '待处理' | '已销毁' | '待核实' | '退货记录';
 export type ReportRow = {
-  productName?:string;
+  productName?:string; returnType?:string;
   number:string; offer:string; sku:string; quantity:number|null; time:string;
   original:string; boxStatus:string; category:Category; box:string;
   barcode:string; stock:string; delivery:string; given:string; disposal:string;
@@ -48,9 +48,10 @@ function normalize(kind:ReportKind,value:unknown):ReportRow {
     const product=record(raw.product??{}), status=record(record(raw.visual??{}).status??{});
     const logistic=record(raw.logistic??{}), extra=record(raw.additional_info??{});
     const rawReason=field(raw.return_reason_name);
+    const returnType=[field(raw.type),field(raw.return_type)].find(value=>value.trim());
     const reason=[field(raw.detailed_return_reason),rawReason].find(text=>text.trim()&&
       !/^(?:客户退货|买家退货|возврат (?:покупателя|клиента|от (?:клиента|покупателя))|customer return)$/iu.test(text.trim()))??'';
-    return {...common,number:field(raw.id),offer:field(product.offer_id),sku:field(product.sku),productName:field(product.name),quantity:quantity(product.quantity),
+    return {...common,...(returnType?{returnType}:{}),number:field(raw.id),offer:field(product.offer_id),sku:field(product.sku),productName:field(product.name),quantity:quantity(product.quantity),
       returnBarcode:field(logistic.barcode)||field(raw.return_barcode),
       box:field(logistic.box_number)||field(raw.box_number)||field(logistic.box_id)||field(raw.box_id),
       customerNote:field(raw.customer_comment)||field(raw.client_comment)||field(raw.buyer_comment)||

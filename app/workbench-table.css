@@ -100,7 +100,7 @@
   & th:last-child {width:114px}
 }
 .returns-table.wb-table {
-  --wb-min:1770px;
+  --wb-min:1900px;
   & th:nth-child(5) {width:82px}
   & th:nth-child(6) {width:170px}
   &:has(th:nth-child(9):last-child) {--wb-min:1240px}
