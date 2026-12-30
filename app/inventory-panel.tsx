@@ -13,6 +13,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { IssueFold } from './issue-fold';
+import { reminderQueue } from '../lib/operations';
 import { FilterSelect } from './filter-select';
 import { OperatingAdvice } from './operating-advice';
 import { LiquidButton, MetricGlass, ScopeLens } from './liquid-controls';
@@ -86,6 +87,7 @@ export function InventoryPanel({
     setOrderOpen,
     rows,
     clusters,
+    matching,
     filtered,
     sorted,
     settings,
@@ -103,6 +105,18 @@ export function InventoryPanel({
     pageCount,
     pageRows,
   } = inventory;
+  const priority = alertRows.filter(r=>r.status==='out'||r.status==='urgent').length;
+  const unknown = matching.filter(r=>r.status==='unknown');
+  const arranged = matching.filter(r=>reminderQueue(r)==='arranged').length;
+  const allRows = (scope==='store'?data?.aggregatedRows:data?.rows)||rows;
+  const excluded = allRows.filter(r=>reminderQueue(r)==='pending').length-alertRows.length;
+  const reasons = [...new Set(unknown.map(r=>r.forecastIssue||'预测数据不全'))];
+  const noForecast = unknown.length>0 && unknown.length===matching.length;
+  const emptyReason = [
+    excluded>0 && ('当前筛选排除了 '+excluded+' 条待补货记录，可重置筛选。'),
+    arranged>0 && (arranged+' 条风险记录已有补货计划，请切换至「已安排补货」。'),
+    unknown.length>0 && (unknown.length+' 条待核实（'+reasons.join('、')+'），请核对集群映射和库存、销量同步时间。'),
+  ].filter(Boolean).join(' ');
   function exportCsv() {
     const cols = [
       '统计口径',
@@ -244,6 +258,7 @@ export function InventoryPanel({
             setQuery('');
             setStatus('all');
             setCategory('');
+            setQueue('pending');
           }}
         >
           重置筛选
@@ -289,6 +304,8 @@ export function InventoryPanel({
               : '断货修正需要足够的历史采样，可在货号详情中查看依据。'}
         </p>
       </details>
+      {unknown.length>0 && !alertRows.length && !(tab==='alerts'&&queue==='pending') &&
+        <div className="notice amber-notice" role="status">{unknown.length} 条未计算补货提醒 · {reasons.join('、')}</div>}
       <section className="metrics">
         <MetricGlass>
           <span>
@@ -304,12 +321,12 @@ export function InventoryPanel({
             待补货记录 <TriangleAlert size={17} />
           </span>
           <strong className={alertRows.length ? 'orange-text' : ''}>
-            {rows.length ? fmt(alertRows.length) : '—'}
+            {matching.length && !noForecast ? fmt(alertRows.length) : '—'}
             <small>条</small>
           </strong>
           <p>
             <i className="mini-dot red-dot" />
-            {alertRows.filter((r) => r.status === 'out' || r.status === 'urgent').length} 条需优先处理
+            {priority} 条需优先处理{unknown.length>0&&' · '+unknown.length+' 条待核实'}
           </p>
         </MetricGlass>
         <MetricGlass>
@@ -381,8 +398,8 @@ export function InventoryPanel({
                           <i className="mini-dot red-dot" />
                           {g.alerts} 条补货提醒
                         </>
-                      ) : g.unknown ? (
-                        '含库存未知记录'
+                      ) : g.unverified ? (
+                        g.unverified+' 条待核实'
                       ) : (
                         '暂无补货提醒'
                       )}
@@ -463,8 +480,8 @@ export function InventoryPanel({
                 setPage(1);
               }}
             >
-              <option value="pending">待补货</option>
-              <option value="arranged">已安排补货</option>
+              <option value="pending">待补货（{alertRows.length}）</option>
+              <option value="arranged">已安排补货（{arranged}）</option>
             </FilterSelect>
           )}
           <div className="search">
@@ -613,13 +630,15 @@ export function InventoryPanel({
               rows.length
                 ? tab === 'alerts'
                   ? queue === 'pending'
-                    ? '暂无待补货记录'
+                    ? noForecast ? '暂时无法计算补货提醒' : '暂无待补货记录'
                     : '暂无已安排补货的风险记录'
                   : '没有匹配的记录'
-                : '尚未取得库存数据'
+                : constrained || excluded ? '没有匹配的记录' : '尚未取得库存数据'
             }
             detail={
-              rows.length
+              tab==='alerts' && queue==='pending' && (matching.length||excluded)
+                ? emptyReason || '当前记录库存充足、暂无动销或已停售。'
+                : rows.length || constrained
                 ? '试试其他店铺、集群或货号，或重置筛选。'
                 : '接口配置已就绪。完成首次同步后，货号与补货提醒会自动显示在这里。'
             }

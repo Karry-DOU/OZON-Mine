@@ -1377,7 +1377,7 @@ const DataCenter=(()=>{
       next={start:first,end:today,week:X.bizCalendar[today],issue:X.publication.issue}
     }
     const [start,selectedEnd]=Coverage.values(next.start,next.end<today?next.end:today);
-    return `<section class="box dc-import"><div class="dc-title"><h2>按日期覆盖更新</h2>${X.hasBase?`<button type="button" data-command="DataCenter.download('current',this)">导出原表</button>`:''}</div>
+    return `<section class="box dc-import"><div class="dc-title"><h2>按日期覆盖更新</h2><button type="button" title="当前版本 · 全部店铺和已同步周期 · Excel" data-command="DataCenter.download('current',this)">导出云端账本</button></div>
       <div id="export-status" role="status" aria-live="polite"></div>
       <form id="dc-upload" >
       ${Coverage.controls()}
@@ -1418,7 +1418,7 @@ const DataCenter=(()=>{
     if(!ready&&/计费类型未匹配|计费类型未映射/.test(text))h+=FeeSettings.link;
     if(/汇率|日历报价/.test(text))h+='<button type="button" data-command="navigate(11)">修改汇率</button>';
     if(/授权|凭据|密钥|401|403|店铺配置/.test(text))h+='<button type="button" data-command="navigate(7)">检查店铺授权</button>';
-    if(/SKU|历史成本|毛利润/.test(text))h+='<button type="button" data-command="DataCenter.download(\'current\',this)">导出母版核对</button>';
+    if(/SKU|历史成本|毛利润/.test(text))h+='<button type="button" data-command="DataCenter.download(\'current\',this)">导出云端账本</button>';
     return h
   }
   function paused(box,job){
@@ -1699,20 +1699,25 @@ const DataCenter=(()=>{
   }
   async function download(kind,btn,id){
     const f=new FormData();f.set('op','download');f.set('csrf',csrf);f.set('kind',kind);
-    if(kind==='current')f.set('op','current-original');else if(id)f.set('id',id);else f.set('token',planToken);
+    if(id)f.set('id',id);else f.set('token',planToken);
     const status=(kind==='current'&&el('export-status'))||el('dc-download')||el('dc-status');
     if(kind==='management'){
       const file=el('dc-template').files[0];
       if(!file){status.textContent='请先选择 W50 布局的管理表。';return}
       f.set('template',file)
     }
-    btn.disabled=true;if(status)status.textContent='正在生成并重读校验，请稍候…';
+    const ledger=kind==='current'?X:null;
+    btn.disabled=true;if(status)status.textContent=ledger?'正在导出全部店铺和已同步周期…':'正在生成并重读校验，请稍候…';
     try{
-      const result=await fetch('/action',{method:'POST',body:f});
+      const result=ledger
+        ?await fetch('/ledger/export?'+new URLSearchParams({head:ledger.ver,revision:ledger.revision}))
+        :await fetch('/action',{method:'POST',body:f});
       if(result.redirected)return location.reload();
       if(!result.ok)throw Error(result.status===413?'文件超过 64 MB':(await result.json()).error);
-      const link=document.createElement('a');link.href=URL.createObjectURL(await result.blob());
-      link.download=({original:'OZON_更新原表',current:'OZON_原表',management:'管理表副本_待重算',audit:'核对与暂存',merged:'合并总表'})[kind]+'_'+(kind==='current'?'版本'+X.ver:id?'记录'+id:stage.cover+'_至_'+stage.end)+'.xlsx';
+      const blob=ledger?await (await loadExcel()).ledgerWorkbook(await result.json(),ledger):await result.blob();
+      if(signal.aborted)return;
+      const link=document.createElement('a');link.href=URL.createObjectURL(blob);
+      link.download=({original:'OZON_更新原表',current:'OZON_云端账本',management:'管理表副本_待重算',audit:'核对与暂存',merged:'合并总表'})[kind]+'_'+(ledger?'版本'+ledger.ver:id?'记录'+id:stage.cover+'_至_'+stage.end)+'.xlsx';
       const fileName=result.headers.get('Content-Disposition')?.match(/filename\*=UTF-8''([^;]+)/i);
       if(fileName)link.download=decodeURIComponent(fileName[1]);
       if(status){
