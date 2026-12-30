@@ -3,7 +3,7 @@
 .page-title .data-dot{margin-inline:-5px}
 .page-title .data-dot span{display:grid;place-items:center;font:700 13px/1 system-ui;width:18px;height:18px;background:#fff2d9;border:1px solid #d89c41;border-radius:50%;color:#864800}
 .page-title .data-dot:hover span,.page-title .data-dot:focus-visible span{background:#ffdb98}
-dialog.data-notes:not([open]){display:none!important}
+dialog.data-notes:not([open]){display:none}
 dialog.data-notes[open]{display:block;position:fixed;inset:0;width:min(440px,calc(100vw - 32px));max-height:72dvh;overflow:auto;padding:0;margin:auto;background:white;color:#1e3350;border:0;border-radius:18px;box-shadow:0 14px 60px #122d5633;text-align:left;white-space:normal;overflow-wrap:anywhere}
 .data-notes::backdrop{background:#10274455}
 .data-notes-inner{padding:0 18px 18px;font:14px/1.6 system-ui}
@@ -15,43 +15,42 @@ dialog.data-notes[open]{display:block;position:fixed;inset:0;width:min(440px,cal
 .data-note button,.plan-logic summary{cursor:pointer;min-height:36px}
 .plan-logic{font-size:13px;color:#486384;padding:0 16px}
 .plan-logic summary{line-height:36px}
-@media(max-width:700px){
- :root[data-theme] body .app-shell.merge-shell .main main.content:is([data-view="alerts"],[data-view="plans"]){
+/* The frame owns the drawer and the 1024px filter toggle. Only reflow report content here. */
+@media(max-width:768px){
+ :root[data-theme] body .app-shell.merge-shell[data-compact-nav] .main main.content:is([data-view="alerts"],[data-view="plans"]){
    --edge:#dde6f1;
-   & .page-heading{gap:6px!important;margin-bottom:8px!important}
-   & .merge-tabs{flex:1 0 100%;box-sizing:border-box}
-   & .merge-tabs button{flex:1;min-height:34px;font-size:14px}
+   & .page-heading{margin-bottom:8px}
    & .ozon-live{margin:0 0 6px;gap:6px}
-   & .ozon-live .button{height:40px;min-height:40px}
+   & .page-heading .merge-tabs button{flex:1}
    & .ozon-live [role=status]{font-size:12px;flex-basis:175px}
    & .merge-stamps{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 4px;min-height:0;padding:0;margin:0 0 8px;border:0;font-size:12px}
    & .merge-stamps button{font-size:12px;min-height:34px;padding:0}
-   & .dashboard-filters,& .panel .table-controls{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:8px;padding:10px 0!important;margin:0!important;min-width:0}
+   & .dashboard-filters,& .panel .table-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:8px;padding:10px 0;margin:0;min-width:0}
    & .dashboard-filters .scope-switch,& .stock-panel .search{grid-column:1/-1;grid-row:1;width:100%;max-width:none;min-width:0}
-   & .dashboard-filters>label,& .dashboard-filters .sku-category-filter,& .table-controls>*{min-width:0!important;width:100%!important;margin:0!important;max-width:100%!important}
+   & .dashboard-filters>label,& .dashboard-filters .sku-category-filter,& .table-controls>*{min-width:0;width:100%;margin:0;max-width:100%}
    & .dashboard-filters label>span:first-child{display:none}
-   & :is(.dashboard-filters,.table-controls) .work-filter-trigger{display:flex;width:100%!important;min-width:0!important;height:40px;padding:0 10px;justify-content:space-between}
+   & :is(.dashboard-filters,.table-controls) .work-filter-trigger{display:flex;width:100%;min-width:0;justify-content:space-between}
    & .dashboard-filters .period-readout{display:flex;align-items:center;gap:3px;font-size:12px;white-space:nowrap;width:auto;min-width:0;padding:0}
    & .period-readout svg{display:none}
    & .dashboard-filters>.text-button{justify-self:end;min-height:34px;width:auto;font-size:13px}
    & .method-info{margin:0 0 8px;font-size:12px}
    & .method-info summary{min-height:32px}
    & .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}
-   & .metric-slot,& .metrics .metric-face{min-height:0!important;height:auto!important;min-width:0}
-   & .metrics .metric-face{padding:10px 12px!important;border-radius:12px;display:grid;gap:4px}
+   & .metric-slot,& .metrics .metric-face{min-height:0;height:auto;min-width:0}
+   & .metrics .metric-face{padding:10px 12px;border-radius:12px;display:grid;gap:4px}
    & .metric-face>span{font-size:13px}
-   & .metric-face strong{font-size:22px;line-height:1.25;margin:0!important}
+   & .metric-face strong{font-size:22px;line-height:1.25;margin:0}
    & .metric-face p{display:none}
    & .metrics .metric-slot:nth-child(2),& .metrics .metric-slot:nth-child(3){order:-1}
    & .metric-face svg{width:17px;height:17px}
-   & .panel{margin:0 0 16px;padding:0!important;min-width:0}
-   & .panel .panel-head{display:flex;flex-direction:row;justify-content:space-between;align-items:center;padding:6px 0!important;gap:8px;flex-wrap:wrap}
+   & .panel{margin:0 0 16px;padding:0;min-width:0}
+   & .panel .panel-head{display:flex;flex-direction:row;justify-content:space-between;align-items:center;padding:6px 0;gap:8px;flex-wrap:wrap}
    & .panel-head h2{font-size:16px;margin:0}
-   & .panel-head .button{width:auto!important;min-height:40px;padding-inline:12px}
+   & .panel-head .button{width:auto;min-height:40px;padding-inline:12px}
    & .plan-panel h2 .count{display:block;margin:4px 0 0;font-size:12px;width:fit-content}
    & .plan-logic{padding:0;margin-bottom:6px}
    & .stock-panel .table-controls [aria-label="排序"]{grid-column:1/-1}
-   & .selection-toolbar{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin:0 0 12px;padding:0!important;font-size:13px}
+   & .selection-toolbar{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin:0 0 12px;padding:0;font-size:13px}
    & .selection-toolbar label{font-size:13px;min-height:36px}
    & .selection-toolbar .button{grid-column:1/-1;width:100%;min-height:42px}
    & .table-foot{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;justify-content:space-between;padding:10px 0}
@@ -60,10 +59,10 @@ dialog.data-notes[open]{display:block;position:fixed;inset:0;width:min(440px,cal
    & .fbo-controls :is(button,label){width:100%;min-height:40px;margin:0}
    & :is(.plan-panel,.stock-panel,.fbo-panel)>.table-scroll{
      overflow:visible;border:0;border-radius:0;
-     & table,& tbody{display:block;min-width:0!important;width:100%!important}
+     & table,& tbody{display:block;min-width:0;width:100%}
      & thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
      & tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:10px 12px;padding:14px;border:1px solid var(--edge);border-radius:14px;background:#fff;margin:0 0 10px}
-     & tbody td{display:block;position:static!important;min-width:0!important;width:auto!important;max-width:none!important;height:auto!important;padding:0!important;white-space:normal!important;overflow-wrap:anywhere;text-align:left;box-shadow:none;border:0;background:none!important;font-size:14px;line-height:1.45}
+     & tbody td{display:block;position:static;min-width:0;width:auto;max-width:none;height:auto;padding:0;white-space:normal;overflow-wrap:anywhere;text-align:left;box-shadow:none;border:0;background:none;font-size:14px;line-height:1.45}
      & td::before{display:block;color:#647896;font-size:12px;margin-bottom:2px}
      & td small{display:block;white-space:normal;overflow-wrap:anywhere;font-size:12px}
      & td button{min-height:38px}
@@ -71,9 +70,9 @@ dialog.data-notes[open]{display:block;position:fixed;inset:0;width:min(440px,cal
    }
    & .stock-panel>.table-scroll tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);position:relative}
    & .stock-panel>.table-scroll tbody td{
-     &:first-child{position:absolute!important;right:6px;top:5px}
+     &:first-child{position:absolute;right:6px;top:5px}
      &:first-child input{width:21px;height:21px;margin:11px;accent-color:#245f9e}
-     &:nth-child(2){grid-column:1/-1;padding-right:38px!important;font-size:16px}
+     &:nth-child(2){grid-column:1/-1;padding-right:38px;font-size:16px}
      &:nth-child(3){grid-row:3;grid-column:2;color:#657792;font-size:12px}
      &:nth-child(4){grid-row:2;grid-column:1;font-size:13px;color:#405b7e}
      &:nth-child(5){grid-row:2;grid-column:2;font-size:13px}
@@ -84,7 +83,7 @@ dialog.data-notes[open]{display:block;position:fixed;inset:0;width:min(440px,cal
      &:nth-child(9){grid-column:2;grid-row:4}
      &:nth-child(9)::before{content:"可售天数"}
      &:nth-child(10){grid-row:3;grid-column:1}
-     &:nth-child(11){grid-column:1/-1;border-top:1px solid var(--edge);padding-top:10px!important;font-size:18px}
+     &:nth-child(11){grid-column:1/-1;border-top:1px solid var(--edge);padding-top:10px;font-size:18px}
      &:nth-child(11)::before{content:"建议补货";display:inline;margin-right:10px}
      &:last-child{grid-column:1/-1}
      &:last-child button{width:100%;background:#eef4fd;border-radius:9px}
@@ -94,10 +93,10 @@ dialog.data-notes[open]{display:block;position:fixed;inset:0;width:min(440px,cal
      &:nth-child(2)::before{content:"分类"}
      &:nth-child(3)::before{content:"集群"}
      &:nth-child(4)::before{content:"预计到货"}
-     &:nth-child(5){grid-column:1/-1;grid-row:3;background:#f2f6fc!important;padding:10px!important;border-radius:9px;font-weight:600}
+     &:nth-child(5){grid-column:1/-1;grid-row:3;background:#f2f6fc;padding:10px;border-radius:9px;font-weight:600}
      &:nth-child(5)::before{content:"计划 / 已入库 / 剩余（件）"}
      &:nth-child(7){grid-column:1/-1}
-     &:last-child{grid-column:1/-1;border-top:1px solid var(--edge);padding-top:8px!important}
+     &:last-child{grid-column:1/-1;border-top:1px solid var(--edge);padding-top:8px}
    }
    & .fbo-panel>.table-scroll tbody td{
      &:first-child::before{content:"供货单号"}

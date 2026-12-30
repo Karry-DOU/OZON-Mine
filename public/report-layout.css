@@ -1,7 +1,7 @@
 :host{display:block;min-width:0;width:100%}
-div.merged,div.merged .report-body,div.merged .report-body .content{background:transparent!important;margin:0!important;padding:0!important;display:block!important;width:100%!important;min-height:0!important;height:auto!important;overflow:visible!important;transform:none!important}
+div.merged,div.merged .report-body,div.merged .report-body .content{background:transparent;margin:0;padding:0;display:block;width:100%;min-height:0;height:auto;overflow:visible;transform:none}
 div.merged .report-body:before,div.merged .report-body:after,.merged-scope,#biz,#filters,#period{display:none!important}
-div.merged .report-body #bodyContent{padding:2px 2px 24px!important}
+div.merged .report-body #bodyContent{padding:2px 2px 24px}
 div.merged .report-body #bodyContent #compare .toolbar{margin-top:8px}
 div.merged .report-body #bodyContent #compare .toolbar button:not(.ruleButton){color:#354e71}
 
@@ -114,7 +114,7 @@ div.merged .report-body #bodyContent{
   & *{scrollbar-width:thin;scrollbar-color:#a8bad1 transparent}
   & :is(button,summary,input,select,textarea):focus-visible{outline:2px solid #3b70b7;outline-offset:1px}
   & :is(input,textarea)::placeholder{color:#556b88;opacity:1}
-  & :is(h1,h2,h3,h4,b,strong,th,summary,button,.metric strong,.inspector dd){font-weight:600!important}
+  & :is(h1,h2,h3,h4,b,strong,th,summary,button:not(:where(.seg button,#subtabs button,.traceTabs button,.focusPeriods button,.trace-tools button,.reverse-table button)),.metric strong,.inspector dd){font-weight:600!important}
   & :is(.samplebar b,.samplebar a){background:none;padding-inline:0;border:none;color:#37587d;font-size:13px}
   & .samplebar{border:0;margin-bottom:4px}
   & main[data-page] .box,& #compare :is(.panel,.trace,.traceBody,.trace .scroll,.hscroll,.inspector,.metricBand,.dc-fold){
@@ -129,14 +129,15 @@ div.merged .report-body #bodyContent{
   & #compare .trace .traceBody{padding-top:2px}
   & #compare .trace .trace-tools{padding-block:10px 14px}
   & #compare .trace .trace-tools input{border:0;background:#f2f6fb;min-height:36px;color:#203856}
-  & #compare .trace .trace-tools button{background:none;border:none;color:#205799;font-weight:500!important}
+  & #compare .trace .trace-tools button{background:none;border:none;color:#205799;font-weight:500}
   & #compare .detail-view:has(.trace)>.chips{display:none}
   & #compare #modules.monitor-mode{gap:6px;margin-top:14px}
   & #compare .trace[open] .traceTabs{gap:4px;scroll-padding-inline:8px;overscroll-behavior-x:contain;max-width:100%}
-  & #compare .trace .traceTabs button{font-weight:560!important;font-size:13px;min-height:31px;color:var(--quiet);box-shadow:none;border:none!important;background:none;transition:color 180ms cubic-bezier(.22,1,.36,1),background-color 180ms cubic-bezier(.22,1,.36,1),box-shadow 180ms cubic-bezier(.22,1,.36,1)}
-  & #compare .trace .traceTabs button[aria-selected=true]{color:#194f99;background:#fff;box-shadow:0 1px 4px #1a36571a;font-weight:560!important}
+  & #compare .trace .traceTabs button{color:var(--quiet);box-shadow:none;border:none;background:none;transition:color 180ms cubic-bezier(.22,1,.36,1),background-color 180ms cubic-bezier(.22,1,.36,1),box-shadow 180ms cubic-bezier(.22,1,.36,1)}
+  & #compare .trace .traceTabs button[aria-selected=true]{color:#194f99}
+  & #compare .trace .traceTabs:not([data-pill-ready="1"]) button[aria-selected=true]{background:#fff;box-shadow:0 1px 4px #1a36571a}
   & #compare .trace .traceTabs small{font-size:12px}
-  & #compare :is(.trace,.hscroll) table :is(th,td){border-color:#e9eef5!important}
+  & #compare :is(.trace,.hscroll) table :is(th,td){border-color:#e9eef5}
   & #compare .trace tbody tr:not(:hover) td{background:white!important}
   & #compare :is(.chartHit,.axisLabel,.chart text,.metric small){font-size:12px!important;color:#485f7c}
   & #compare .chartHit[aria-pressed=true]::before{display:none}
@@ -145,17 +146,17 @@ div.merged .report-body #bodyContent{
   & #compare .inspector :is(h3,dt,dd){font-size:13px}
   & #compare .inspector :is(span,small){font-size:12px;background:none;border:0}
   & #compare .metricBand{background:#f6f9fd}
-  & #compare .rangeChip{border:none!important;background:#f4f7fc}
+  & #compare .rangeChip{border:none;background:#f4f7fc}
   & #compare .rangeChip:has([aria-pressed=true]){background:#e3edfe}
   & #compare .toolbar{margin-block:0 8px}
   & #compare .trace[data-name="退货与取消明细"] .reverse-table :is(th,td):last-child{box-shadow:none}
-  & #compare .trace[data-name="退货与取消明细"] .reverse-table td:last-child button{font-weight:500!important}
+  & #compare .trace[data-name="退货与取消明细"] .reverse-table td:last-child button{font-weight:500}
   & #compare .reverse-table td:nth-child(1){font-weight:500}
   & #compare .trace .reverse-table td small{font-size:12px}
 }
 @media(max-width:700px){
  div.merged .report-body #bodyContent #compare{
-   & .toolbar{display:flex!important;flex-wrap:wrap;gap:8px;align-items:center}
+   & .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
    & .toolbar #reportVersions{order:5;flex:0 0 auto}
    & .toolbar .ruleButton{margin:0 0 0 auto;padding-inline:3px;font-size:12px}
    & .toolbar #ruleCaption{display:none}
@@ -166,17 +167,17 @@ div.merged .report-body #bodyContent{
    & .trace .trace-tools .line-search{flex:1;min-width:100px;width:100px;max-width:none}
    & .trace .trace-tools .traceScope{font-size:12px;margin-right:5px}
    & .trace .traceTabs{width:100%;flex-wrap:nowrap;overflow-x:auto}
-   & .trace[open] .traceTabs button{display:flex;flex:1 0 max-content;flex-direction:column;justify-content:center;align-items:center;min-width:54px;gap:1px;padding:4px 3px!important;line-height:17px;height:auto!important}
+   & .trace[open] .traceTabs button{display:flex;flex:1 0 max-content;flex-direction:column;justify-content:center;align-items:center;min-width:54px;gap:1px;padding:4px 3px;line-height:17px;height:auto}
    & .trace[open] .traceTabs button small{display:block;margin:0;line-height:15px}
    & .trace[data-name="退货与取消明细"] [role=tabpanel]:not(.reverse-full){
      & .scroll{overflow:visible;max-height:none}
-     & .reverse-table, & .reverse-table tbody{display:block;min-width:0!important;width:100%!important}
+     & .reverse-table, & .reverse-table tbody{display:block;min-width:0;width:100%}
      & .reverse-table thead{display:none}
      & .reverse-table tr:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:5px 9px;padding:14px 0 10px;border-top:1px solid #e4ebf4}
      & .reverse-table tr[hidden]{display:none!important}
-     & .reverse-table tr td{display:block;position:static!important;padding:0!important;min-width:0;border:none!important;font-size:13px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+     & .reverse-table tr td{display:block;position:static;padding:0;min-width:0;border:none;font-size:13px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
      & .reverse-table tr td:nth-child(4){grid-area:1/1/2/3;font-size:15px;font-weight:600;color:#183358}
-     & .reverse-table tr td:nth-child(4) span,& .reverse-table tr td:nth-child(9) span{max-width:none!important;white-space:normal}
+     & .reverse-table tr td:nth-child(4) span,& .reverse-table tr td:nth-child(9) span{max-width:none;white-space:normal}
      & .reverse-table tr td:nth-child(8){grid-area:1/3;text-align:right;font-weight:600}
      & .reverse-table tr td:nth-child(8)::after{content:' 件'}
      & .reverse-table tr td:nth-child(1){grid-area:2/1/3/3;font-weight:400;color:var(--quiet)}
@@ -206,8 +207,7 @@ div.merged .report-body #bodyContent #compare {
   & .trace .traceTabs{scrollbar-width:thin}
   & .trace .trace-tools .search-count{font-size:13px}
   & .trace .trace-tools input::placeholder{color:#506584}
-  & .trace .trace-tools .traceScope{font-weight:500!important}
-  & .vizGrid .vizBox{border-bottom:0!important}
+  & .trace .trace-tools .traceScope{font-weight:500}
 }
 @media(max-width:700px){
  div.merged .report-body #bodyContent #compare{
