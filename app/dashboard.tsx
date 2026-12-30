@@ -1,23 +1,21 @@
 'use client';
 import {LiveOzon} from './live-ozon';
-import {LedgerSync} from './ledger-sync';
+import {DashboardSidebar} from './dashboard-sidebar';
+import {DashboardHeader} from './dashboard-header';
 import {InventoryPanel} from './inventory-panel';
 import {StrategyPage} from './strategy-page';
 import {DashboardDialog,InventoryDetail,useStockDetail} from './dashboard-dialogs';
 import {useInventoryFilters} from './use-inventory-filters';
 import {fmt,humanTime,statuses,isAlert} from './inventory-display';
 import {groups,localMerge,operations} from './operations-merge';
-import {LogOut,UserRound,Settings as SettingsIcon,PanelLeftClose,PanelLeftOpen} from 'lucide-react';
-import {IssueArea,IssueDot,IssueFold} from "./issue-fold";
-import {SyncButton} from './sync-button';
+import {IssueArea,IssueFold} from "./issue-fold";
 
 import {everyHalfHour} from './sync-clock';
 
 import {LiquidButton, ScopeLens} from './liquid-controls';
-import {AppearanceSwitch} from './glass-layer';
 import {clusterLabel} from '../lib/cluster-label';
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'react';
-import {Layers3,LayoutDashboard,TriangleAlert,Plug,RefreshCw,ArrowUpRight,Plus,X,Check,Clock3,PackageCheck,Truck,Activity,ShieldCheck,SlidersHorizontal,ChevronRight,Trash2,Pencil,Power,Tags} from 'lucide-react';
+import {TriangleAlert,RefreshCw,ArrowUpRight,Plus,X,Check,Activity,Trash2,Pencil} from 'lucide-react';
 import {Settings} from '../lib/model';
 import {PlansPanel,PlanForm} from './replenishment';
 
@@ -25,7 +23,6 @@ import {OrderSheet,StoppedPanel,StopForm} from './operations';
 
 import {InactivityPanel} from './inactivity';
 import {OrderMonitor} from './order-monitor';
-import {ReceiptText} from 'lucide-react';
 import {ReturnsPanel} from './returns-panel';
 import {SkuCategoryManager} from './sku-category-manager';
 import {useSkuCategories} from './sku-category-context';
@@ -40,32 +37,8 @@ import type {ViewScope} from '../lib/scope';
 async function api(path:string,body?:any):Promise<any> {const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data:any=await r.json();if(!r.ok)throw Object.assign(new Error(data.error||'请求失败'),{retryAt:data.retryAt});return data;}
 import {DailySales} from './daily-sales';
 import {NativeReport} from './native-report';
-import {useWorkbench,ScopeControls,scopedData,routeId,empty,type Choice} from './workbench-scope';
+import {useWorkbench,scopedData,routeId,empty,type Choice} from './workbench-scope';
 const demoContext={csrf:'',items:[],ver:-1,bizCalendar:{}};
-function MergeTabs({label,items,active,scope,onSelect}:{label:string;items:typeof groups[number]["items"];active:string;scope:ViewScope;onSelect:(id:string)=>void}) {
-  const wrapRef=useRef<HTMLDivElement>(null);
-  const [pill,setPill]=useState<{x:number;y:number;w:number;h:number}|null>(null);
-  useLayoutEffect(()=>{
-    const wrap=wrapRef.current;
-    if(!wrap)return;
-    const sync=()=>{
-      const btn=wrap.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-      if(!btn){setPill(null);return;}
-      const x=btn.offsetLeft,y=btn.offsetTop,w=btn.offsetWidth,h=btn.offsetHeight;
-      setPill(p=>p&&p.x===x&&p.y===y&&p.w===w&&p.h===h?p:{x,y,w,h});
-    };
-    sync();
-    if(typeof ResizeObserver==='undefined')return;
-    const ro=new ResizeObserver(sync);
-    ro.observe(wrap);
-    wrap.querySelectorAll("button").forEach(button=>ro.observe(button));
-    return ()=>ro.disconnect();
-  },[active,items,scope]);
-  return <div ref={wrapRef} className="merge-tabs" role="group" aria-label={label}>
-    {pill&&<span className="merge-tab-pill" aria-hidden="true" style={{transform:`translate3d(${pill.x}px,${pill.y}px,0)`,width:pill.w,height:pill.h}}/>}
-    {items.map(([id,title])=><button key={id} aria-pressed={active===id} onClick={()=>onSelect(id)}>{id==='clusters'&&scope==='store'?'店铺分析':title}</button>)}
-  </div>;
-}
 export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLogVisible:boolean;email:string;loginAdmin:boolean}) {
   const [compactNav,setCompactNav]=useState(false);
   useEffect(()=>{try{setCompactNav(localStorage.getItem('kroom:compact-nav')==='1');}catch{}},[]);
@@ -285,43 +258,20 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
   }
   if(!navigationReady)return <div role="status" aria-label="加载工作台" className="workbench-boot-skeleton"><div className="skel-rail"/><div className="skel-main"><div className="skel-bar"/><div className="skel-cards"><div className="skel-card"/><div className="skel-card"/><div className="skel-card"/><div className="skel-card"/></div></div></div>;
   return <div className={merged?"app-shell merge-shell":"app-shell"} data-rail-hidden={merged&&railHidden} data-compact-nav={compactNav&&!(merged&&narrowScreen)}>{merged&&!railHidden&&<button className="rail-scrim" aria-label="关闭导航" onClick={()=>hideRail(true)}/>}<PageVisit module={navigationReady?tab:null}/>
-    <aside className="sidebar" id="workbench-nav" inert={merged&&railHidden}>{merged&&<div className="console-id"><span className="brand-icon" role="img" aria-label="OZON"/>
-      <strong>K</strong><span className="console-name">工作台</span>{narrowScreen&&<button className="drawer-close" aria-label="关闭侧栏" onClick={()=>hideRail(true)}><X size={19}/></button>}</div>}<div className="brand"><span className="brand-icon" role="img" aria-label="OZON"/><div>K<span>工作台</span></div>
-      </div><div className="workspace"><span className="workspace-logo">O</span><div>私有账本<small>{data?.stores.length??0} 家店铺 · 离线</small></div></div><div className="nav-label">工作台</div><nav aria-label="工作台">{merged?[
-        ['经营分析','销售','广告','退货'],
-        ['商品与库存','商品','库存','补货','价格'],
-        ['业务管理','数据','汇率','店铺']
-      ].map(([label,...titles])=><section key={label} className="rail-section" aria-label={label}>
-        <h2>{label}</h2>{titles.map(name=>groups.find(item=>item.title===name)!).map(({title,icon:Symbol,items})=>
-      <button key={title} aria-label={title} title={title} aria-current={group.title===title?'page':undefined}
-        className={group.title===title?'active':''} onClick={()=>selectView(lastTabs[title]||items[0][0])}>
-        <Symbol size={19}/><span className="nav-title">{title}</span>
-        {title==='补货'&&rows.some(isAlert)&&<span className="nav-count">{rows.filter(isAlert).length}</span>}
-      </button>)}{label==='业务管理'&&<button className="rail-settings" title="设置" aria-label="设置" aria-current={group.title==='设置'?'page':undefined} onClick={()=>selectView(lastTabs['设置']||'accounts')}><SettingsIcon size={17}/><span className="nav-title">设置</span></button>}</section>):[['overview',LayoutDashboard,'库存总览'],['alerts',TriangleAlert,'补货提醒'],['clusters',Layers3,scope==='store'?'店铺分析':'集群分析'],['inactivity',Clock3,'滞销预警'],['advertising',Activity,'广告监控'],['prices',SlidersHorizontal,'价格监控'],['sku-categories',Tags,'货号管理'],['finance',ReceiptText,'订单监控'],['returns',PackageCheck,'退货情况'],['plans',Truck,'补货计划'],['stopped',Power,'停售货号'],['stores',Plug,'店铺与接口'],['accounts',ShieldCheck,'网站设置']].map(([id,Icon,title]:any)=><button key={id} title={title} aria-label={title} aria-current={tab===id?'page':undefined} onClick={()=>setView(id)} className={tab===id?'active':''}><Icon size={18}/><span className="nav-title">{title}</span>{id==='alerts'&&<span className="nav-count">{rows.filter(isAlert).length}</span>}</button>)}</nav>{merged&&<div className="rail-foot">
-      <LedgerSync reload={business.reload} generatedAt={business.ctx?.synced}/>
-      <div className="rail-identity">
-        <button className="account-link" title={accountEmail||'本地账号 · 网站权限'} aria-label={'账号信息 '+(accountEmail||'本地账号')} onClick={()=>selectView('accounts')}>
-          <span className="rail-avatar">{accountEmail?accountEmail.slice(0,1).toUpperCase():<UserRound size={16}/>}</span>
-          <span className="identity-copy"><b>{accountEmail.split('@')[0]||'本地账号'}</b></span>
-        </button>
-        
-      </div>
-    </div>}<div className="sidebar-bottom">{!merged&&<AppearanceSwitch/>}<div className="safe-note"><ShieldCheck size={17}/><div>已登录工作空间<small>密钥保留在服务端</small></div></div></div></aside>
-    {(!merged||!narrowScreen)&&<button type="button" className="rail-toggle" onClick={toggleNav} aria-label={compactNav?'展开侧栏':'收起侧栏'}
-      title={compactNav?'展开侧栏':'收起侧栏'} aria-expanded={!compactNav} aria-controls="workbench-nav"><ChevronRight size={17} strokeWidth={2.3} aria-hidden/></button>}
+    <DashboardSidebar merged={merged} railHidden={railHidden} compactNav={compactNav} narrowScreen={narrowScreen}
+      group={group} lastTabs={lastTabs} tab={tab} scope={scope} accountEmail={accountEmail}
+      storeCount={data?.stores.length??0} alertCount={rows.filter(isAlert).length}
+      generatedAt={business.ctx?.synced} reload={business.reload}
+      hideRail={hideRail} toggleNav={toggleNav} selectView={selectView} setView={setView}/>
     <div className="main">
-      <main className="content" data-view={tab}><IssueArea><div className="page-heading" data-module={tab}>{merged&&<button type="button" className="merge-rail" aria-label={railHidden?'打开侧栏':'隐藏侧栏'} aria-controls="workbench-nav" aria-expanded={!railHidden} onClick={()=>{if(railHidden&&compactNav&&!narrowScreen)toggleNav();hideRail(!railHidden)}}>{railHidden?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button>}
-      <div className="page-title"><h1>{merged?({'销售':'销售数据','广告':'广告数据','库存':'库存数据','商品':'商品管理','汇率':'汇率管理','数据':'数据中心','店铺':'店铺管理','价格':'价格监控','补货':'补货管理'} as Record<string,string>)[group.title]||group.title:({overview:'库存总览',alerts:'补货提醒',clusters:scope==='store'?'店铺分析':'集群分析',plans:'补货计划',advertising:'广告监控',prices:'价格监控','sku-categories':'货号管理',finance:'订单监控',returns:'退货情况',inactivity:'滞销预警',stopped:'停售货号',stores:'店铺与接口',accounts:'网站设置',strategy:'网站设置'} as any)[tab]}</h1><IssueDot/></div>
-      {merged&&group.items.length>1&&<MergeTabs key={group.title} label={group.title} items={group.items} active={view} scope={scope} onSelect={selectView}/>}
-      {tab==='accounts'&&<div className="heading-sub-actions" aria-label="账号与访问入口">
-        {loginAdmin&&<a href="/auth/accounts" className="heading-sub-btn">登录账号管理</a>}
-        {accessLogVisible&&<a href="/settings/access-log" className="heading-sub-btn"><Clock3 size={14} aria-hidden="true"/>访问记录</a>}
-        <form method="post" action="/auth/logout"><button className="heading-sub-btn heading-sub-logout" type="submit">退出登录</button></form>
-      </div>}
-      {loggedIn&&!adminPage&&!preview&&<ScopeControls model={business} change={changeScopeFilters}/>}
-      
-      {!merged&&inventoryTab&&<div className="heading-actions">{!combinedStock&&<SyncButton className="button primary" disabled={merged} running={busy} success={syncDone} progress={syncProgress} busyLabel="同步中" onClick={()=>sync(store==='all'?undefined:store,true)}><RefreshCw size={16}/>{merged?'离线快照':'立即同步'}</SyncButton>}</div>}
-</div>
+      <main className="content" data-view={tab}><IssueArea>
+      <DashboardHeader merged={merged} railHidden={railHidden} tab={tab} view={view} group={group}
+        scope={scope} accessLogVisible={accessLogVisible} loginAdmin={loginAdmin} business={business}
+        showScope={loggedIn&&!adminPage&&!preview} showSync={!merged&&inventoryTab&&!combinedStock}
+        busy={busy} syncDone={syncDone} syncProgress={syncProgress}
+        selectView={selectView} changeScopeFilters={changeScopeFilters}
+        onToggleRail={()=>{if(railHidden&&compactNav&&!narrowScreen)toggleNav();hideRail(!railHidden)}}
+        onSync={()=>sync(store==='all'?undefined:store,true)}/>
       <div ref={stageRef} className="view-stage">
       {loggedIn&&merged&&<LiveOzon stores={data?.stores} tab={tab} refresh={()=>{business.reload();void load()}}/>}
       {loggedIn&&merged&&tab==='sales'&&<DailySales shop={opsShop} matches={business.matches} onRefresh={load}/>}
