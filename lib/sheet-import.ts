@@ -17,7 +17,7 @@ export async function readProfitWorkbook(file:File,store:string,catalog:{offer:s
   const book=await openProfitWorkbook(file);
   const main=book.getWorksheet('01 利润测算'),params=book.getWorksheet('04 参数表'),comm=book.getWorksheet('02 Ozon佣金表'),routes=book.getWorksheet('03 Ozon物流费率');
   if(!main||!params||!comm||!routes)throw new Error('缺少原表的利润测算、参数、佣金或物流工作表');
-  const value=(cell:any)=>cell.type===6?cell.result:cell.value;
+  const value=(cell:import('exceljs').Cell)=>cell.type===6?cell.result:cell.value;
   const products=new Map(catalog.map(r=>[r.offer,r.promoCurrency]));
   const skuRows=new Map<string,number>();
   for(let i=49;i<=params.rowCount;i++){
@@ -40,7 +40,7 @@ export async function readProfitWorkbook(file:File,store:string,catalog:{offer:s
     put('adsBase',par(12));put('adsBalance',par(13),true);put('remit',par(14),true);put('tax',par(6),true);put('handover',par(22));put('last',par(23));put('reverse',par(26));put('returnExtra',par(27));
     const mode=m(7),cat=m(46),route=m(48),override=par(24);
     if(typeof override==='number'){for(const k of ['low','mid','high','top'] as const)put(k,override,true);}
-    else if(Number.isInteger(cat)&&cat>0&&String(value(comm.getCell(cat+3,1)))===String(m(8))){
+    else if(typeof cat==='number'&&Number.isInteger(cat)&&cat>0&&String(value(comm.getCell(cat+3,1)))===String(m(8))){
       const rate=(col:number)=>value(comm.getCell(cat+3,col));
       if(mode==='realFBS'){
         for(const key of ['low','mid','high'] as const)put(key,rate(14),true);
@@ -52,7 +52,7 @@ export async function readProfitWorkbook(file:File,store:string,catalog:{offer:s
     }
     const fixed=par(25);
     if(typeof fixed==='number'){put('routeLow',fixed);put('routeHigh',fixed);}
-    else if(mode!=='realFBS'&&Number.isInteger(route)&&route>0){
+    else if(mode!=='realFBS'&&typeof route==='number'&&Number.isInteger(route)&&route>0){
       const rr=(col:number)=>value(routes.getCell(route+7,col));
       if(rr(1)===m(20)&&rr(2)===m(21)&&rr(3)===m(47)){put('routeLow',rr(6));put('routeHigh',rr(7));}
     }

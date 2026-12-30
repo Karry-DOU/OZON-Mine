@@ -17,7 +17,7 @@ export async function readState<T>(key: string): Promise<T | null> {
   const row = await runtime().DB.prepare('SELECT value FROM monitor_state WHERE key = ?').bind(key).first<{ value: string }>();
   return row ? JSON.parse(row.value) : null;
 }
-export async function writeState(key: string, value: any) {
+export async function writeState(key: string, value: unknown) {
   await runtime().DB.prepare('INSERT INTO monitor_state(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').bind(key, JSON.stringify(value), new Date().toISOString()).run();
 }
 export async function removeState(key: string) { await runtime().DB.prepare('DELETE FROM monitor_state WHERE key=?').bind(key).run(); }
@@ -161,13 +161,13 @@ export async function stateRange<T>(prefix:string, from='', to='\uffff'):Promise
 export async function pruneState(prefix:string, before:string) {
   await runtime().DB.prepare('DELETE FROM monitor_state WHERE key >= ? AND key < ?').bind(prefix,prefix+before).run();
 }
-export async function compareState(key:string, value:any, previous:any|null) {
+export async function compareState(key:string, value:unknown, previous:unknown) {
   const result=previous===null
     ? await runtime().DB.prepare('INSERT INTO monitor_state(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO NOTHING').bind(key,JSON.stringify(value),new Date().toISOString()).run()
     : await runtime().DB.prepare('UPDATE monitor_state SET value=?, updated_at=? WHERE key=? AND value=?').bind(JSON.stringify(value),new Date().toISOString(),key,JSON.stringify(previous)).run();
   return result.meta.changes===1;
 }
-export function reply(data: any, status = 200) { return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}}); }
+export function reply(data: unknown, status = 200) { return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}}); }
 export function failure(e: unknown) {
   const message = e instanceof Error ? e.message : '操作失败';
   if(e instanceof OzonRateLimitError){

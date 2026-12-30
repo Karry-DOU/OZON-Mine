@@ -4,7 +4,7 @@ import {OzonRateLimitError} from '../../../lib/ozon-request';
 export async function POST(request:Request){
   try{
     await authorize(request);
-    const body:any=await request.json();
+    const body=await request.json() as {id:string;part:Parameters<typeof runPart>[1];force?:boolean};
     const store=(await getStores()).find(s=>s.id===body.id&&s.enabled);
     if(!store)throw new Error('店铺不存在或已停用');
     if(!syncParts.includes(body.part))throw new Error('同步类型无效');

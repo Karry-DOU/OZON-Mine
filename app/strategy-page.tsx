@@ -1,4 +1,5 @@
 'use client';
+import type {InventoryRow} from '../lib/inventory-types';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Rule, Settings } from '../lib/model';
@@ -11,18 +12,18 @@ import { clusterLabel } from '../lib/cluster-label';
 function RuleFields({ value, onChange }: { value: Rule; onChange: (r: Rule) => void }) {
   return (
     <div className="rule-fields">
-      {[
+      {([
         ['lead', '到货天数'],
         ['safety', '安全天数'],
         ['target', '目标天数'],
-      ].map(([key, label]) => (
+      ] as const).map(([key, label]) => (
         <label key={key}>
           {label}
           <input
             type="number"
             min="0"
             max="365"
-            value={(value as any)[key]}
+            value={value[key]}
             onChange={(e) => onChange({ ...value, [key]: Number(e.target.value) })}
           />
         </label>
@@ -40,9 +41,9 @@ export function StrategyPage({
   save,
 }: {
   settings: Settings;
-  rows: any[];
+  rows: InventoryRow[];
   loggedIn: boolean;
-  reload: () => Promise<any>;
+  reload: () => Promise<unknown>;
   save: (draft: Settings) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(() => structuredClone(settings));

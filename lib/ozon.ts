@@ -1,17 +1,18 @@
+import type {Catalog,CatalogItem,StockItem,SalesSnapshot,SalesLine} from './inventory-types';
 import { Store, readState, writeState, pruneState, removeState } from './server';
 import { mergeSnapshot, moscowDay, shiftDay, DailySnapshot } from './replenishment';
 import {localDay,defaultZone} from './operating-day';
 import {sellerJson,recordPriceReuse} from './ozon-request-server';
 export class OzonError extends Error {}
-export async function ozon(store: Store, path: string, body: any): Promise<any> {
-  return sellerJson(store,path,body,store.requestSource??'workbench');
+export async function ozon<T=import('./seller-types').SellerPage>(store: Store, path: string, body: unknown) {
+  return sellerJson<T>(store,path,body,store.requestSource??'workbench');
 }
 export async function catalog(store: Store) {
-  const cached = await readState<any>('catalog:'+store.id);
+  const cached = await readState<Catalog>('catalog:'+store.id);
   if (cached && (cached.clientId===undefined || cached.clientId===store.client_id) && Date.now()-cached.at<86400000) return cached.items;
-  const products:any[]=[]; let cursor=''; const seen=new Set<string>();
+  const products:{product_id:string|number}[]=[]; let cursor=''; const seen=new Set<string>();
   for(let page=0;page<100;page++) {
-    const data = await ozon(store,'/v3/product/list',{filter:{visibility:'ALL'},limit:1000,last_id:cursor});
+    const data = await ozon<import('./seller-types').ProductList>(store,'/v3/product/list',{filter:{visibility:'ALL'},limit:1000,last_id:cursor});
     const result=data.result; if(!result || !Array.isArray(result.items)) throw new OzonError('商品列表响应格式已变化');
     products.push(...result.items);
     if(result.items.length<1000 || !result.last_id) break;
@@ -19,18 +20,18 @@ export async function catalog(store: Store) {
     cursor=result.last_id;seen.add(cursor);
     if(page===99) throw new OzonError('商品超过安全分页上限，未使用不完整数据');
   }
-  const items:any[]=[];
+  const items:CatalogItem[]=[];
   for(let i=0;i<products.length;i+=1000) {
     const data=await ozon(store,'/v3/product/info/list',{product_id:products.slice(i,i+1000).map(p=>String(p.product_id))});
     if(!Array.isArray(data.items)) throw new OzonError('商品详情响应格式已变化');
     for(const p of data.items) {
-      const skus=new Set([p.sku,...(p.sources||[]).map((s:any)=>s.sku)].filter(Boolean).map(String));
+      const skus=new Set([p.sku,...(p.sources||[]).map((s:{sku:unknown})=>s.sku)].filter(Boolean).map(String));
       for(const sku of skus) items.push({sku,offer:String(p.offer_id||''),name:String(p.name||'')});
     }
   }
   await writeState('catalog:'+store.id,{clientId:store.client_id,at:Date.now(),items}); return items;
 }
-const num = (x:any):number|null => x===null || x===undefined || x==='' || !Number.isFinite(Number(x)) ? null : Number(x);
+const num = (x:unknown):number|null => x===null || x===undefined || x==='' || !Number.isFinite(Number(x)) ? null : Number(x);
 export async function inventory(store: Store) {
   const bySku=new Map<string,{sku:string;name:string;offer:string}>();
   for(const p of await catalog(store)){
@@ -42,15 +43,15 @@ export async function inventory(store: Store) {
   }
   const products=[...bySku.values()].sort((a,b)=>Number(a.sku)-Number(b.sku));
   const stage='inventory-progress:'+store.client_id;
-  const signature=JSON.stringify(products.map((p:any)=>[p.sku,p.offer]));
-  const saved=products.length>100?await readState<any>(stage):null;
+  const signature=JSON.stringify(products.map(p=>[p.sku,p.offer]));
+  const saved=products.length>100?await readState<{signature:string;started:number;offset:number;items:StockItem[]}>(stage):null;
   const resume=saved?.signature===signature&&Date.now()-saved.started<35*60000&&saved.offset<products.length;
-  const started=resume?saved.started:Date.now(),items:any[]=resume?saved.items:[];
+  const started=resume?saved.started:Date.now(),items:StockItem[]=resume?saved.items:[];
   for(let i=resume?saved.offset:0;i<products.length;i+=100) {
-    const response=await ozon(store,'/v1/analytics/stocks',{skus:products.slice(i,i+100).map((p:any)=>Number(p.sku))});
+    const response=await ozon<{items:import('./seller-types').StockInfo[]}>(store,'/v1/analytics/stocks',{skus:products.slice(i,i+100).map(p=>Number(p.sku))});
     if(!Array.isArray(response.items)) throw new OzonError('库存响应格式已变化，不能将缺失值当作零');
     for(const r of response.items) {
-      const p:any=bySku.get(String(r.sku));
+      const p=bySku.get(String(r.sku));
       const offer=String(r.offer_id||p?.offer||'');
       if(!offer) throw new OzonError('库存商品缺少货号映射，已停止同步');
       items.push({offer,name:String(r.name||p?.name||''),clusterId:String(r.cluster_id??''),cluster:String(r.cluster_name||'未映射集群'),warehouse:String(r.warehouse_id??r.warehouse_name??''),available:num(r.available_stock_count),transit:num(r.transit_stock_count ?? r.inbound_replenishment)});
@@ -60,7 +61,7 @@ export async function inventory(store: Store) {
   }
   const seen = new Set<string>();
   for(const r of items) { const key=JSON.stringify([r.offer,r.clusterId||r.cluster,r.warehouse]); if(seen.has(key)) throw new OzonError('库存存在重复仓库货号记录，需要核对映射'); seen.add(key); }
-  const snapshot={at:new Date(started).toISOString(),items,productCount:new Set(products.map((p:any)=>p.offer)).size};
+  const snapshot={at:new Date(started).toISOString(),items,productCount:new Set(products.map(p=>p.offer)).size};
   const date=moscowDay(new Date(snapshot.at)),prefix='snapshot:'+store.id+':';
   const previous=await readState<DailySnapshot>(prefix+date);
   await writeState(prefix+date,mergeSnapshot(previous,snapshot));
@@ -68,7 +69,7 @@ export async function inventory(store: Store) {
   await writeState('inventory:'+store.id,snapshot);if(saved||products.length>100)await removeState(stage);return snapshot;
 }
 type SalesRange={start:string;end:string};
-type CompleteSales={at:string;fullAt:string;clientId:string;window:SalesRange;items:any[]};
+type CompleteSales=SalesSnapshot;
 function reusableSales(s:CompleteSales|null,store:Store,age:number):s is CompleteSales {
   return !!s&&s.clientId===store.client_id&&Array.isArray(s.items)&&!!s.window&&
     Date.now()-Date.parse(s.at)>=0&&Date.now()-Date.parse(s.at)<age&&Date.now()-Date.parse(s.fullAt)<86400000;
@@ -85,9 +86,9 @@ async function sharedSales(store:Store,window:SalesRange,incremental:boolean){
 }
 export async function sales(store:Store,window:SalesRange,zone=defaultZone,force=false,incremental=false,liveKey?:string) {
   const key=liveKey??'sales:'+store.id+':'+window.start+':'+window.end+(zone===defaultZone?'':':'+zone);
-  const cached=await readState<any>(key);
+  const cached=await readState<CompleteSales>(key);
   if(!force&&reusableSales(cached,store,1800000)&&cached.window.start===window.start&&cached.window.end===window.end)return cached;
-  const map=new Map<string,any>(); let cursor=''; const cursors=new Set<string>(),postings=new Set<string>(); let count=0,unmapped=0;
+  const map=new Map<string,SalesLine>(); let cursor=''; const cursors=new Set<string>(),postings=new Set<string>(); let count=0,unmapped=0;
   // Re-read the last two closed Moscow days. A new window always gets a
   // complete scan so late cancellations in the older part are picked up daily.
   let since=window.start,until=window.end,sharedAt='',fullAt='';
@@ -130,7 +131,7 @@ export async function sales(store:Store,window:SalesRange,zone=defaultZone,force
     }
   }
   for(let page=0;since<until&&page<500;page++) {
-    const response=await ozon(store,'/v3/posting/fbo/list',{filter:{since,to:new Date(new Date(until).getTime()-1).toISOString()},limit:100,sort_dir:'asc',cursor,with:{analytics_data:true,financial_data:true}});
+    const response=await ozon<import('./seller-types').PostingPage>(store,'/v3/posting/fbo/list',{filter:{since,to:new Date(new Date(until).getTime()-1).toISOString()},limit:100,sort_dir:'asc',cursor,with:{analytics_data:true,financial_data:true}});
     if(!Array.isArray(response.postings)) throw new OzonError('新版订单响应格式已变化');
     for(const p of response.postings) {
       if(!p.posting_number) throw new OzonError('订单缺少唯一标识，无法去重');
@@ -145,8 +146,9 @@ export async function sales(store:Store,window:SalesRange,zone=defaultZone,force
         const offer=String(product.offer_id||''); if(!offer) throw new OzonError('订单缺少货号');
         const quantity=num(product.quantity);if(quantity===null || quantity<0) throw new OzonError('订单数量无效');
         count+=quantity;
-        for(const direction of ['to','from']) {
-          const raw=p.financial_data?.['cluster_'+direction] ?? p.analytics_data?.['cluster_'+direction] ?? p['cluster_'+direction];
+        for(const direction of ['to','from'] as const) {
+          const field=direction==='to'?'cluster_to':'cluster_from';
+          const raw=p.financial_data?.[field] ?? p.analytics_data?.[field] ?? p[field];
           const cluster=raw===null || raw===undefined || raw===''?'未映射集群':String(typeof raw==='object'?(raw.id??raw.name??'未映射集群'):raw);
           if(cluster==='未映射集群' && direction==='to') unmapped+=quantity;
           const key=JSON.stringify([offer,product.sku,cluster,direction,date]);

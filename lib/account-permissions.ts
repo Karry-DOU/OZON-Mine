@@ -38,11 +38,11 @@ export function bindPendingGrants(book:PermissionBook,user:AccountIdentity,at:st
   for(const g of pending)next=addEvent(next,{id:uuid(),at,actor:email,action:'bind',email,stores:g.stores.map(s=>s.name)});
   return next;
 }
-export function editPriceGrant(book:PermissionBook,raw:any,actor:AccountIdentity,isOwner:boolean,owners:string[],stores:PermissionStore[],at:string,uuid:()=>string){
+export function editPriceGrant(book:PermissionBook,raw:Record<string,unknown>,actor:AccountIdentity,isOwner:boolean,owners:string[],stores:PermissionStore[],at:string,uuid:()=>string){
   if(!isOwner)throw new Error('FORBIDDEN');
   if(!raw||!Number.isInteger(raw.revision)||raw.revision!==book.revision)throw new PermissionConflict();
   const action=raw.action;
-  if(!['grant','update','revoke'].includes(action))throw new Error('授权操作无效');
+  if(typeof action!=='string'||!['grant','update','revoke'].includes(action))throw new Error('授权操作无效');
   const existing=action==='grant'?book.grants.find(g=>g.email===normalizeAccountEmail(raw.email)):book.grants.find(g=>g.id===raw.grantId);
   if(action!=='grant'&&!existing)throw new Error('授权记录不存在');
   const email=existing?.email||normalizeAccountEmail(raw.email);

@@ -3,7 +3,7 @@ import {moscowDay,shiftDay,DAY} from './replenishment.ts';
 export const IDLE_HORIZON=90;
 export const idleDefaults={warning:14,critical:30};
 export type IdleRules=typeof idleDefaults;
-export function validateIdleRules(input:any):IdleRules {
+export function validateIdleRules(input:IdleRules):IdleRules {
   if(!input||![input.warning,input.critical].every(n=>Number.isInteger(n)&&n>=1&&n<=90)||input.critical<=input.warning)throw new Error('预警天数须为 1–89，严重预警须更大且不超过 90 天');
   return {warning:input.warning,critical:input.critical};
 }

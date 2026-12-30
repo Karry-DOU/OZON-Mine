@@ -1,4 +1,5 @@
 'use client';
+import type {DashboardData,ScopeItem,ScopeMatch,StoreStatus} from '../lib/inventory-types';
 import {useRef,useMemo,useState,useEffect,useCallback} from 'react';
 import {FilterSelect} from './filter-select';
 import {groups} from './operations-merge';
@@ -12,7 +13,7 @@ export function routeId(hash:string){
  const key=Object.hasOwn(aliases,hash)?aliases[hash]:hash;
  return groups.some(g=>g.items.some(([id])=>id===key))?key:'sales';
 }
-export function useWorkbench(enabled:boolean,stores:any[]){
+export function useWorkbench(enabled:boolean,stores:StoreStatus[]){
  const [ctx,setCtx]=useState<Context|null>(null),[choice,set]=useState(empty),[epoch,refresh]=useState(0);
  const [status,state]=useState('loading');
  const reload=useCallback(()=>refresh(i=>i+1),[]);
@@ -39,18 +40,22 @@ export function useWorkbench(enabled:boolean,stores:any[]){
    if(r.ok)location.replace('/auth/login');
  }
  const scope=useMemo(()=>{
-  let rows=ctx?.items||[];
-  const options=specs.map(([key,label,field])=>{
-    const list=new Set(rows.map(r=>r[field]).filter(Boolean));
+  const rows=ctx?.items||[];
+  const options=specs.map(([key,label,field],index)=>{
+    const available=visible(index);
+    const list=new Set(available.map(r=>r[field]).filter(Boolean));
     if(key==='shop')for(const s of stores)if(s.enabled)list.add(s.name);
-    if(choice[key])rows=rows.filter(r=>r[field]===choice[key]);
     return {key,label,values:Array.from(list).sort((a,b)=>a.localeCompare(b,'zh'))}
   });
+  function visible(end:number){
+   const filters=specs.slice(0,end);
+   return rows.filter(row=>filters.every(([key,,field])=>!choice[key]||row[field]===choice[key]));
+  }
   const ids=new Map(stores.map(s=>[s.id,s.name]));
-  const products=new Set(rows.flatMap(r=>[r.s+'|o|'+r.offer,r.s+'|k|'+r.k]));
+  const products=new Set(visible(specs.length).flatMap(r=>[r.s+'|o|'+r.offer,r.s+'|k|'+r.k]));
   const constrained=!!(choice.project||choice.sub||choice.product);
-  function matches(r:any){
-   const name=ids.get(r.storeId)||r.store||r.shop;
+  function matches(r:ScopeItem){
+   const name=ids.get(r.storeId??"")||r.store||r.shop;
    return (!choice.shop||name===choice.shop)&&(!constrained||products.has(name+'|o|'+r.offer)||products.has(name+'|k|'+r.sku)||Array.from(r.skus||[]).some(k=>products.has(name+'|k|'+k)))
   }
   return {matches,options,constrained}
@@ -76,9 +81,9 @@ export function ScopeControls({model,change}:{model:ReturnType<typeof useWorkben
  </FilterSelect>)}
  <button className="scope-reset" disabled={!count} onClick={()=>change(empty)}>重置</button></div></>
 }
-export function scopedData(data:any,matches:(r:any)=>boolean,shop:string){
+export function scopedData(data:DashboardData|null,matches:ScopeMatch,shop:string){
  if(!data)return data;
- const pick=(r:any)=>Array.isArray(r)?r.filter(matches):r;
- const plans=(list:any[])=>list?.map(p=>({...p,items:pick(p.items?.map((i:any)=>({...i,storeId:p.storeId})))})).filter(p=>p.items?p.items.length:matches(p));
- return {...data,stores:data.stores.filter((s:any)=>!shop||s.name===shop),rows:pick(data.rows),aggregatedRows:pick(data.aggregatedRows),daily:pick(data.daily),stopped:pick(data.stopped),plans:plans(data.plans),localPlans:plans(data.localPlans),inactivity:{...data.inactivity,tasks:pick(data.inactivity?.tasks)}}
+ const pick=<T extends ScopeItem,>(r:T[])=>Array.isArray(r)?r.filter(matches):r;
+ const plans=(list:(DashboardData['plans'][number]&{items?:ScopeItem[]})[])=>list?.map(p=>({...p,items:p.items&&pick(p.items.map(i=>({...i,storeId:p.storeId})))})).filter(p=>p.items?p.items.length:matches(p));
+ return {...data,stores:data.stores.filter((s)=>!shop||s.name===shop),rows:pick(data.rows),aggregatedRows:pick(data.aggregatedRows),daily:pick(data.daily),stopped:pick(data.stopped),plans:plans(data.plans),localPlans:plans(data.localPlans),inactivity:{...data.inactivity,tasks:pick(data.inactivity?.tasks)}}
 }

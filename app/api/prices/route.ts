@@ -23,15 +23,15 @@ export async function GET(request:Request){
     if(p.has('offer'))return reply(await priceHistory(store,p.get('offer')!,p));
     const view=await priceView(store);
     if(view.snapshot)return reply(view);
-    const data=await readState<any>('ozon-live:v1:'+encodeURIComponent(store.id)+':prices');
-    const rows=data?.items.map((r:any)=>({offer:r.offer,site:null,base:r.price,promo:r.promo??null,siteCurrency:r.currency||'',promoCurrency:r.currency||''}));
-    return reply({...view,snapshot:data?{at:data.at,rows}:null,syncState:data?'ok':'idle',promoAt:rows?.some((r:any)=>r.promo!=null)?data.at:null,siteAt:null});
+    const data=await readState<import('../../../lib/live-ozon').LivePrices>('ozon-live:v1:'+encodeURIComponent(store.id)+':prices');
+    const rows=data?.items.map((r)=>({offer:r.offer,site:null,base:r.price,promo:r.promo??null,siteCurrency:r.currency||'',promoCurrency:r.currency||''}));
+    return reply({...view,snapshot:data?{at:data.at,rows}:null,syncState:data?'ok':'idle',promoAt:rows?.some((r)=>r.promo!=null)?data?.at:null,siteAt:null});
   }catch(e){return failure(e);}
 }
 export async function POST(request:Request){
   try{
     await authorize(request);
-    const body=await request.json() as any;
+    const body=await request.json() as Record<string,unknown>&{offer:string};
     const store=await sellerStore(await selected(body.id));
     if(body.action==='cached-items')return reply(await cachedPriceItems(store,selectedOffers(body.offers)));
     if(body.action==='recheck'){const result=await reconcileStorePriceUpdates(store,'manual-check',undefined,body.offers===undefined?undefined:selectedOffers(body.offers));return reply({...result,view:await priceView(store)});}

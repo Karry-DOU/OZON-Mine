@@ -47,9 +47,11 @@ export function DiscountHistory({id,offer,at}:{id:string;offer:string;at?:string
   const [days,setDays]=useState('30'),[cursors,setCursors]=useState<string[]>(['']);
   const [result,setResult]=useState<{points:Point[];before:string|null}|null>(null),[error,setError]=useState('');
   const cursor=cursors[cursors.length-1];
+  const key=JSON.stringify([id,offer,days,cursor,at]);
+  const [prior,setPrior]=useState(key);
+  if(prior!==key){setPrior(key);setResult(null);setError('')}
   useEffect(()=>{
     const ctrl=new AbortController();
-    setResult(null);setError('');
     const p=new URLSearchParams({id,offer,days,before:cursor});
     fetch('/api/prices?'+p,{signal:ctrl.signal,cache:'no-store'}).then(async res=>{
       const json=await res.json() as {points:Point[];before:string|null;error?:string};if(!res.ok)throw Error(json.error||'折扣记录读取失败');

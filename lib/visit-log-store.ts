@@ -51,10 +51,10 @@ export async function queryVisits(db:D1Database,params:URLSearchParams):Promise<
     if(account.length>320)throw new VisitQueryError('账号过长');
     filters.push('account=?');args.push(account.toLowerCase());
   }
-  const module=params.get('module');
-  if(module){
-    if(!isVisitModule(module))throw new VisitQueryError('页面或模块无效');
-    filters.push('module=?');args.push(module);
+  const moduleName=params.get('module');
+  if(moduleName){
+    if(!isVisitModule(moduleName))throw new VisitQueryError('页面或模块无效');
+    filters.push('module=?');args.push(moduleName);
   }
   const cursor=params.get('cursor');
   if(cursor){

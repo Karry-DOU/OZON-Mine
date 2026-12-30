@@ -5,7 +5,7 @@ import { type Plan, validatePlan } from '../../../lib/replenishment';
 export async function POST(request:Request) {
   try {
     await authorize(request);
-    const body=await request.json() as any;
+    const body=await request.json() as Parameters<typeof validatePlan>[0]&{receiptConfirmed?:boolean};
     return await withOperationsLock(async()=>{
     const previous=typeof body.id==='string'?await readState<Plan>('plan:'+body.id):null;
     if(previous && body.version!==previous.version) throw new Error('计划已被修改，请刷新后重试；不会重复创建');
@@ -24,8 +24,8 @@ export async function POST(request:Request) {
     if(plan.received>(previous?.received||0) && body.receiptConfirmed!==true) throw new Error('请先核对 Ozon 库存并确认本次入库数量');
     if(!previous) {
       if((await readState<StopPolicy>(stopKey(plan.storeId,plan.offer)))?.stopped)throw new Error('该货号已停售，请先恢复补货');
-      const inventory=await readState<any>('inventory:'+store.id);
-      if(!inventory?.items.some((r:any)=>r.offer===plan.offer&&r.cluster===plan.cluster)) throw new Error('该货号与集群尚无库存映射，请先成功同步库存');
+      const inventory=await readState<import('../../../lib/inventory-types').StockSnapshot>('inventory:'+store.id);
+      if(!inventory?.items.some((r)=>r.offer===plan.offer&&r.cluster===plan.cluster)) throw new Error('该货号与集群尚无库存映射，请先成功同步库存');
     }
     if(!await compareState('plan:'+plan.id,plan,previous)) throw new Error('计划已被修改或保存，请刷新后重试；不会重复创建');
     return reply({plan});

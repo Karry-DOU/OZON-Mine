@@ -1,4 +1,5 @@
 'use client';
+import type {DashboardData,InventoryRow} from '../lib/inventory-types';
 import {
   Activity,
   ArrowDownToLine,
@@ -39,7 +40,7 @@ type Inventory = ReturnType<typeof useInventoryFilters>;
 type Props = {
   inventory: Inventory;
   tab: string;
-  data: any;
+  data:DashboardData|null;
   loggedIn: boolean;
   constrained: boolean;
   categories: ReturnType<typeof useSkuCategories>;
@@ -47,7 +48,7 @@ type Props = {
   changeScopeFilters: (choice: Choice) => void;
   setOpsShop: (shop: string) => void;
   selectView: (tab: string) => void;
-  openDetail: (row: any, trigger?: HTMLElement | null) => void;
+  openDetail: (row: InventoryRow, trigger?: HTMLElement | null) => void;
   setModal: (name: string) => void;
 };
 export function InventoryPanel({
@@ -130,7 +131,7 @@ export function InventoryPanel({
       '到货前缺口',
       '首次预计缺口日',
     ];
-    const safe = (v: any) => {
+    const safe = (v: unknown) => {
       let s = v == null ? '' : String(v);
       if (/^[=+@\-\t\r]/.test(s)) s = "'" + s;
       return '"' + s.replaceAll('"', '""') + '"';
@@ -196,8 +197,8 @@ export function InventoryPanel({
             >
               <option value="all">全部店铺</option>
               {data?.stores
-                .filter((s: any) => s.enabled)
-                .map((s: any) => (
+                .filter((s) => s.enabled)
+                .map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
@@ -249,16 +250,16 @@ export function InventoryPanel({
         </button>
       </section>
       {selectedStores.some(
-        (s: any) => !s.at || !s.salesAt || !s.comparisonAt || s.priorWindows?.length || s.stale || Object.keys(s.health||{}).some((k) => k.endsWith('Error') && !!s.health[k]),
+        (s) => !s.at || !s.salesAt || !s.comparisonAt || s.priorWindows?.length || s.stale || Object.entries(s.health||{}).some(([k,v]) => k.endsWith('Error') && !!v),
       ) && (
         <IssueFold dataIssue label="数据不全">
           <div className="notice amber-notice">
             <span>
               库存 {activeCount}/{selectedStores.length} 家；近期销量{' '}
-              {selectedStores.filter((s: any) => s.salesAt).length}/{selectedStores.length}{' '}
-              家，同期销量 {selectedStores.filter((s: any) => s.comparisonAt).length}/{selectedStores.length} 家。
+              {selectedStores.filter((s) => s.salesAt).length}/{selectedStores.length}{' '}
+              家，同期销量 {selectedStores.filter((s) => s.comparisonAt).length}/{selectedStores.length} 家。
               过期或未匹配项不估算补货量。
-              {selectedStores.map((s:any) => {
+              {selectedStores.map((s) => {
                 const issue = !s.keyConfigured ? '未配置 Seller API' : [s.health?.recentError, s.health?.comparisonError].filter(Boolean).join('，');
                 return issue ? <span key={s.id}> {s.name} · {issue}</span> : null;
               })}
@@ -349,7 +350,7 @@ export function InventoryPanel({
                     onClick={() =>
                       scope === 'store'
                         ? (setStore(g.key),
-                          setOpsShop(data.stores.find((s: any) => s.id === g.key)?.name || ''))
+                          setOpsShop(data?.stores.find((s) => s.id === g.key)?.name || ''))
                         : setCluster(g.cluster)
                     }
                     className="cluster-row"
@@ -481,7 +482,7 @@ export function InventoryPanel({
             onValueChange={(nextValue) => setStatus(nextValue)}
           >
             <option value="all">全部状态</option>
-            {Object.entries(statuses).map(([k, v]: any) => (
+            {Object.entries(statuses).map(([k,v]) => (
               <option value={k} key={k}>
                 {v[0]}
               </option>

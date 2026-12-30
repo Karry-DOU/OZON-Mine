@@ -19,7 +19,7 @@ export async function POST(req:Request){
    const user=await authorize(req);
    if(req.headers.get('x-sync-action')==='ozon'){
      if(req.headers.get('origin')!==new URL(req.url).origin||!await isWorkspaceOwner(user))return reply({error:'仅限管理员'},403);
-     const body=await req.json() as any;
+     const body=await req.json() as Parameters<typeof enqueue>[0]&{id?:string;part:'recent'|'comparison'|'stock';manual?:boolean};
      if(body.kind==='daily'){
        const store=(await getStores()).find(s=>s.id===body.id&&s.enabled&&s.sellerConfigured);
        if(!store)return reply({error:'店铺已停用或未配置 Seller API'},400);
@@ -38,7 +38,7 @@ export async function POST(req:Request){
        const errors=[];
        for(const s of list){
          const res=await live({id:s.id,m:body.kind});
-         const data=await res.json() as any;
+         const data=await res.json() as {error?:string};
          if(data.error)errors.push(s.name+' '+data.error);
        }
        return reply({error:errors.join(' · ')});

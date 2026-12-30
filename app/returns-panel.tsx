@@ -1,4 +1,5 @@
 'use client';
+import type {ScopeMatch} from '../lib/inventory-types';
 import {IssueFold} from "./issue-fold";
 import {SyncButton} from './sync-button';
 import {ReasonBreakdown} from './reason-breakdown';
@@ -19,7 +20,7 @@ function dateAgo(days:number) {
 }
 type CachedReport={rows:ReportRow[];pages:number;at:number};
 type ReportCache=Map<string,CachedReport>;
-export function ReturnsPanel({stores,cache,matches}:{matches?:(r:any)=>boolean;stores:Store[];cache:ReportCache}) {
+export function ReturnsPanel({stores,cache,matches}:{matches?:ScopeMatch;stores:Store[];cache:ReportCache}) {
   const enabled=stores.filter(s=>s.enabled);
   const [choice,choose]=useState('');
   const selection=enabled.filter(s=>!choice||s.id===choice);
@@ -27,7 +28,7 @@ export function ReturnsPanel({stores,cache,matches}:{matches?:(r:any)=>boolean;s
   const scope=JSON.stringify([selection.map(s=>s.id),from,to]);
   const [requested,refresh]=useState({scope:'',revision:0});
   const revision=requested.scope===scope?requested.revision:0;
-  useEffect(()=>{refresh(old=>old.scope&&old.scope!==scope?{scope:'',revision:0}:old);},[scope]);
+  if(requested.scope&&requested.scope!==scope)refresh({scope:'',revision:0});
   const [reportState,setReportState]=useState({key:'',count:0,ok:false});
   const reportKey=JSON.stringify([selection.map(s=>[s.id,s.name]),from,to,revision]);
   const loaded=reportState.key===reportKey?reportState.count:0;
@@ -98,7 +99,7 @@ function useReport(kind:ReportKind,stores:Store[],from:string,to:string,cache:Re
   },[kind,list,from,to,cache,manual]);
   return result;
 }
-function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onReport}:{matches?:(r:any)=>boolean;cache:ReportCache;manual:boolean;stores:Store[];from:string;to:string;resetScope:()=>void;reportKey:string;onReport:(v:{key:string;count:number;ok:boolean})=>void}) {
+function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onReport}:{matches?:ScopeMatch;cache:ReportCache;manual:boolean;stores:Store[];from:string;to:string;resetScope:()=>void;reportKey:string;onReport:(v:{key:string;count:number;ok:boolean})=>void}) {
   const returns=useReport('returns',stores,from,to,cache,manual);
   const removals=useReport('removals',stores,from,to,cache,manual);
   const loaded=Number(!!returns.rows)+Number(!!removals.rows);
@@ -115,7 +116,7 @@ function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onRepo
   useEffect(()=>{
     const controller=new AbortController();
     const todo=words.filter(w=>!translationCache.current.has(w));
-    setTranslationError('');setTranslating(!!todo.length);
+    queueMicrotask(()=>{if(!controller.signal.aborted){setTranslationError('');setTranslating(!!todo.length)}});
     let allowDownload=downloadModel>0;
     try{allowDownload ||= localStorage.getItem('k-room:returns-local-translation')==='enabled';}catch{}
     translateRemaining(todo,allowDownload,controller.signal,(raw,value)=>{

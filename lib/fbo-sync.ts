@@ -25,7 +25,7 @@ export async function fboSyncStep(store:Store,force:boolean){
     // A completed pointer is authoritative even if cleanup was interrupted.
     let job=saved?.run===live?.run?null:saved;
     if(!job&&live?.schema===2&&Date.now()-Date.parse(live.at)<(force?300000:7200000))return {pending:false};
-    const request=(path:string,body:object)=>ozon(store,path,body);
+    const request=<T,>(path:string,body:object)=>ozon<T>(store,path,body);
     if(!job){
       const directoryKey='fbo-clusters:'+store.client_id;
       const directory=await readState<DirectorySnapshot>(directoryKey);
@@ -54,7 +54,7 @@ export async function fboSyncStep(store:Store,force:boolean){
         // Seed this run from the same shop's validated catalog.
         // Each bundle still supplies its own quantities and pagination.
         if(!job.verifiedAt||Date.now()-job.verifiedAt>=7200000){
-          const catalog=await readState<any>('catalog:'+store.id);
+          const catalog=await readState<import('./inventory-types').Catalog>('catalog:'+store.id);
           job.verifiedAt=Date.now();job.verified=[];
           if(catalog?.clientId===store.client_id&&Date.now()-catalog.at<86400000){
             for(const p of catalog.items)if(p.sku&&p.offer)job.verified!.push([String(p.sku),p.offer]);

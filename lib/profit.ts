@@ -42,7 +42,7 @@ export function feeNumber(value:unknown,key:Fee):number {
     throw new Error((fees.find(f=>f.key===key)?.label||key)+'须为 0 至 '+max+' 的数，最多两位小数');
   return value;
 }
-export function apiFeeDefaults(commission:any, acquiring:unknown, currency:string):Amounts {
+export function apiFeeDefaults(commission:Record<string,unknown>|null|undefined, acquiring:unknown, currency:string):Amounts {
   const result:Amounts={};
   function take(key:Fee,v:unknown) {
     if(typeof v!=='number'&&!(typeof v==='string'&&/^\d+(\.\d+)?$/.test(v)))return;

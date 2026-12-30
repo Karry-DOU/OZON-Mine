@@ -9,8 +9,8 @@ export async function POST(request:Request) {
     if(!['preview','commit'].includes(body.mode)||!Array.isArray(body.rows)||!body.rows.length||body.rows.length>200)throw new Error('每次导入 1–200 行，请使用模板');
     const run=async()=>{
       const [stores,policies]=await Promise.all([getStores(),stateRange<StopPolicy>('stop:')]);
-      const inventory=(await Promise.all(stores.map(async s=>((await readState<any>('inventory:'+s.id))?.items||[]).map((r:any)=>({...r,storeId:s.id}))))).flat();
-      const seen=new Set<string>(),entries:{key:string;value:unknown}[]=[],results:any[]=[];
+      const inventory=(await Promise.all(stores.map(async s=>((await readState<import('../../../../lib/inventory-types').StockSnapshot>('inventory:'+s.id))?.items||[]).map((r)=>({...r,storeId:s.id}))))).flat();
+      const seen=new Set<string>(),entries:{key:string;value:unknown}[]=[],results:({line:number;state:string;message:string}&Partial<ReturnType<typeof normalizeImport>>)[]=[];
       for(let i=0;i<body.rows.length;i++) {
         try{
           if(!Array.isArray(body.rows[i]))throw new Error('无效的数据行');
@@ -23,7 +23,7 @@ export async function POST(request:Request) {
           const plan=importPlan(row,'bulk-'+id,stores,inventory,policies);
           entries.push({key,value:{signature,planId:plan.id}},{key:'plan:'+plan.id,value:plan});
           results.push({line:i+2,...row,state:'ready',message:'可导入'});
-        }catch(e:any){results.push({line:i+2,state:'error',message:e.message});}
+        }catch(e){results.push({line:i+2,state:'error',message:e instanceof Error?e.message:String(e)});}
       }
       const checksum=await digest(JSON.stringify(body.rows));
       const errors=results.filter(r=>r.state==='error').length,duplicates=results.filter(r=>r.state==='duplicate').length;

@@ -33,6 +33,12 @@ export function SyncButton({
 }: Props) {
   const [phase, setPhase] = useState<'idle' | 'running' | 'done'>('idle');
   const [display, setDisplay] = useState(0);
+  const [wasRunning, setWasRunning] = useState(false);
+  if (running !== wasRunning) {
+    setWasRunning(running);
+    setPhase(running ? 'running' : success ? 'done' : 'idle');
+    setDisplay(!running && success ? 1 : 0);
+  }
   const startRef = useRef(0);
   const currentRef = useRef(0);
   const targetRef = useRef(0);
@@ -46,11 +52,9 @@ export function SyncButton({
 
   useEffect(() => {
     if (running) {
-      setPhase('running');
       if (startRef.current === 0) {
         startRef.current = performance.now();
         currentRef.current = 0;
-        setDisplay(0);
       }
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let raf = 0;
@@ -84,16 +88,7 @@ export function SyncButton({
     // Stopped running
     if (startRef.current === 0) return;
     startRef.current = 0;
-    if (!success) {
-      currentRef.current = 0;
-      setDisplay(0);
-      setPhase('idle');
-      return;
-    }
-
-    currentRef.current = 1;
-    setDisplay(1);
-    setPhase('done');
+    currentRef.current = success ? 1 : 0;
   }, [running, success, known]);
 
   useEffect(() => {

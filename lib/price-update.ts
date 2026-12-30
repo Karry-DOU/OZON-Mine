@@ -49,16 +49,16 @@ export function batches(items:PriceUpdateItem[]){
   return [...shops.values()].flatMap(list=>Array.from({length:Math.ceil(list.length/PRICE_BATCH_LIMIT)},(_,i)=>list.slice(i*PRICE_BATCH_LIMIT,(i+1)*PRICE_BATCH_LIMIT)));
 }
 export function parsePriceResults(items:PriceUpdateItem[],data:unknown):PriceUpdateItem[]{
-  const result=(data as any)?.result;
+  const result=(data as {result?:{offer_id?:string;product_id?:string|number;updated?:boolean;errors?:{code?:unknown;message?:unknown}[]}[]})?.result;
   return items.map(item=>{
-    const matched=Array.isArray(result)?result.filter((r:any)=>r?.offer_id===item.offer||(!r?.offer_id&&String(r?.product_id)===item.productId)):[];
+    const matched=Array.isArray(result)?result.filter((r)=>r?.offer_id===item.offer||(!r?.offer_id&&String(r?.product_id)===item.productId)):[];
     if(matched.length!==1)return {...item,state:'pending',reason:'未获得唯一的逐商品结果，待核对平台售价；不会自动重发',accepted:false};
     const r=matched[0];
     if(r.product_id!=null&&String(r.product_id)!==item.productId)return {...item,state:'pending',reason:'返回商品标识不一致，待核对；不会自动重发',accepted:false};
     if(!Array.isArray(r.errors))return {...item,state:'pending',reason:'接口结果缺少 errors 明细，待核对',accepted:false};
     if(r.updated===true&&r.errors.length===0)return {...item,state:'pending',reason:'Ozon 已接收，等待平台售价同步',accepted:true};
-    const reason=r.errors.map((e:any)=>[e?.code,e?.message].filter(v=>typeof v==='string').join(' · ')).filter(Boolean).join('；').slice(0,1600);
-    if(r.errors.some((e:any)=>throttled(String(e?.code??'')+' '+String(e?.message??'')))){
+    const reason=r.errors.map((e)=>[e?.code,e?.message].filter(v=>typeof v==='string').join(' · ')).filter(Boolean).join('；').slice(0,1600);
+    if(r.errors.some((e)=>throttled(String(e?.code??'')+' '+String(e?.message??'')))){
       return {...item,state:'pending',accepted:false,submissionIssue:'已限流，稍后重试',reason:'已限流，稍后重试。等待核实平台销售价'};
     }
     if(r.updated===true)return {...item,state:'pending',reason:'接口同时返回更新与错误：'+(reason||'待核对'),accepted:false};

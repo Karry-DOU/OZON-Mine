@@ -1,4 +1,5 @@
 'use client';
+import {useClock} from './use-clock';
 import {IssueFold} from "./issue-fold";
 import {SyncButton} from './sync-button';
 import {FilterMultiSelect} from './filter-select';
@@ -19,12 +20,18 @@ export function AccountPermissionsPanel(){
   const [edit,setEdit]=useState<Edit|null>(null),[busy,setBusy]=useState(false),[formError,setFormError]=useState(''),[auditPage,setAuditPage]=useState(0);
   const [transferEdit,setTransferEdit]=useState<TransferEdit|null>(null);
   const saving=useRef(false);
-  async function load(){
-    const r=await fetch('/api/account-permissions',{cache:'no-store'}),v=await r.json() as View&{error?:string};
+  const now=useClock(!!view?.invitation);
+  async function read(signal?:AbortSignal){
+    const r=await fetch('/api/account-permissions',{cache:'no-store',signal}),v=await r.json() as View&{error?:string};
     if(!r.ok)throw new Error(v.error||'读取账号权限失败');
-    setView(v);return v;
+    return v;
   }
-  useEffect(()=>{let active=true;load().catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return ()=>{active=false;};},[]);
+  async function load(){const value=await read();setView(value);return value;}
+  useEffect(()=>{
+    const controller=new AbortController(),{signal}=controller;
+    read(signal).then(value=>{if(!signal.aborted)setView(value)}).catch(e=>{if(!signal.aborted)setError(e.message)}).finally(()=>{if(!signal.aborted)setLoading(false)});
+    return ()=>controller.abort();
+  },[]);
   async function refresh(){setLoading(true);setError('');try{await load();}catch(e){setError((e as Error).message);}finally{setLoading(false);}}
   function open(next:Edit){setEdit(next);setFormError('');setMessage('');}
   async function save(){
@@ -73,8 +80,8 @@ export function AccountPermissionsPanel(){
       <p>{view.invitation.fromEmail} 邀请 <strong>{view.invitation.toEmail}</strong> 成为「改价授权」所有人。</p>
       <p>仅移交本模块管理权；不会自动扩大实际改价的店铺范围。接受后，原所有人保留为管理员。</p>
       <p>有效期至 {time(view.invitation.expiresAt)}</p>
-      <LiquidButton className="button primary" disabled={busy||loading||Date.now()>=Date.parse(view.invitation.expiresAt)} onClick={()=>openTransfer('accept-transfer')}>查看并接受移交</LiquidButton>
-      {Date.now()>=Date.parse(view.invitation.expiresAt)&&<p className="notice error">邀请已过期，请联系当前所有人重新发起。</p>}
+      <LiquidButton className="button primary" disabled={busy||loading||now>=Date.parse(view.invitation.expiresAt)} onClick={()=>openTransfer('accept-transfer')}>查看并接受移交</LiquidButton>
+      {now>=Date.parse(view.invitation.expiresAt)&&<p className="notice error">邀请已过期，请联系当前所有人重新发起。</p>}
     </section>}
     {view?.me.canManage?<>
       {view.governance&&<section className="panel account-governance"><div className="panel-head"><div><h2>模块管理权</h2></div>

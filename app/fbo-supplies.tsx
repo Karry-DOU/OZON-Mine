@@ -30,13 +30,13 @@ function StoreOrders({slot,id,name,visible,storePicker,plans,onRefresh,clusters}
   const [cursors,setCursors]=useState<string[]>(['']),[expanded,setExpanded]=useState('');
   const ctl=useRef<AbortController|null>(null),running=useRef(false);
   const preference='kroom:fbo-auto:'+id;
-  const [auto,setAuto]=useState(false),allowAuto=useRef(false);
-  useEffect(()=>{try{setAuto(localStorage.getItem(preference)==='1');}catch{}},[preference]);
+  const [auto,setAuto]=useState(()=>{try{return localStorage.getItem(preference)==='1'}catch{return false}}),allowAuto=useRef(false);
   function changeAuto(enabled:boolean){
     setAuto(enabled);
     try{localStorage.setItem(preference,enabled?'1':'0');}catch{}
   }
-  const cursor=cursors[cursors.length-1],pageRef=useRef(cursor);pageRef.current=cursor;
+  const cursor=cursors[cursors.length-1],pageRef=useRef(cursor);
+  useEffect(()=>{pageRef.current=cursor},[cursor]);
   async function load(before:string,signal:AbortSignal){
     const r=await fetch('/api/fbo-supplies?'+new URLSearchParams({id,before}),{cache:'no-store',signal});
     const json=await r.json() as View&{error?:string};
@@ -70,9 +70,12 @@ function StoreOrders({slot,id,name,visible,storePicker,plans,onRefresh,clusters}
     const stop=everyHalfHour('supply:'+id,()=>void sync(false),undefined,slot);
     return ()=>{allowAuto.current=false;stop();};
   },[id,visible,auto,slot]);
+  const pageKey=JSON.stringify([id,cursor,visible]);
+  const [previousPage,setPreviousPage]=useState(pageKey);
+  if(previousPage!==pageKey){setPreviousPage(pageKey);setExpanded('')}
   useEffect(()=>{
     if(!visible)return;
-    const controller=new AbortController();setExpanded('');
+    const controller=new AbortController();
     load(cursor,controller.signal).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     return ()=>controller.abort();
   },[id,cursor,visible]);

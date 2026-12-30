@@ -29,7 +29,7 @@ export function invitationFor(book:PermissionGovernance|null,user:AccountIdentit
   if(!p||normalizeAccountEmail(user.email)!==p.toEmail||(p.toSubjectId!==null&&p.toSubjectId!==user.userId))return null;
   return p;
 }
-export function editGovernance(book:PermissionGovernance,raw:any,user:AccountIdentity,at:string,uuid:()=>string,knownTargetId:string|null=null):PermissionGovernance{
+export function editGovernance(book:PermissionGovernance,raw:Record<string,unknown>,user:AccountIdentity,at:string,uuid:()=>string,knownTargetId:string|null=null):PermissionGovernance{
   if(!raw||raw.revision!==book.revision||!Number.isInteger(raw.revision))throw new PermissionConflict();
   if(raw.confirmed!==true)throw new Error('请核对接收账号并明确确认移交操作');
   const role=managementRole(book,user),email=normalizeAccountEmail(user.email),action=raw.action;
@@ -57,5 +57,5 @@ export function editGovernance(book:PermissionGovernance,raw:any,user:AccountIde
     owner={email,subjectId:user.userId};pendingTransfer=null;
   }else throw new Error('移交操作无效');
   return {...book,revision:book.revision+1,owner,admins,pendingTransfer,
-    events:[{id:uuid(),at,actor:email,action,target},...book.events].slice(0,100)};
+    events:[{id:uuid(),at,actor:email,action,target} satisfies GovernanceEvent,...book.events].slice(0,100)};
 }

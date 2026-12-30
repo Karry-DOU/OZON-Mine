@@ -1,4 +1,6 @@
 'use client';
+import type {ScopeMatch} from '../lib/inventory-types';
+import {useRetryTime} from './use-clock';
 import {createPortal} from 'react-dom';
 import {SyncButton} from './sync-button';
 import {FilterSelect} from './filter-select';
@@ -37,7 +39,7 @@ const money=(v:number|null,unit:string)=>v===null?'—':num(v)+' '+(unit||'币�
 type Summary={offers:string[];total:number;at?:string;status:string;issue:string;loaded:boolean;busy:boolean;selected:number;all:boolean};
 type Controls={sync:()=>Promise<void>;select:(checked:boolean)=>void};
 type Shared={query:string;product:string;start:number;end:number;tools:HTMLElement|null;scopeKey:string;publish:(id:string,info:Summary,actions:Controls)=>void};
-export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:(r:any)=>boolean;stores:StoreChoice[];shop:string;setShop:(name:string)=>void;scopeKey:string}){
+export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:ScopeMatch;stores:StoreChoice[];shop:string;setShop:(name:string)=>void;scopeKey:string}){
   const [category,setCategory]=useState('');
   const enabled=stores.filter(s=>s.enabled);
   const [query,setQuery]=useState(''),[product,setProduct]=useState(''),[page,setPage]=useState(0);
@@ -83,8 +85,13 @@ export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:(r:
     setRefreshOffers(offers);
   },[]);
   const onClear=useCallback(()=>{setSelections(new Map());setClearVersion(v=>v+1);},[]);
-  useLayoutEffect(()=>{setPage(0);setProduct('');setQuery('');},[scopeKey]);
-  useLayoutEffect(()=>{setPage(0);onClear()},[scopeKey,query,category,product,onClear]);
+  const [previous,setPrevious]=useState({scopeKey,query,category,product});
+  if(previous.scopeKey!==scopeKey){
+    setProduct('');setQuery('');setPage(0);onClear();
+    setPrevious({scopeKey,query:'',category,product:''});
+  }else if(previous.query!==query||previous.category!==category||previous.product!==product){
+    setPage(0);onClear();setPrevious({scopeKey,query,category,product});
+  }
   const included=enabled.filter(s=>!shop||s.name===shop);
   const picks=included.flatMap(s=>selections.get(s.id)??[]);
   const available=enabled.filter(s=>s.keyConfigured!==false);
@@ -110,7 +117,8 @@ export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:(r:
     }finally{setProgress(null)}
   }
   if(!enabled.length)return <p className="notice neutral">请先启用一家店铺。</p>;
-  let offset=0;
+  const offsets=[0];
+  for(const store of enabled)offsets.push(offsets[offsets.length-1]+(info[store.id]?.total??0));
   return <>
     <section className="panel prices-unified">
       <div className="price-unified-head">
@@ -136,9 +144,8 @@ export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:(r:
         <div className="target-toolbar"><LiquidButton className="button primary" disabled={!totals.count||totals.blocked||blocked} title="仅保存当前页目标价，不提交改价" onClick={submit}><Save size={17}/>{running?'保存中…':'保存目标价'+(totals.count?'（'+totals.count+'）':'')}</LiquidButton></div>
       </div>
       <div className="table-scroll"><table><thead><tr>{['选择','店铺 / 货号','分类','网站价格','当前促销价','当前毛利 / 毛利率','折扣率','固定目标网站价','所需促销价','目标毛利 / 毛利率','偏差'].map((t,i)=><th key={t} className={i>=3?'num':undefined}>{t}</th>)}</tr></thead>
-      {enabled.map(s=>{
-        const start=current*40-offset;
-        offset+=info[s.id]?.total??0;
+      {enabled.map((s,index)=>{
+        const start=current*40-offsets[index];
         return <StorePrices key={s.id} shared={{query,product,start,end:start+40,tools,scopeKey,publish}} matches={matches} batch={{...totals,running,submit,register}} category={category} id={s.id} name={s.name} onSelection={onSelection} refreshOffers={refreshOffers.get(s.id)} clearVersion={clearVersion}/>
       })}
       </table></div>
@@ -149,7 +156,7 @@ export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:(r:
   </>;
 }
 
-function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshOffers,clearVersion}:{matches?:(r:any)=>boolean;shared:Shared;batch:TargetBatch;category:string;id:string;name:string;onSelection:(id:string,picks:PricePick[])=>void;refreshOffers?:string[];clearVersion:number}){
+function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshOffers,clearVersion}:{matches?:ScopeMatch;shared:Shared;batch:TargetBatch;category:string;id:string;name:string;onSelection:(id:string,picks:PricePick[])=>void;refreshOffers?:string[];clearVersion:number}){
   const {query,product,start,end,tools,scopeKey,publish}=shared;
   const categories=useSkuCategories();
   const skusByOffer=useMemo(()=>{
@@ -173,29 +180,22 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
   const [checkingOffer,setCheckingOffer]=useState<string>();
   const [rechecking,setRechecking]=useState(false);
   const [syncProblem,setSyncProblem]=useState<{detail:string;limited:boolean;retryAt?:string}|null>(null);
-  const [clock,setClock]=useState(0);
   const retryAt=syncProblem?.retryAt??data?.retryAt;
-  const now=Date.now();
+  const now=useRetryTime(retryAt,data?.promoRetryAt);
   const cooling=Date.parse(retryAt??'')>now;
   const promoBlocked=Date.parse(data?.promoRetryAt??'')>now;
-  useEffect(()=>{
-    const next=Math.min(...[retryAt,data?.promoRetryAt].map(s=>Date.parse(s??'')).filter(t=>t>Date.now()));
-    if(Number.isFinite(next)){
-      const timer=setTimeout(()=>setClock(n=>n+1),Math.min(next-Date.now()+50,2147483647));
-      return ()=>clearTimeout(timer);
-    }
-  },[retryAt,data?.promoRetryAt,clock]);
+
   const [detailOffer,setDetailOffer]=useState('');
   const [picked,setPicked]=useState(new Set<string>());
   const [manufacturerEditing,setManufacturerEditing]=useState<{offer:string;amount:number|null}[]|null>(null);
   const [message,setMessage]=useState('');
-  async function api(body?:Record<string,unknown>,signal=lifecycle.current?.signal){
+  async function api<T=View>(body?:Record<string,unknown>,signal=lifecycle.current?.signal){
     const response=await fetch('/api/prices?id='+encodeURIComponent(id),{signal,cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,id})}:{})});
-    const value=await response.json() as any;
+    const value=await response.json() as T & {error?:string;rateLimited?:boolean;retryAt?:string};
     if(!response.ok)throw Object.assign(new Error(value.error||'价格请求失败'),{limited:response.status===429||value.rateLimited,retryAt:value.retryAt});
     return value;
   }
-  const targetWriter=useRef(targetSettingWriter(body=>api(body)));
+  const targetWriter=useRef<ReturnType<typeof targetSettingWriter>|null>(null);
   async function sync(force=false,signal=lifecycle.current?.signal){
     if(!signal||signal.aborted||syncing.current)return;
     syncing.current=true;
@@ -209,19 +209,19 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
       setSyncDone(success);
       if(result.error||result.rateLimited)setSyncProblem({limited:!!result.rateLimited,detail:result.error??'',retryAt:result.retryAt});
       window.dispatchEvent(new CustomEvent('kroom:price-reconciled',{detail:{id}}));
-    }catch(e:any){if(!signal.aborted)setSyncProblem({limited:!!e.limited,detail:e.message,retryAt:e.retryAt});}finally{syncing.current=false;if(!signal.aborted)setBusy(false);}
+    }catch(cause){const e=cause as Error & {limited?:boolean;retryAt?:string};if(!signal.aborted)setSyncProblem({limited:!!e.limited,detail:e.message,retryAt:e.retryAt});}finally{syncing.current=false;if(!signal.aborted)setBusy(false);}
   }
   async function recheck(offer?:string){
     if(checking.current||syncing.current)return;
     checking.current=true;setRechecking(true);setCheckingOffer(offer);setCheckDone(false);setError('');setMessage('');setSyncProblem(null);
     try{
-      const result=await api({action:'recheck',...(offer?{offers:[offer]}:{})});
+      const result=await api<{view:View;busy?:boolean}>({action:'recheck',...(offer?{offers:[offer]}:{})});
       setData(result.view);
       if(result.rateLimited)setSyncProblem({limited:true,detail:result.error??'',retryAt:result.retryAt});
       else if(result.busy)setMessage('核实中');
       else {setCheckDone(!result.error);setMessage('核实完成，结果见商品状态');}
       window.dispatchEvent(new CustomEvent('kroom:price-reconciled',{detail:{id}}));
-    }catch(e:any){if(e.limited)setSyncProblem({limited:true,detail:e.message,retryAt:e.retryAt});else setError('核实失败 · '+e.message);}
+    }catch(cause){const e=cause as Error & {limited?:boolean;retryAt?:string};if(e.limited)setSyncProblem({limited:true,detail:e.message,retryAt:e.retryAt});else setError('核实失败 · '+e.message);}
     finally{checking.current=false;setRechecking(false);}
   }
   useEffect(()=>{
@@ -269,18 +269,16 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
   const filtered=choices.filter(r=>!product||r.offer===product);
   const manufacturerChecked=rows.filter(row=>picked.has(row.offer)&&(row.siteCurrency==='RUB'||row.promoCurrency==='RUB'));
   const pageRows=filtered.slice(Math.max(0,start),Math.max(0,end));
-  useLayoutEffect(()=>{setPicked(new Set());setDetailOffer('')},[clearVersion]);
-  useEffect(()=>{
-    if(!category||!data?.snapshot)return;
-    setPicked(old=>{
-      const next=new Set([...old].filter(offer=>categories.matches(category,id,offer)));
-      return next.size===old.size?old:next;
-    });
-  },[category,categories,id,data?.snapshot]);
+  const [lastClear,setLastClear]=useState(clearVersion);
+  if(lastClear!==clearVersion){setLastClear(clearVersion);setPicked(new Set());setDetailOffer('')}
+  else if(category&&data?.snapshot&&picked.size){
+    const next=new Set([...picked].filter(offer=>categories.matches(category,id,offer)));
+    if(next.size!==picked.size)setPicked(next);
+  }
   useEffect(()=>{
     if(!refreshOffers?.length)return;
     const control=new AbortController(),affected=new Set(refreshOffers);
-    api({action:'cached-items',offers:[...affected]},control.signal).then((value:{rows:PriceRow[];pendingPrices:string[];priceUpdates:PriceStatus[]})=>{
+    api<{rows:PriceRow[];pendingPrices:string[];priceUpdates:PriceStatus[]}>({action:'cached-items',offers:[...affected]},control.signal).then((value:{rows:PriceRow[];pendingPrices:string[];priceUpdates:PriceStatus[]})=>{
       const fetched=new Map(value.rows.map(row=>[row.offer,row]));
       setData(old=>old?{...old,snapshot:old.snapshot?{...old.snapshot,rows:old.snapshot.rows.map(row=>fetched.get(row.offer)??row)}:null,
         pendingPrices:[...(old.pendingPrices??[]).filter(v=>!affected.has(v)),...value.pendingPrices],
@@ -308,7 +306,7 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
     if(!entries.length||savingTargets.current||busy||rechecking||batch.running)return false;
     savingTargets.current=true;setSaving(true);setReceipt('');
     try{
-      const {saved,errors}=await saveTargetDrafts(targetWriter.current,entries);
+      const {saved,errors}=await saveTargetDrafts(targetWriter.current??=targetSettingWriter(body=>api(body)),entries);
       setData(current=>current?{...current,targets:[...current.targets.filter(t=>!saved.has(t.offer)),
         ...[...saved.values()].flatMap(t=>t.amount===null?[]:[{...t,amount:t.amount}])]}:current);
       setDrafts(prev=>{

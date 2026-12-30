@@ -212,7 +212,7 @@ export async function syncPrices(store:Store,force=false,source=force?'manual':'
     // Expiration applies only to abandoned work, never to a new manual click.
     if(!job||now-job.at>=unfinishedJobLifetime){
       if(job)await removeState(key);
-      const created=await sellerJson(store,reportCreate,{language:'RU',visibility:'ALL'},source);
+      const created=await sellerJson<import('./seller-types').ReportResult>(store,reportCreate,{language:'RU',visibility:'ALL'},source);
       if(!created.result?.code)throw new Error('商品报告未返回任务编号');
       const at=Date.now(),nextCheckAt=at+15000;
       await writeState(key,{code:created.result.code,at,nextCheckAt,checks:0});
@@ -223,7 +223,7 @@ export async function syncPrices(store:Store,force=false,source=force?'manual':'
     if(!file){
       stage='网站价报表查询';
       reading=job;
-      const {result}=await sellerJson(store,reportInfo,{code:job.code},source);
+      const {result}=await sellerJson<import('./seller-types').ReportResult>(store,reportInfo,{code:job.code},source);
       if(result?.status==='success'&&!result.file)throw new ReportNotReady('报表尚未返回下载地址');
       reading=undefined;
       if(['waiting','processing'].includes(result?.status)){

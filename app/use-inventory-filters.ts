@@ -1,16 +1,18 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import type {DashboardData,InventoryRow} from '../lib/inventory-types';
+import { useMemo, useState } from 'react';
 import type { ViewScope } from '../lib/scope';
 import { dayMs, defaults, type Settings } from '../lib/model';
 import type { useSkuCategories } from './sku-category-context';
 import { reminderQueue } from '../lib/operations';
 import { isAlert } from './inventory-display';
 
+const emptyRows: InventoryRow[] = [];
 const dateLabel = (s: string) => new Date(new Date(s).getTime() + 10800000).toISOString().slice(0, 10);
 export function useInventoryFilters(
   tab: string,
-  data: any,
-  viewData: any,
+  data:DashboardData|null,
+  viewData: DashboardData|null,
   categories: ReturnType<typeof useSkuCategories>,
 ) {
   const [store, setStore] = useState('all');
@@ -21,21 +23,15 @@ export function useInventoryFilters(
   const [sort, setSort] = useState('risk');
   const [category, setCategory] = useState('');
   const [queue, setQueue] = useState<'pending' | 'arranged'>('pending');
-  const [scope, setScope] = useState<ViewScope>('cluster');
-  useEffect(() => {
-    try {
-      if (localStorage.getItem('stockroom:view-scope') === 'store') setScope('store');
-    } catch {}
-  }, []);
+  const [scope, setScope] = useState<ViewScope>(()=>{
+    try{return localStorage.getItem('stockroom:view-scope')==='store'?'store':'cluster'}catch{return 'cluster'}
+  });
   const [picked, setPicked] = useState<string[]>([]),
     [orderOpen, setOrderOpen] = useState(false),
-    [stopProduct, setStopProduct] = useState<any>(null);
-  useEffect(() => {
-    setPicked([]);
-  }, [store, cluster, query, status, tab, queue, category]);
-  useEffect(() => {
-    setPage(1);
-  }, [store, cluster, query, status, tab, category, queue]);
+    [stopProduct, setStopProduct] = useState<InventoryRow|null>(null);
+  const filterKey=JSON.stringify([store,cluster,query,status,tab,queue,category]);
+  const [previousFilters,setPreviousFilters]=useState(filterKey);
+  if(previousFilters!==filterKey){setPreviousFilters(filterKey);setPicked([]);setPage(1)}
   function changeScope(value: ViewScope) {
     setScope(value);
     setCluster('all');
@@ -46,8 +42,8 @@ export function useInventoryFilters(
       localStorage.setItem('stockroom:view-scope', value);
     } catch {}
   }
-  const rawRows: any[] = viewData?.rows || [],
-    rows: any[] = (scope === 'store' ? viewData?.aggregatedRows : rawRows) || [],
+  const rawRows: InventoryRow[] = viewData?.rows || emptyRows,
+    rows: InventoryRow[] = (scope === 'store' ? viewData?.aggregatedRows : rawRows) || emptyRows,
     settings: Settings = data?.settings || defaults;
   const clusters = [
     ...new Set<string>(rows.filter((r) => store === 'all' || r.storeId === store).map((r) => r.cluster)),
@@ -76,14 +72,14 @@ export function useInventoryFilters(
             ['out', 'urgent', 'low', 'unknown', 'healthy', 'quiet', 'paused'].indexOf(b.status),
   );
   const selectedStores = (viewData?.stores || []).filter(
-    (s: any) => s.enabled && (store === 'all' || s.id === store),
+    (s) => s.enabled && (store === 'all' || s.id === store),
   );
-  const total = (key: string) => {
+  const total = (key: 'available'|'quantity'|'recent'|'comparison') => {
     const vals = filtered.filter((r) => r[key] !== null && r[key] !== undefined);
-    return vals.length ? vals.reduce((n, r) => n + r[key], 0) : null;
+    return vals.length ? vals.reduce((n, r) => n + (r[key]??0), 0) : null;
   };
   const alertRows = matching.filter(isAlert),
-    activeCount = selectedStores.filter((s: any) => s.at && !s.stale && !s.health.inventoryError).length;
+    activeCount = selectedStores.filter((s) => s.at && !s.stale && !s.health.inventoryError).length;
   const groupStats = [...new Set<string>(filtered.map((r) => (scope === 'store' ? r.storeId : r.cluster)))]
     .map((c) => {
       const rr = filtered.filter((r) => (scope === 'store' ? r.storeId : r.cluster) === c);
@@ -97,7 +93,7 @@ export function useInventoryFilters(
       };
     })
     .sort((a, b) => b.alerts - a.alerts || b.available - a.available);
-  const identity = (r: any) => JSON.stringify([r.storeId, scope === 'store' ? null : r.cluster, r.offer]);
+  const identity = (r: Pick<InventoryRow,'storeId'|'cluster'|'offer'>) => JSON.stringify([r.storeId, scope === 'store' ? null : r.cluster, r.offer]);
   const selected = new Set(filtered.map(identity));
   const quantities = new Map<string, number>();
   for (const r of viewData?.daily || []) {
@@ -126,9 +122,7 @@ export function useInventoryFilters(
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, pageCount);
   const pageRows = sorted.slice((current - 1) * pageSize, current * pageSize);
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
+  if (page > pageCount) setPage(pageCount);
   return {
     store,
     setStore,

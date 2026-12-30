@@ -50,10 +50,10 @@ async function connection(s:Store,r?:Rule){
  return c;
 }
 export async function scheduleView(s:Store){
- const [b,heartbeat,c]=await Promise.all([readBook(s),readState<any>(clockStatus),adsCredential(s)]);
+ const [b,heartbeat,c]=await Promise.all([readBook(s),readState<{at:number}>(clockStatus),adsCredential(s)]);
  return {...b,heartbeat,rules:b.rules.map(({changedBy,account,seller,...r})=>({...r,disconnected:!s.enabled||seller!==s.client_id||account!==c?.client_id}))};
 }
-export async function changeSchedule(s:Store,body:any,user:ChatGPTUser){
+export async function changeSchedule(s:Store,body:Record<string,unknown>,user:ChatGPTUser){
  return locked(s,async(b,l)=>{
   const {action,id}=body,r=b.rules.find(x=>x.id===id);
   if(action==='choices'){
@@ -68,7 +68,7 @@ export async function changeSchedule(s:Store,body:any,user:ChatGPTUser){
   let affected=r?.ads??[],label='';
   if(action==='save'){
    if(r?.enabled)throw Error('请先暂停规则');
-   const plan=timing(body),c=await connection(s);
+   const plan=timing(body as Parameters<typeof timing>[0] & Record<string,unknown>),c=await connection(s);
    if(body.seller!==s.client_id||body.account!==c.client_id)throw Error('店铺连接已变化，请刷新');
    const other=b.rules.filter(x=>x!==r).flatMap(x=>x.ads.map(a=>a.id));
    const cache=await readState<{at:number;seller:string;account:string;items:Ad[]}>('ad-clock-options:'+s.id);

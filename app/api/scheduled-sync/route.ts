@@ -21,11 +21,11 @@ export async function POST(request:Request){
   if(!token||!await db.prepare('SELECT 1 FROM workbench_sync_ticket WHERE scope=? AND ticket=? AND expires>?')
      .bind(scope,token,new Date().toISOString()).first())return reply({error:'未获授权'},403);
   const stores=(await getStores()).filter(s=>s.enabled);
-  const body:any=await request.json();
+  const body=await request.json() as Record<string,unknown>;
   if(body.action==='list')return reply({ids:stores.map(s=>s.id)});
   if(body.action==='status')return reply({stores:await Promise.all(stores.map(async store=>{
     const day=reportingPeriod(new Date(),store.timezone).day;
-    const [report,health,price]=await Promise.all([readState<any>(adviceKey(store,day)),readState<any>('health:'+store.id),readState<any>('price-snapshot:'+store.client_id)]);
+    const [report,health,price]=await Promise.all([readState<import('../../../lib/inventory-types').Advice>(adviceKey(store,day)),readState<import('../../../lib/inventory-types').Health>('health:'+store.id),readState<{at:string;siteAt?:string|null;promoAt?:string|null}>('price-snapshot:'+store.client_id)]);
     return {id:store.id,day,generatedAt:report?.at??null,adviceCount:report?.rows.length??0,lastSuccessAt:health?.lastSuccessAt??null,priceSuccessAt:price?.siteAt===null?null:price?.at??null,promoSuccessAt:price?.promoAt??price?.at??null,failed:Object.keys(health??{}).filter(k=>k.endsWith('Error'))};
   }))});
 

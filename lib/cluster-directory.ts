@@ -13,7 +13,7 @@ const bootstrap:[number,number,string][]=[
 ];
 export const initialDirectory:DirectoryEntry[]=bootstrap.map(([id,macro,name])=>({id:String(id),macro:String(macro),name}));
 export type DirectorySnapshot={at:number;entries:DirectoryEntry[]};
-export async function fetchClusterDirectory(request:(path:string,body:object)=>Promise<any>){
+export async function fetchClusterDirectory(request:(path:string,body:object)=>Promise<{clusters:{macrolocal_cluster_id:unknown;id:unknown;name:unknown}[]}>){
   const entries:DirectoryEntry[]=[];
   for(const type of ['CLUSTER_TYPE_OZON','CLUSTER_TYPE_CIS']){
     const page=await request('/v1/cluster/list',{cluster_type:type});

@@ -2,14 +2,15 @@ import {getStores,readState,compareState,writeState,reply} from './server';
 import {withShopKey} from './shop-vault';
 const modules=['products','stock','prices'];
 class Problem extends Error{}
-const check=(a:any):any[]=>{if(!Array.isArray(a))throw new Problem('返回格式变化');return a};
-const num=(x:any)=>x==null||x===''||!Number.isFinite(Number(x))?null:Number(x);
+export type LivePrices={at:string;items:{offer:string;price:number|null;promo:number|null;currency?:string}[]};
+const check=<T>(a:T[]):T[]=>{if(!Array.isArray(a))throw new Problem('返回格式变化');return a};
+const num=(x:unknown)=>x==null||x===''||!Number.isFinite(Number(x))?null:Number(x);
 const base='ozon-live:v1:';
 const key=(id:string,m:string)=>base+encodeURIComponent(id)+':'+m;
-async function ask(url:string,headers:Record<string,string>,body?:any){
+async function ask<T>(url:string,headers:Record<string,string>,body?:unknown){
  for(let i=0;;i++){
   const r=await fetch(url,{method:body?'POST':'GET',headers:{...headers,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,redirect:'manual',signal:AbortSignal.timeout(18000)});
-  if(r.ok)return await r.json() as any;
+  if(r.ok)return await r.json() as T;
   const retry=Number(r.headers.get('Retry-After')||2);
   if(i<2&&[429,500,502,503,504].includes(r.status)&&retry<=15){await new Promise(done=>setTimeout(done,Math.max(4*(i+1),retry)*1000));continue}
   throw new Problem('HTTP '+r.status+(({401:' 凭据无效',403:' 接口拒绝访问',429:' 限流，请稍后重试'} as Record<number,string>)[r.status]||''));
@@ -18,18 +19,18 @@ async function ask(url:string,headers:Record<string,string>,body?:any){
 async function collect(name:string,m:string){
 
  return withShopKey(name,m==='ads'?'performance':'seller',async(id,secret)=>{
-  const items:any[]=[];
-  const post=(path:string,b:any)=>ask('https://api-seller.ozon.ru'+path,{'Client-Id':id,'Api-Key':secret},b);
+  const items=[];
+  const post=<T=import('./seller-types').SellerPage>(path:string,b:unknown)=>ask<T>('https://api-seller.ozon.ru'+path,{'Client-Id':id,'Api-Key':secret},b);
   if(m==='products'||m==='stock'){
    let last_id='';
-   const products=new Map<number,any>();
+   const products=new Map<number,import('./inventory-types').CatalogItem>();
    for(let i=0;;i++){
-    const data=(await post('/v3/product/list',{filter:{visibility:'ALL'},limit:1000,last_id})).result;
+    const data=(await post<import('./seller-types').ProductList>('/v3/product/list',{filter:{visibility:'ALL'},limit:1000,last_id})).result;
     const ids=check(data.items).map(p=>String(p.product_id));
     if(ids.length){
      const info=check((await post('/v3/product/info/list',{product_id:ids})).items);
      if(info.length!==ids.length)throw new Problem('商品详情不全');
-     for(const p of info)for(const sku of [p.sku,...(p.sources||[]).map((s:any)=>s.sku)])if(sku)products.set(Number(sku),{sku:String(sku),offer:p.offer_id,name:p.name});
+     for(const p of info)for(const sku of [p.sku,...(p.sources||[]).map((s)=>s.sku)])if(sku)products.set(Number(sku),{sku:String(sku),offer:p.offer_id,name:p.name});
     }
     if(ids.length<1000)break;
     if(!data.last_id||last_id===data.last_id||i>12)throw new Problem('商品分页异常');
@@ -41,7 +42,7 @@ async function collect(name:string,m:string){
    for(let i=0;i<ids.length;i+=25){
     if(i)await new Promise(done=>setTimeout(done,3800));
     const skus=ids.slice(i,i+25);
-    for(const r of check((await post('/v1/analytics/stocks',{skus})).items)){
+    for(const r of check((await post<{items:import('./seller-types').StockInfo[]}>('/v1/analytics/stocks',{skus})).items)){
       if(!skus.includes(Number(r.sku)))throw new Problem('库存 SKU 不匹配');
       const uid=JSON.stringify([r.sku,r.cluster_id??r.cluster_name,r.warehouse_id??r.warehouse_name]);
       if(seenStock.has(uid))throw new Problem('库存响应重复，保留上次快照');
@@ -71,8 +72,8 @@ export async function live(input:{id:string;m:string},summary=false){
  const tasks=stores.flatMap(s=>modules.filter(m=>m==='ads'?s.performanceConfigured:s.sellerConfigured).map(m=>({id:s.id,name:s.name,m})));
  const task=tasks.find(t=>t.id===input.id&&t.m===input.m);
  if(!task)return reply({ok:false,error:'请先配置接口'},400);
- const k=key(task.id,task.m),lock=k+':lock',old=await readState<any>(lock),lease={until:Date.now()+120000};
- if(old?.until>Date.now()||!await compareState(lock,lease,old))return reply({ok:true,error:'正在同步，请稍后刷新'});
+ const k=key(task.id,task.m),lock=k+':lock',old=await readState<{until:number}>(lock),lease={until:Date.now()+120000};
+ if((old?.until??0)>Date.now()||!await compareState(lock,lease,old))return reply({ok:true,error:'正在同步，请稍后刷新'});
  try{
   const result=await collect(task.name,task.m);
   const at=new Date().toISOString(),value={...result,at,shop:task.name};

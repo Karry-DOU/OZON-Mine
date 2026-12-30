@@ -2,7 +2,7 @@ import {positivePrice} from './pricing.ts';
 import {priceObservationAt} from './ozon-request.ts';
 import type {LivePrice,PlatformPrice} from './price-update-engine.ts';
 
-type SellerRead=(path:string,body:unknown)=>Promise<any>;
+type SellerRead=(path:string,body:unknown)=>Promise<import('./seller-types').SellerPage>;
 const batchSize=1000;
 
 /** A full-sync price page can be reused only if it was requested after the write. */
@@ -50,7 +50,7 @@ export async function readLivePrices(offers:string[],read:SellerRead,observed?:M
       if(!missing.has(row.offer_id))continue;
       if(seen.has(row.offer_id))throw new Error('同一货号对应多条商品身份，需核对');
       seen.add(row.offer_id);
-      const sku=String(row.sku||(row.sources||[]).find((s:any)=>s.sku)?.sku||'');
+      const sku=String(row.sku||(row.sources||[]).find((s)=>s.sku)?.sku||'');
       const price=prices.get(row.offer_id)!;
       if(/^\d+$/.test(sku)&&/^\d+$/.test(String(row.id))&&String(row.id)===price.productId)
         result.set(row.offer_id,{...price,sku});

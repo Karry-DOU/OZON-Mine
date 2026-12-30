@@ -26,7 +26,7 @@ export function calculate(stock: number | null, transit: number | null, recent: 
   const status = !valid ? 'unknown' : daily === 0 ? 'quiet' : stock === 0 ? 'out' : coverage! <= rule.lead ? 'urgent' : reorder ? 'low' : 'healthy';
   return { daily, coverage, quantity, status, position };
 }
-export function validateSettings(input: any): Settings {
+export function validateSettings(input: Partial<Settings>): Settings {
   const s = { ...defaults, ...input, refresh:1800 };
   if(typeof s.correction!=='boolean') throw new Error('断货修正开关无效');
   if (![7,14,28].includes(s.days) || !['year','previous','custom'].includes(s.comparison) || !['recent','comparison','max'].includes(s.basis) || !['to','from'].includes(s.direction)) throw new Error('策略参数无效');
