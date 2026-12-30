@@ -22,13 +22,15 @@ export function ReasonBreakdown({title,labels,weights,unit,caption,tools,selecti
   const [hovered,setHovered]=useState<string|null>(null);
   const [focused,setFocused]=useState<string|null>(null);
   const ranked=useMemo(()=>{
+    const segments=[];
     let offset=0;
-    return items.map((item,i)=>{
+    for(const [i,item] of items.entries()){
       const start=offset;
       offset=i===items.length-1?100:offset+item.share*100;
       const color=highlightSelection?returnColors[i]??colorAt(i):colorAt(i);
-      return {...item,color,start,size:offset-start};
-    });
+      segments.push({...item,color,start,size:offset-start});
+    }
+    return segments;
   },[items,highlightSelection]);
   const selected=ranked.find(item=>item.label===selection);
   const preview=ranked.find(item=>item.label===(hovered??focused));
