@@ -8,7 +8,7 @@
 .theme-switch small { margin-left: auto; color: var(--muted); font-size: 12px; }
 .theme-switch:hover { background: #ffffff0d; }
 
-/* First-paint skeleton & header version badge */
+/* First-paint skeleton */
 .workbench-boot-skeleton {
   min-height: 100dvh;
   display: grid;
@@ -47,11 +47,6 @@
   background: var(--line);
   opacity: .35;
 }
-.workbench-ver-badge {
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
 
 :root[data-theme=light] {
   color-scheme: light;
@@ -88,7 +83,6 @@
 
 :root[data-theme=light] ::selection { background: #bcd7fc; color: #1b2b43; }
 :root[data-theme=light] :focus-visible { outline-color: #3975cf; }
-:root[data-theme=light] .workbench-ver-badge { color: #475d7a; }
 
 :root[data-theme=light] :is(.sidebar, .page-heading) {
   isolation: isolate;

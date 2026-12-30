@@ -114,7 +114,7 @@ export async function report(params:URLSearchParams){
  const reply=(val:any,status=200)=>Response.json(val,{status,headers:{'Cache-Control':'private, no-store'}});
  if(path==='/data'){const data=meta[path];return reply({...data,publication:{...data.publication,today:(await import('./report-jobs')).today()}})}
  if(path==='/workbench-context')return reply({...meta[path],synced:meta.generated,revision:id});
- if(['/period-rule','/settings/fees','/fx'].includes(path))return reply(meta[path]);
+ if(['/period-rule','/settings/fees'].includes(path))return reply(meta[path]);
  const scope=['shop','project','sub','product'].map(k=>params.get(k)||'');
  const entry=meta.filters.find((row:any[])=>scope.every((v,i)=>row[i]===v));
  if(!entry)return reply({error:'该组合暂无数据'},404);

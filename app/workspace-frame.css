@@ -1,4 +1,5 @@
 /* Unified navigation rail & inset workspace frame (sole layout authority for merge-shell). */
+:root:has(.app-shell.merge-shell) { scrollbar-gutter: stable; }
 :root[data-theme=light] body .app-shell.merge-shell[data-compact-nav] {
   --head: 0px;
   --frame: 12px;
@@ -31,7 +32,19 @@
     transition: margin-left 320ms cubic-bezier(.32, .72, 0, 1);
   }
   & > .main > .content { background: transparent; border-radius: inherit; }
-  & > .main > .content > .page-heading { border-radius: 15px 15px 0 0; gap: 10px; }
+  & > .main > .content > .page-heading { border-radius: 15px 15px 0 0; gap: 10px; align-content: flex-start; }
+  /* Reserve space for the issue button without moving the tabs. */
+  & .main .page-heading .page-title {
+    display: flex; flex: none; flex-flow: row nowrap; align-items: center; justify-content: flex-start;
+    gap: 0; width: calc(4em + 26px); height: 34px; font-size: 17px;
+  }
+  & .main .page-heading .page-title h1 {
+    margin: 0; font-size: inherit; line-height: 24px; font-weight: 650; white-space: nowrap;
+  }
+  & .main .page-heading .page-title .data-dot {
+    width: 28px; height: 34px; min-height: 0; margin: 0;
+  }
+  & .main .page-heading .merge-tabs { margin-left: 0; }
   & .page-heading > .console-tools { flex: none; gap: 4px; margin-left: auto; }
   @media (min-width: 1250px) {
     & .page-heading:has(.global-scope) > .console-tools { margin-left: 0; }
