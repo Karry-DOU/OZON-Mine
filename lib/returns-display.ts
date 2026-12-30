@@ -23,7 +23,13 @@ const types=dictionary({
   'FBS 退货':['FbsReturn','FBS return','Возврат FBS'],
   '未分类':['Unknown','Unclassified','Не определено','Без категории']
 });
-const statuses=dictionary({
+// A generic code such as Cancelled can carry a more precise display label.
+const detailedStatuses=dictionary({
+  '买家已取消':['Отменена покупателем'],
+  'Ozon 已驳回':['Отклонена Ozon'],
+  '在自提点':['В пункте выдачи']
+});
+const generalStatuses=dictionary({
   '已退至 Ozon 仓库':['ReturnedToOzon','На складе Ozon','Возвращён на склад Ozon','Возврат на складе Ozon'],
   '退回 Ozon 途中':['MovingToOzon','В пути на склад Ozon','Возвращается на склад Ozon'],
   '卖家已收到':['ReceivedBySeller','Получен','Получена','Получено','Получен(а)','Получен продавцом','Получена продавцом'],
@@ -50,6 +56,7 @@ const statuses=dictionary({
   '仓库已备妥':['Собрана складом','Собран складом'],
   '可销售':['Доступно к продаже']
 });
+const statuses=new Map([...generalStatuses,...detailedStatuses]);
 const reasons=dictionary({
   '签收时拒收，商品不合适':['Покупатель отказался при вручении: товар не подошёл'],
   '取消订单，找到更低价':['Покупатель отменил заказ: нашёл дешевле','Нашёл дешевле','Found cheaper','Found a better price'],
@@ -97,7 +104,8 @@ export function rawStatus(row:ReportRow){
   return row.statusLabel?.trim()?row.statusLabel:row.statusCode||row.original;
 }
 export function chineseStatus(row:ReportRow,extra:Lexicon){
-  return statuses.get(returnKey(row.statusCode))??returnStatus(rawStatus(row),extra);
+  return detailedStatuses.get(returnKey(row.statusLabel))??
+    statuses.get(returnKey(row.statusCode))??returnStatus(rawStatus(row),extra);
 }
 export function needsTranslation(raw:string) {
   return !!raw && /\p{L}/u.test(raw) && !lookup.has(returnKey(raw)) &&

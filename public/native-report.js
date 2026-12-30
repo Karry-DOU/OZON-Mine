@@ -791,7 +791,8 @@ const Compare=(()=>{
          input.title=selected[field]||'全部'+caption;
          input.disabled=!total
        }
-       clear.hidden=!q&&!Object.values(selected).some(Boolean);
+       // Reserve the reset button's space so selecting a reason cannot shift the chart below.
+       clear.style.visibility=q||Object.values(selected).some(Boolean)?'visible':'hidden';
        hits.textContent='命中 '+rows.length+' / '+box.records.length+' 条';
        panel.querySelector('.scroll').scrollTop=0;
        render({records:breakdown.map(({reason,quantity})=>({reason,quantity})),
