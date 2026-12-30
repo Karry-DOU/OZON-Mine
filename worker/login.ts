@@ -52,7 +52,7 @@ export async function gate(req:Request,env:Env):Promise<Request|Response>{
  for(const key of [...headers.keys()])if(key.startsWith('oai-authenticated-')||key.startsWith('x-workbench-'))headers.delete(key);
  const token=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-kroom=([a-f0-9]{64})(?:;|$)/)?.[1];
  // Machine endpoints keep their own signature/ticket verification.
- if(post&&!upstream&&!token&&!headers.has('origin')&&['/api/python-sync','/api/price-clock'].includes(path))return new Request(req,{headers});
+ if(post&&!upstream&&!token&&!headers.has('origin')&&['/api/python-sync','/api/price-clock','/api/ad-clock'].includes(path))return new Request(req,{headers});
  const db=env.DB,owner=normalize(env.LEDGER_OWNER_EMAIL||'');
  const deny=(status=403)=>Response.json({error:status===401?'请先登录':'无法访问'},{status,headers:secure});
  if(!db||!valid(owner))return deny(503);

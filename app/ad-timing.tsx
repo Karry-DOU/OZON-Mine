@@ -79,7 +79,7 @@ function Schedule({shop}:{shop:Shop}){
    <button className="button primary small" disabled={busy||!view||!connected} onClick={()=>start()}><Plus size={16}/>新建规则</button></>}
   </div>
   {!connected&&<p role="alert">请先启用店铺并连接 Performance API。</p>}
-  {stale&&view&&<p role="alert">云端检查尚未就绪或已延迟，请核对 Ozon 实际投放状态。</p>}
+  {stale&&view&&<p role="alert">{heartbeat?'云端已超过 90 分钟未检查':'尚未收到云端定时任务的检查记录'}，暂时无法启用新规则。请检查每小时的投放任务，恢复后点击「刷新记录」。已有广告请以 Ozon 实际状态为准。</p>}
   {choices?<fieldset disabled={busy} className="at-form">
    <div className="at-line"><b>{editing?'编辑规则':'新建规则'} · {shop.name}</b><span className="badge blue at-right">北京时间 UTC+8</span></div>
    <div className="at-line"><b>选择活动 · {ids.length} / 20</b><input type="search" className="at-right" value={query} onChange={e=>search(e.target.value)} placeholder="搜索活动或编号"/></div>
