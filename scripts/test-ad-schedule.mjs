@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
-import {Miniflare,Response} from 'miniflare';
+import {Miniflare,Response} from './worker-test-runtime.mjs';
 
 const owner='owner@example.invalid',staff='staff@example.invalid',secret=randomUUID(),password=randomUUID();
 const origin='https://test.invalid',json={'Content-Type':'application/json'};
