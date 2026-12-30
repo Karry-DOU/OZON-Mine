@@ -1,4 +1,5 @@
 'use client';
+import {latestRead,wasCancelled} from './request-control';
 import type {ScopeMatch} from '../lib/inventory-types';
 import {useRetryTime} from './use-clock';
 import {createPortal} from 'react-dom';
@@ -224,18 +225,21 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
   }
   useEffect(()=>{
     const control=new AbortController();lifecycle.current=control;
-    api(undefined,control.signal).then((value:View)=>{if(!control.signal.aborted){setData(value);}}).catch(e=>{if(!control.signal.aborted)setError(e.message);});
+    const reads=latestRead();
+    reads.run(signal=>api<View>(undefined,signal)).then(value=>{
+      if(!control.signal.aborted)setData(value);
+    }).catch(e=>{if(!wasCancelled(e)&&!control.signal.aborted)setError(e.message)});
     // A cost edit in another tab only refreshes the local fee inputs, never the Ozon snapshot.
     let version=0;
     const costsChanged=(event:StorageEvent)=>{
       if(event.key!=='kroom:cost-revision')return;
       const request=++version;
-      api(undefined,control.signal).then((next:View)=>{
+      reads.run(signal=>api<View>(undefined,signal)).then(next=>{
         if(!control.signal.aborted&&request===version)setData(old=>old?{...old,costs:next.costs,models:next.models}:next);
-      }).catch(e=>{if(!control.signal.aborted)setError('成本刷新失败 · '+e.message);});
+      }).catch(e=>{if(!control.signal.aborted&&!wasCancelled(e)&&request===version)setError('成本刷新失败 · '+e.message);});
     };
     window.addEventListener('storage',costsChanged);
-    return ()=>{control.abort();window.removeEventListener('storage',costsChanged);};
+    return ()=>{reads.cancel();control.abort();window.removeEventListener('storage',costsChanged);};
   },[api]);
   const priceStatuses=new Map(data?.priceUpdates?.map(p=>[p.offer,p]));
   const targets=useMemo(()=>new Map(data?.targets.map(t=>[t.offer,t])),[data?.targets]);

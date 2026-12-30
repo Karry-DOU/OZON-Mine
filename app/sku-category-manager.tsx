@@ -31,7 +31,7 @@ async function readCosts(signal:AbortSignal){
 export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:ScopeMatch;initialStore?:string;onPick?:(name:string)=>void}={}){
   const [reading,readPending]=useState(true);
   const [project,setProject]=useState(''),[source,setSource]=useState('');
-  const {data,loading,error,refresh,mutate}=useSkuCategories();
+  const {data,loading,error,refresh,refreshInBackground,mutate}=useSkuCategories();
   const [query,setQuery]=useState(''),[store,setStore]=useState(()=>data?.stores.find(s=>s.name===initialStore)?.id||''),[category,setCategory]=useState('');
   const [page,setPage]=useState(0),[selected,setSelected]=useState<Set<string>>(new Set());
   const [dialog,setDialog]=useState<Dialog|null>(null),[draft,setDraft]=useState(''),[target,setTarget]=useState('');
@@ -99,9 +99,9 @@ export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:Sc
   }
   useEffect(()=>{
     let mounted=true;
-    void refresh(true).catch(()=>{}).finally(()=>{if(mounted)readPending(false)});
+    void refreshInBackground(true).finally(()=>{if(mounted)readPending(false)});
     return ()=>{mounted=false};
-  },[refresh]);
+  },[refreshInBackground]);
   const projects=useMemo(()=>[...new Set((data?.products??[]).flatMap(p=>p.master?.project?[p.master.project]:[]))].sort(),[data]);
   const names=useMemo(()=>new Map(data?.categories.map(c=>[c.id,c.name])),[data]);
   // Use the complete ID list so filtering, pagination and renaming preserve colors.

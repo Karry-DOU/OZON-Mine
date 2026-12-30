@@ -7,7 +7,8 @@ window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,re
  const scope={value:''},basis={value:'1'},exclude={value:X.issue?'1':'0'};
  const analysis=()=>main.isConnected&&[0,5,6,8,10].includes(page);
  const quietMotion=matchMedia('(prefers-reduced-motion: reduce)');
- let page=-1;
+ let page=-1,viewRead,management;
+ signal.addEventListener('abort',()=>{viewRead?.abort();management?.abort()},{once:true});
  const sortTables=(()=>{
  const collator=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'});
  function key(cell){
@@ -110,7 +111,13 @@ const Compare=(()=>{
  const key=()=>mode==='month'?'ozon.months':'ozon.weeks.'+rule.weekday;
  const active=()=>analysis()&&el('compare');
  async function api(url,payload){
-   let opts={};if(payload){const data=new FormData();data.set('csrf',csrf);for(let k in payload)data.set(k,payload[k]);opts={method:'POST',body:data}}
+   let opts={};
+   if(!payload){
+     viewRead?.abort();
+     viewRead=new AbortController();
+     opts.signal=viewRead.signal;
+   }
+   if(payload){const data=new FormData();data.set('csrf',csrf);for(let k in payload)data.set(k,payload[k]);opts={method:'POST',body:data}}
    const r=await (typeof reportRequest!=='undefined'?reportRequest:fetch)(url,opts);if(r.redirected){location.reload();throw Error('请重新登录')}
    const data=await r.json();if(!r.ok)throw Error(data.error||'请求失败');return data
  }
@@ -158,7 +165,7 @@ const Compare=(()=>{
    // Only show a loading message for a slow response, not for every local read.
    setTimeout(()=>{if(id===requestId&&host.isConnected&&!host.childElementCount)host.textContent='正在读取周期…'},220);
    try{const next=await api('/period-rule');if(!active()||id!==requestId)return;rule=next;restore();render()}
-   catch(e){if(active()&&id===requestId)el('compare').textContent=e.message}
+   catch(e){if(e.name!=='AbortError'&&active()&&id===requestId)el('compare').textContent=e.message}
  }
  function switchMode(m){if(m===mode)return;mode=m;localStorage.setItem('ozon.mode',m);restore();render()}
  function render(){
@@ -251,7 +258,7 @@ const Compare=(()=>{
      if(data.reportVersion!==expected)throw Error('报表版本已变化，请刷新');
      editVer=data.editVer;columns=data.periods;returnIssues=data.unresolved||[];last=data.latest;paint();enterContent(el('modules'))
    }catch(e){
-     if(active()&&region.isConnected&&requestId===id){
+     if(e.name!=='AbortError'&&active()&&region.isConnected&&requestId===id){
        if(html)region.innerHTML=html;
        el('modules').textContent=e.message
      }
@@ -968,7 +975,7 @@ const Compare=(()=>{
        catch(err){notice=err.message}
        if(page===6&&liveStock)liveView()
      }
-   }catch(e){if(body.isConnected)body.textContent=e.message}
+   }catch(e){if(e.name!=='AbortError'&&body.isConnected)body.textContent=e.message}
  }
  async function syncStock(){
    if(busy)return;busy=true;notice='正在读取授权店铺的当前库存…';el('stockSync').disabled=true;el('stockSync').textContent='正在同步…';el('syncMsg').textContent=notice;
@@ -982,7 +989,7 @@ const Compare=(()=>{
    main.innerHTML='<section class="box fxBoard" id="fxBoard">正在读取汇率…</section>';
    const box=el('fxBoard');
    let data;
-   try{data=await api('/fx')}catch(e){box.textContent=e.message;return}
+   try{data=await api('/fx')}catch(e){if(e.name!=='AbortError')box.textContent=e.message;return}
    if(page!==11||seq!==requestId)return;
    let day=data.today;
    const days=Object.keys(data.calendar).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d<=day).sort().reverse();
@@ -1097,7 +1104,7 @@ const Compare=(()=>{
 function mountManagement(initial,openRoute,notifyRegistry,onVersion,signal,upload){
  let X,page=initial,seq=0;
  const center=()=>[2,3,4].includes(page);
- const fetch=reportRequest,icon=()=>'',sendView=notifyRegistry;
+ const fetch=(path,opts={})=>reportRequest(path,opts.method==='POST'?opts:{...opts,signal}),icon=()=>'',sendView=notifyRegistry;
  const warn=v=>'<div class="warn" role="alert">'+esc(v)+'</div>';
  const card=(title,html)=>'<section class="box"><h2>'+esc(title)+'</h2>'+html+'</section>';
  const wrapper=el('bodyContent');
@@ -1861,8 +1868,11 @@ show('week');
    X=context;
    csrf=X.csrf;
    exclude.value=X.issue?'1':'0';
+   if(next!==page){
+     management?.abort();viewRead?.abort();
+   }
    if(next===-1){demo();return}
-   if([2,7,12].includes(next)){if(page===next)return;page=next;mountManagement(next,navigate,registry,loadData,signal,upload);return}
+   if([2,7,12].includes(next)){if(page===next)return;page=next;management=new AbortController();mountManagement(next,navigate,registry,loadData,management.signal,upload);return}
    const {shop,...values}=choice;
    if(next!==page){main.replaceChildren();page=next}
    scope.value=shop;Compare.setScope(values);Compare.setMonitor(monitor,false);

@@ -35,17 +35,21 @@ function RuleFields({ value, onChange }: { value: Rule; onChange: (r: Rule) => v
 
 export function StrategyPage({
   settings,
+  updatedAt,
   rows,
   loggedIn,
   reload,
   save,
 }: {
   settings: Settings;
+  updatedAt?: string | null;
   rows: InventoryRow[];
   loggedIn: boolean;
   reload: () => Promise<unknown>;
-  save: (draft: Settings) => Promise<void>;
+  save: (draft: Settings, version: string | null | undefined) => Promise<void>;
 }) {
+  // Background refreshes must not advance the version of a draft being edited.
+  const [draftVersion, setDraftVersion] = useState(updatedAt);
   const [draft, setDraft] = useState(() => structuredClone(settings));
   const [pending, setPending] = useState(false);
   const changed = JSON.stringify(draft) !== JSON.stringify(settings);
@@ -69,7 +73,7 @@ export function StrategyPage({
     if (pending || !changed) return;
     setPending(true);
     try {
-      await save(draft);
+      await save(draft, draftVersion);
     } finally {
       setPending(false);
     }
@@ -210,7 +214,7 @@ export function StrategyPage({
         <LiquidButton
           className="button"
           disabled={pending || !changed}
-          onClick={() => setDraft(structuredClone(settings))}
+          onClick={() => {setDraft(structuredClone(settings)); setDraftVersion(updatedAt);}}
         >
           撤销修改
         </LiquidButton>

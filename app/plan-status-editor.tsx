@@ -1,5 +1,6 @@
 'use client';
 
+import {wasCancelled} from './request-control';
 import {useEffect,useRef,useState} from 'react';
 import type {Plan} from '../lib/replenishment';
 import {planKey,type PlanStatusEvent} from '../lib/plan-status';
@@ -17,7 +18,7 @@ const time=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dateStyle:'
 
 async function request<T>(url:string,options:RequestInit={}):Promise<T>{
   const response=await fetch(url,{cache:'no-store',...options});
-  const payload=await response.json().catch(()=>null) as (T&{error?:string})|null;
+  const payload=await response.json().catch(error=>{if(wasCancelled(error))throw error;return null}) as (T&{error?:string})|null;
   if(!response.ok||payload===null){
     const message=response.status===401?'登录已失效，请重新登录工作台':payload?.error||'暂时无法读取补货计划，请重试';
     throw Object.assign(new Error(message),{status:response.status});
@@ -51,23 +52,24 @@ export function PlanStatusDialog({plan,onChanged,onClose}:{
   const locked=useRef(false);
   const id=planKey(plan),clientId=plan.statusStoreClientId??'';
   const params=new URLSearchParams({id,storeId:plan.storeId,clientId}).toString();
+  const pagination=useRef<AbortController|null>(null);
   const readUrl='/api/plans/status?'+params;
   useEffect(()=>{
     const controller=new AbortController();
     request<StatusView>(readUrl,{signal:controller.signal}).then(data=>{
       if(!controller.signal.aborted){setView(data);setDraft(data.plan.status);}
     }).catch((e:Error)=>{if(!controller.signal.aborted)setError(e.message);});
-    return ()=>controller.abort();
+    return ()=>{controller.abort();pagination.current?.abort()};
   },[readUrl,refresh]);
   const current=view?.plan??plan;
   async function loadMore(){
     if(!view||view.nextCursor==null||more||locked.current)return;
-    const cursor=view.nextCursor;
+    const cursor=view.nextCursor;const ac=new AbortController();pagination.current=ac;
     setMore(true);setError('');
     try{
-      const result=await request<StatusView>(readUrl+'&before='+encodeURIComponent(cursor));
+      const result=await request<StatusView>(readUrl+'&before='+encodeURIComponent(cursor),{signal:ac.signal});ac.signal.throwIfAborted();
       setView(old=>old&&old.nextCursor===cursor?{...old,events:[...old.events,...result.events],nextCursor:result.nextCursor}:old);
-    }catch(e){setError((e as Error).message);}finally{setMore(false);}
+    }catch(e){if(!wasCancelled(e))setError((e as Error).message);}finally{if(pagination.current===ac)setMore(false);}
   }
   async function change(action:'manual'|'restore'){
     if(!view?.canEdit||locked.current)return;

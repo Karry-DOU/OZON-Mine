@@ -1,6 +1,6 @@
 // CI runs workerd. A socket-free runner executes the same bundle and assertions
 // on machines where Miniflare cannot open its local HTTP control channel.
-import {registerHooks} from 'node:module';
+import * as Module from 'node:module';
 import {DatabaseSync} from 'node:sqlite';
 
 function memoryD1(){
@@ -43,7 +43,7 @@ class SocketFreeWorker{
     this.original=globalThis.fetch;
     globalThis.fetch=async (url,init)=>outboundService(new Request(url,init));
     globalThis.testBindings=env;
-    this.hooks=registerHooks({
+    this.hooks=Module.registerHooks({
       resolve(name,context,next){
         if(name==='cloudflare:workers')return {url:'data:text/javascript,export const env=globalThis.testBindings',shortCircuit:true};
         return next(name,context);
@@ -65,6 +65,6 @@ class SocketFreeWorker{
     delete globalThis.testBindings;
   }
 }
-const runtime=process.env.CI||process.env.TEST_WORKERD?await import('miniflare'):null;
+const runtime=process.env.CI||process.env.TEST_WORKERD||!Module.registerHooks?await import('miniflare'):null;
 export const Miniflare=runtime?.Miniflare??SocketFreeWorker;
 export const Response=runtime?.Response??globalThis.Response;

@@ -118,7 +118,7 @@ function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onRepo
     const todo=words.filter(w=>!translationCache.current.has(w));
     queueMicrotask(()=>{if(!controller.signal.aborted){setTranslationError('');setTranslating(!!todo.length)}});
     let allowDownload=downloadModel>0;
-    try{allowDownload ||= localStorage.getItem('k-room:returns-local-translation')==='enabled';}catch{}
+    try{allowDownload ||= localStorage.getItem('k-room:returns-local-translation')==='enabled';}catch{/* Storage may be disabled. Keep the in-memory preference or default. */}
     translateRemaining(todo,allowDownload,controller.signal,(raw,value)=>{
       translationCache.current.set(raw,value);
     }).catch(e=>{if(!controller.signal.aborted)setTranslationError(e.message);}).finally(()=>{
@@ -173,7 +173,7 @@ function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onRepo
   </div>
   {remaining>0&&<div className="notice neutral" role="status">{translationError||(translating?'正在准备本地翻译…':remaining+' 项文本待翻译，目前显示原文。首次启用备用翻译引擎需下载数百 MB 的本地语言模型。')}
     {!translating&&<button className="button" onClick={()=>{
-      try{localStorage.setItem('k-room:returns-local-translation','enabled');}catch{}
+      try{localStorage.setItem('k-room:returns-local-translation','enabled');}catch{/* Storage may be disabled. Keep the in-memory preference or default. */}
       setDownloadModel(n=>n+1);
     }}>翻译为中文</button>}</div>}
   {!manual&&<p className="notice neutral">缓存数据 · 同步退货可更新</p>}

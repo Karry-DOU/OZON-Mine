@@ -1,4 +1,5 @@
 'use client';
+import {wasCancelled} from './request-control';
 import {useEffect,useState,useRef} from 'react';
 import {RefreshCw} from 'lucide-react';
 import {shiftDay} from '../lib/replenishment';
@@ -50,12 +51,12 @@ export function DailySales({shop,matches,onRefresh}:{shop:string;matches:(row:Li
               if(!response.ok||!(result.ok||result.cached))throw Error(result.error||(result.busy?'正在同步，请稍后重试':result.cooldown?'接口限流':'读取失败'));
               changed=true;
               if(part==='recent'&&result.ok)updated=true;
-            }catch(e){issues.push(label+' · '+(e instanceof Error?e.message:'读取失败'))}
+            }catch(e){if(wasCancelled(e))return;issues.push(label+' · '+(e instanceof Error?e.message:'读取失败'))}
           }
           if(changed&&!signal.aborted)await read();
         }
         if(updated&&!signal.aborted)latest.current();
-      }catch(e){issues.push(e instanceof Error?e.message:'读取失败')}
+      }catch(e){if(wasCancelled(e))return;issues.push(e instanceof Error?e.message:'读取失败')}
       finally{busy=false;if(!signal.aborted){setProgress('');setErrors(issues)}}
     }
     run.current=()=>void refresh(true);
