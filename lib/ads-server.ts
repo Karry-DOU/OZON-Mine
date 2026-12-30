@@ -148,6 +148,12 @@ export async function adsData(days:number){
   const identity={storeId:store.id,store:store.name,stale,at:data.at};
   const ids=new Set(data.daily.filter((r:any)=>r.date>=window.from).map((r:any)=>r.campaignId));
   for(const id of ids){const campaign=data.campaigns.find(c=>c.id===id);const recent=data.daily.filter(r=>r.campaignId===id&&r.date>=window.from),previous=data.daily.filter(r=>r.campaignId===id&&r.date<window.from),metrics=addMetrics(recent);
+   // Some daily reports omit carts. Only use the same campaign's CPC
+   // product report for this window when its click total reconciles.
+   if(metrics.carts==null&&campaign?.payment==='CPC'&&metrics.clicks!=null){
+     const goods=addMetrics(data.products.filter(r=>r.campaignId===id&&r.payment==='CPC'));
+     if(goods.clicks===metrics.clicks)metrics.carts=goods.carts;
+   }
    const row={...identity,id:store.id+'|'+id,campaignId:id,title:campaign?.title||recent[0].title,payment:campaign?.payment||'未知',type:campaign?.type||'未知',state:campaign?.state||'',...metrics,previousSpend:addMetrics(previous).spend,attribution:campaign?.payment==='CPC',dailyBudget:campaign?.dailyBudget,weeklyBudget:campaign?.weeklyBudget};
    campaigns.push({...row,...ratios(row),flags:evaluateAd(row,rules)});
   }

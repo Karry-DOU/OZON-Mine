@@ -260,6 +260,12 @@ const Compare=(()=>{
  const nodata='暂无数据',noStock='该周期无库存快照';
  const number=(n,type='money')=>n===null||n===undefined?nodata:type==='pct'?fmt(n*100)+'%':type==='int'?Number(n).toLocaleString('zh-CN'):fmt(n);
  const rate=(v,den)=>den===0?'—':number(v,'pct');
+ const cartRate=p=>{
+   const {carts,clicks}=p.ad;
+   if(carts==null||clicks==null||String(carts).trim()===''||String(clicks).trim()==='')return null;
+   return Number.isFinite(+carts)&&+carts>=0&&Number.isFinite(+clicks)&&+clicks>0?+carts/+clicks:null;
+ };
+ const cartLabel=p=>rate(cartRate(p),p.ad.clicks);
  const dateLabel=p=>label(p.start);
  const legend=(names,palette=colors)=>'<div class=legend>'+names.map((n,i)=>'<span><i style="background:'+palette[i%palette.length]+'"></i>'+esc(n)+'</span>').join('')+'</div>';
  const short=dateLabel;
@@ -352,7 +358,7 @@ const Compare=(()=>{
      values.forEach((v,j)=>{
        const a=dual&&j===1?right:axis,missing=v==null;
        const value=!pct(j)?number(v,['stock','count'].includes(kind)?'int':'money')
-         :expense?feePercent(v,p.expenses?.positive):rate(v,dual?p.rev:page===8?p.units:p.ad.ctrViews);
+         :expense?feePercent(v,p.expenses?.positive):rate(v,dual?p.rev:page===8?p.units:series[j][1]===cartRate?p.ad.clicks:p.ad.ctrViews);
        info.push(series[j][0]+' '+value);
        readings.push([series[j][0].replace(/ · (RUB|CNY)$/,''),value,palette[j]]);
        if(missing)return;
@@ -632,8 +638,8 @@ const Compare=(()=>{
    if(!p||(i>2&&i!==6))return '';
    if(i===6&&p.storageCost==null)return '<p class=access>该周期暂无计费记录</p>';
    if(i===6)return '<div class=metricBand>'+[['存储费 · RUB',number(p.storageCost)],['计费 SKU 数',number(p.storageSkus,'int')],['仓库数',number(p.storageWarehouses,'int')],['计费记录截至',p.storageThrough||nodata]].map(([k,v])=>'<div class=metric><span>'+k+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>';
-   const vals=[['广告花费',number(p.ad.a)],['展示量',number(p.ad.views,'int')],['点击量',number(p.ad.clicks,'int')],['点击率',rate(p.ad.ctr,p.ad.ctrViews)]];
-   return '<div class=metricBand>'+vals.map(([k,v],n)=>'<div class=metric><span>'+k+((i===1?n<3:n===0)?' <small>RUB</small>':'')+'</span><strong class="'+(v===nodata?'missing':'')+'">'+esc(v)+'</strong></div>').join('')+'</div>'+trafficNote(p);
+   const vals=[['广告花费',number(p.ad.a)],['展示量',number(p.ad.views,'int')],['点击量',number(p.ad.clicks,'int')],['点击率',rate(p.ad.ctr,p.ad.ctrViews)],['加购量',number(p.ad.carts,'int')],['加购率',cartLabel(p)]];
+   return '<div class="metricBand adMetrics">'+vals.map(([k,v],n)=>'<div class=metric><span>'+k+((i===1?n<3:n===0)?' <small>RUB</small>':'')+'</span><strong class="'+(v===nodata?'missing':'')+'">'+esc(v)+'</strong></div>').join('')+'</div>'+trafficNote(p);
  }
  function panel(i,title,body,extra=''){
    const label=i===3?'库存快照':title;
@@ -663,13 +669,13 @@ const Compare=(()=>{
    const saved=localStorage.getItem(focusKey());
    focused=columns.some(p=>p.start===saved)?saved:columns.at(-1).start;
    if(page===0&&focusMetric&&!columns.some(p=>p.expenses))focusMetric='';
-   const ads=[['广告花费 · RUB',p=>number(p.ad.a)],['展示量',p=>number(p.ad.views,'int')],['点击量',p=>number(p.ad.clicks,'int')],['点击率',p=>rate(p.ad.ctr,p.ad.ctrViews)],['加购量',p=>number(p.ad.carts,'int')],['广告订单量',p=>number(p.ad.orders,'int')],['广告销售额 · RUB',p=>number(p.ad.adSales)],['点击率有效行 / 总行',p=>p.ad.coverage.rows?p.ad.coverage.pairs+' / '+p.ad.coverage.rows:nodata],['推广数据截至',p=>p.ad.until||nodata]];
+   const ads=[['广告花费 · RUB',p=>number(p.ad.a)],['展示量',p=>number(p.ad.views,'int')],['点击量',p=>number(p.ad.clicks,'int')],['点击率',p=>rate(p.ad.ctr,p.ad.ctrViews)],['加购量',p=>number(p.ad.carts,'int')],['加购率',cartLabel],['广告订单量',p=>number(p.ad.orders,'int')],['广告销售额 · RUB',p=>number(p.ad.adSales)],['点击率有效行 / 总行',p=>p.ad.coverage.rows?p.ad.coverage.pairs+' / '+p.ad.coverage.rows:nodata],['推广数据截至',p=>p.ad.until||nodata]];
    const shareRows=page!==0||scope.value?[]:[...new Set(columns.flatMap(p=>Object.keys(p.mix)))].sort().map(shop=>[shop+' · 占比',p=>p.sales===0?'—':p.sales==null||p.mix[shop]==null?nodata:number(p.mix[shop]/p.sales,'pct')]);
    const split=typeof reportRoot!=='undefined'&&[0,5,8].includes(page);
    const detailsOnly=split&&monitor;
    if(detailsOnly)el('modules').replaceChildren();
    if(page===0&&!detailsOnly)el('modules').innerHTML=salesPanel()+matrix([['实际订单数（单）',p=>number(p.orders,'int')],['实际销量（件）',p=>number(p.units,'int')],['实际销售额 · RUB',p=>number(p.sales)],['结算销售额 · RUB',p=>number(p.rev)],['结算毛利润 · RUB',p=>number(p.profit)],['毛利率',p=>rate(p.margin,p.rev)],['净支出 · RUB',p=>number(p.expenses?.net)],...feeNames().map(name=>[name+' · RUB',p=>number(charge(p,name)),name]),['销售记录截至',p=>p.coverage||nodata],['汇率截至',p=>p.quoteThrough||nodata],['平均汇率 · RUB/CNY',p=>p.quoteMean==null?nodata:String(+p.quoteMean.toFixed(8))],...shareRows])+'</section>';
-   if(page===5&&!detailsOnly)el('modules').innerHTML=panel(2,'广告数据','<div class="inner vizGrid">'+graph('广告花费 · RUB',[['广告花费',p=>p.ad.a]],'ads')+graph('展示与点击',[['展示量',p=>p.ad.views],['点击量',p=>p.ad.clicks]],'count')+graph('点击率',[['点击率',p=>p.ad.ctr]],'rate')+'</div>'+matrix(ads)+'');
+   if(page===5&&!detailsOnly)el('modules').innerHTML=panel(2,'广告数据','<div class="inner vizGrid">'+graph('广告花费 · RUB',[['广告花费',p=>p.ad.a]],'ads')+graph('展示与点击',[['展示量',p=>p.ad.views],['点击量',p=>p.ad.clicks]],'count')+graph('点击率',[['点击率',p=>p.ad.ctr]],'rate')+graph('加购率 · 加购量 ÷ 点击量',[['加购率',cartRate]],'rate')+'</div>'+matrix(ads)+'');
    if(page===6)el('modules').innerHTML=panel(3,'库存数据','<div id=syncMsg class="hint msg" role=status>'+esc(notice)+'</div><p class="stockRule">总货值＝可售货值＋供货在途货值</p>'+stockGraphs('stock')+matrix([...stockMatrix('stock'),['店铺 SKU 数',p=>p.stock?number(p.stock.count,'int'):'—'],['实际快照时间',p=>p.stock?stampText(p.stock.stamp)+(p.stock.pinned?' · 已固定':''):'—']])+'','<small class=push>最近成功同步　'+(last?last.slice(0,19).replace('T',' '):'暂无记录')+'</small><button id=stockSync class=action disabled>离线快照</button>')
 
    const host=el('modules');
@@ -813,6 +819,7 @@ const Compare=(()=>{
          tabs.scrollLeft=b.offsetLeft+b.offsetWidth/2-tabs.clientWidth/2;
        box.querySelector('.traceScope').title=rangeTitle(p.start);
        box.querySelector('.traceScope').textContent=dateLabel(p)+(p.until?' · 截至 '+p.until:'')+(page===6&&get(p)===p.stock?.lines&&p.stock?' · 采集 '+stampText(p.stock.stamp):'')+' · '+rows.length+' 条';
+       if(page===5)box.querySelector('.traceScope').textContent+=' · 周期加购量 '+number(p.ad.carts,'int')+' · 加购率 '+cartLabel(p);
        panel.setAttribute('aria-label',short(p));
        const labels=heads.split(' ');
        panel.innerHTML=table(heads,rows.map(row=>row.map((x,n)=>labels[n]==='CTR'?number(x,'pct'):x==null||x===''?'暂无数据':typeof x==='number'&&!Number.isInteger(x)?fmt(x):x)),rows);

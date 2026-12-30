@@ -75,7 +75,7 @@ export function useInventoryFilters(
           : ['out', 'urgent', 'low', 'unknown', 'healthy', 'quiet', 'paused'].indexOf(a.status) -
             ['out', 'urgent', 'low', 'unknown', 'healthy', 'quiet', 'paused'].indexOf(b.status),
   );
-  const selectedStores = (data?.stores || []).filter(
+  const selectedStores = (viewData?.stores || []).filter(
     (s: any) => s.enabled && (store === 'all' || s.id === store),
   );
   const total = (key: string) => {
@@ -97,15 +97,14 @@ export function useInventoryFilters(
       };
     })
     .sort((a, b) => b.alerts - a.alerts || b.available - a.available);
-  const daily = (viewData?.daily || []).filter(
-    (r: any) =>
-      (store === 'all' || r.storeId === store) &&
-      (scope === 'store' || cluster === 'all' || r.cluster === cluster) &&
-      filtered.some(
-        (f) =>
-          f.storeId === r.storeId && (scope === 'store' || f.cluster === r.cluster) && f.offer === r.offer,
-      ),
-  );
+  const identity = (r: any) => JSON.stringify([r.storeId, scope === 'store' ? null : r.cluster, r.offer]);
+  const selected = new Set(filtered.map(identity));
+  const quantities = new Map<string, number>();
+  for (const r of viewData?.daily || []) {
+    if (!selected.has(identity(r))) continue;
+    const key = r.period + ':' + r.date;
+    quantities.set(key, (quantities.get(key) ?? 0) + r.quantity);
+  }
   const trend = Array.from({ length: settings.days }, (_, i) => {
     const rd = data?.range
       ? dateLabel(new Date(new Date(data.range.recent.start).getTime() + i * dayMs).toISOString())
@@ -116,12 +115,8 @@ export function useInventoryFilters(
     return {
       recentDate: rd,
       comparisonDate: cd,
-      recent: daily
-        .filter((r: any) => r.period === 'recent' && r.date === rd)
-        .reduce((n: number, r: any) => n + r.quantity, 0),
-      comparison: daily
-        .filter((r: any) => r.period === 'comparison' && r.date === cd)
-        .reduce((n: number, r: any) => n + r.quantity, 0),
+      recent: quantities.get('recent:' + rd) ?? 0,
+      comparison: quantities.get('comparison:' + cd) ?? 0,
     };
   });
   const hasRecent = filtered.some((r) => r.recent != null),

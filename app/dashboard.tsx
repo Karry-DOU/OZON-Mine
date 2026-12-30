@@ -305,7 +305,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       
       {!merged&&inventoryTab&&<div className="heading-actions">{!combinedStock&&<SyncButton className="button primary" disabled={merged} running={busy} success={syncDone} progress={syncProgress} busyLabel="同步中" onClick={()=>sync(store==='all'?undefined:store,true)}><RefreshCw size={16}/>{merged?'离线快照':'立即同步'}</SyncButton>}</div>}
 </div>
-      {loggedIn&&merged&&<LiveOzon tab={tab} refresh={()=>{business.reload();void load()}}/>}
+      {loggedIn&&merged&&<LiveOzon stores={data?.stores} tab={tab} refresh={()=>{business.reload();void load()}}/>}
       {combinedStock&&<div className="stock-section"><h2>快照与货值</h2>
         <button className="button" onClick={()=>document.getElementById('cluster-stock')?.scrollIntoView({block:'start'})}>集群库存 ↓</button></div>}
       {merged&&reporting&&!tool&&(

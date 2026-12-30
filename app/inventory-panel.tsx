@@ -249,14 +249,19 @@ export function InventoryPanel({
         </button>
       </section>
       {selectedStores.some(
-        (s: any) => !s.at || !s.salesAt || s.stale || Object.keys(s.health||{}).some((k) => k.endsWith('Error') && !!s.health[k]),
+        (s: any) => !s.at || !s.salesAt || !s.comparisonAt || s.priorWindows?.length || s.stale || Object.keys(s.health||{}).some((k) => k.endsWith('Error') && !!s.health[k]),
       ) && (
         <IssueFold dataIssue label="数据不全">
           <div className="notice amber-notice">
             <span>
               库存 {activeCount}/{selectedStores.length} 家；近期销量{' '}
               {selectedStores.filter((s: any) => s.salesAt).length}/{selectedStores.length}{' '}
-              家。过期或未匹配项不估算补货量。
+              家，同期销量 {selectedStores.filter((s: any) => s.comparisonAt).length}/{selectedStores.length} 家。
+              过期或未匹配项不估算补货量。
+              {selectedStores.map((s:any) => {
+                const issue = !s.keyConfigured ? '未配置 Seller API' : [s.health?.recentError, s.health?.comparisonError].filter(Boolean).join('，');
+                return issue ? <span key={s.id}> {s.name} · {issue}</span> : null;
+              })}
             </span>
             <button className="text-button" onClick={() => selectView('opsStores')}>
               查看连接 <ArrowUpRight size={14} />
@@ -428,7 +433,7 @@ export function InventoryPanel({
                 </div>
               </div>
             ) : (
-              <Empty title="等待销量数据" detail="近期与同期均从实际订单读取，不用估算数据填充曲线。" />
+              <Empty title="等待销量数据" detail={filtered.length ? "请由管理员点击上方「同步库存与销量」，读取近期和同期 FBO 订单。" : "当前筛选范围内没有商品，请调整筛选条件。"} />
             )}
           </div>
         </section>

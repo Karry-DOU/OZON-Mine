@@ -15,10 +15,15 @@ const queueKey='python:manual-sync';
 export async function pendingSync(){
  return (await db().prepare('SELECT value FROM monitor_state WHERE key=?').bind(queueKey).first<{value:string}>())?.value??null;
 }
+export async function ledgerSyncStatus(){
+ const pending=await pendingSync();
+ const age=pending?Date.now()-Date.parse(pending):0;
+ return {pending,delayed:!!pending&&(!Number.isFinite(age)||age>=5*60000),configured:!!bindings().SYNC_VERIFY_KEY};
+}
 export async function requestSync(){
+ if(!bindings().SYNC_VERIFY_KEY)throw Error('未连接本机报表服务');
  const now=new Date().toISOString();
  await db().prepare('INSERT OR IGNORE INTO monitor_state(key,value,updated_at) VALUES(?,?,?)').bind(queueKey,now,now).run();
- return pendingSync();
 }
 async function active(){
  return (await db().prepare('SELECT value FROM monitor_state WHERE key=?').bind(head).first<{value:string}>())?.value||null;
