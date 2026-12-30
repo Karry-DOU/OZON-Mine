@@ -32,7 +32,7 @@ export type InventorySource={
 };
 export type InventoryRow=InventorySource&ReturnType<typeof projectInventory>&{
   scope:'store'|'cluster';plannedInbound:number;stop:StopPolicy|null;minimum?:number|null;
-  rule:Rule;stale:boolean;unmapped:boolean;recentDaily:number|null;demand:ReturnType<typeof estimateDemand>;
+  rule:Rule;forecastIssue?:string;stale:boolean;unmapped:boolean;recentDaily:number|null;demand:ReturnType<typeof estimateDemand>;
   history:{date:string;observation:Observation}[];plans:Plan[];
   inactivity:ReturnType<typeof inactivityFor>&{recentDaily:number|null};
 };

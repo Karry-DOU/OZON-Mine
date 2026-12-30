@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+export {ledgerWorkbook} from './ledger-excel';
 type Fx={today:string;manual:string[];rates:Record<string,number>;calendar:Record<string,string>};
 const sheetName='每日汇率';
 const mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

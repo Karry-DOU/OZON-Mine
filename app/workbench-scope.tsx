@@ -2,7 +2,7 @@
 import type {DashboardData,ScopeItem,ScopeMatch,StoreStatus} from '../lib/inventory-types';
 import {useRef,useMemo,useState,useEffect,useCallback} from 'react';
 import {FilterSelect} from './filter-select';
-import {groups} from './operations-merge';
+import {groups,parentView} from './operations-merge';
 export const empty={shop:'',project:'',sub:'',product:''};
 export type Choice=typeof empty;
 type Item={s:string;project:string;sub:string;name:string;k:string;offer:string};
@@ -11,7 +11,7 @@ const specs=[['shop','店铺','s'],['project','项目','project'],['sub','子项
 export function routeId(hash:string){
  const aliases:Record<string,string>={stockReport:'overview',stores:'opsStores','sku-categories':'skuReport'};
  const key=Object.hasOwn(aliases,hash)?aliases[hash]:hash;
- return groups.some(g=>g.items.some(([id])=>id===key))?key:'sales';
+ return groups.some(g=>g.items.some(([id])=>id===parentView(key)))?key:'sales';
 }
 export function useWorkbench(enabled:boolean,stores:StoreStatus[]){
  const [ctx,setCtx]=useState<Context|null>(null),[choice,set]=useState(empty),[epoch,refresh]=useState(0);

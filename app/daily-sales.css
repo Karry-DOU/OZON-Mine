@@ -1,8 +1,8 @@
 .merge-shell .daily-sales{margin:12px 0;padding:14px 16px;border:1px solid #d5dfec;border-radius:12px;background:var(--card,#fff);font-variant-numeric:tabular-nums}
 .daily-sales header,.daily-caption{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;font-size:13px}
 .daily-sales header h2{font-size:16px;margin:0}
-.daily-sales header span{margin-right:auto;font-weight:600}
-.daily-sales select{height:34px;border:1px solid #ccd7e4;border-radius:8px;padding:0 10px;background:transparent;color:inherit}
+.daily-sales header>span{margin-right:auto;font-weight:600}
+.daily-sales header .merge-tabs{margin-left:0}
 .daily-sales .daily-caption{justify-content:space-between;font-size:12px;margin:8px 0;color:#526882}
 .daily-sales p{margin:8px 0 0;font-size:13px}
 .daily-sales p[role=alert]{color:#ae5218}

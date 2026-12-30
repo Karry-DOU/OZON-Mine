@@ -1,14 +1,15 @@
 'use client';
 
 
-import {Activity,Boxes,ChartNoAxesCombined,Database,PackageCheck,Plug,ShieldCheck,Tags,SlidersHorizontal,Truck,Wallet} from 'lucide-react';
+import {Activity,Boxes,ChartNoAxesCombined,Database,PackageCheck,Plug,ShieldCheck,Tags,SlidersHorizontal,Wallet} from 'lucide-react';
 import './operations-merge.css';
 
+export const stockViews=[['clusters','库存明细'],['alerts','补货提醒'],['plans','补货计划']];
+export const parentView=(view:string)=>stockViews.some(([id])=>id===view)?'clusters':view;
 export const groups=[
   {title:'销售',icon:ChartNoAxesCombined,items:[['sales','销售分析'],['finance','订单监控'],['orderTools','订单工具']]},
   {title:'广告',icon:Activity,items:[['adReport','周期分析'],['advertising','广告监控'],['adTools','投放工具']]},
   {title:'库存',icon:Boxes,items:[['overview','库存总览'],['clusters','集群分析'],['inactivity','滞销预警'],['storage','超时存储'],['stopped','停售货号']]},
-  {title:'补货',icon:Truck,items:[['alerts','补货提醒'],['plans','补货计划']]},
   {title:'退货',icon:PackageCheck,items:[['returnReport','退货分析'],['returns','退货监控'],['returnTools','退货工具']]},
   {title:'价格',icon:SlidersHorizontal,items:[['prices','价格监控']]},
   {title:'商品',icon:Tags,items:[['skuReport','商品档案']]},

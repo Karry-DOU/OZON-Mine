@@ -59,6 +59,21 @@ export function estimateDemand(input: { recent: number | null; comparison: numbe
   return { daily, rawDaily: raw, adjustedDaily: adjusted, confidence, reason, corrected: applied, capped, observedDays: observations.length, qualifiedDays: qualified.length, inStockDays: inStock.length, zeroDays };
 }
 
+// Only windows used by the selected forecast may invalidate it.
+export function forecastSources(basis:string) {
+  return {recent:basis!=='comparison',comparison:basis!=='recent'};
+}
+export function forecastIssue(basis:string,source:{
+  stale:boolean; inventory:boolean; recent:boolean; comparison:boolean;
+}){
+  const needs=forecastSources(basis);
+  if(!source.inventory)return '库存缺失或同步失败';
+  if(source.stale)return '库存快照已过期';
+  if(needs.recent&&!source.recent)return '近期销量不完整';
+  if(needs.comparison&&!source.comparison)return '同期销量不完整';
+  return '';
+}
+
 export function projectInventory(stock: number | null, daily: number | null, rule: Rule, plans: Plan[], reliable: boolean, today = moscowDay()) {
   const active = plans.filter(p => pending(p) > 0);
   const overdue = active.filter(p => p.eta && p.eta < today).reduce((n, p) => n + pending(p), 0);

@@ -2,6 +2,7 @@
 import {useEffect,useState,useRef} from 'react';
 import {RefreshCw} from 'lucide-react';
 import {shiftDay} from '../lib/replenishment';
+import {MergeTabs} from './merge-tabs';
 import './daily-sales.css';
 
 type Line={offer:string;sku:string;date:string;quantity:number};
@@ -92,9 +93,8 @@ export function DailySales({shop,matches,onRefresh}:{shop:string;matches:(row:Li
   const times=shops.flatMap(s=>s.today?[s.today]:[]).sort();
   return <section className="daily-sales" aria-label="每日销量">
     <header><h2>每日销量</h2><span>今日 {text(points.at(-1))}　昨天 {text(points.at(-2))}</span>
-      <select aria-label="销量天数" value={span} onChange={e=>{setDays(Number(e.target.value));pick('')}}>
-        {options.map(n=><option key={n} value={n}>近 {n} 天</option>)}
-      </select>
+      <MergeTabs label="销量天数" items={(options.length?options:[7]).map(n=>[String(n),'近 '+n+' 天'])}
+        active={String(span)} onSelect={value=>{setDays(Number(value));pick('')}}/>
       {(!data||data.canSync)&&<button className="button primary" disabled={!!progress} onClick={()=>run.current()}><RefreshCw size={15}/>{progress||'同步每日销量'}</button>}
     </header>
     <div className="daily-caption"><span>Ozon Seller API · FBO 下单件数，剔除取消 · 莫斯科时间{times.length?' · 今日数据截至 '+stamp(times[0]):''}</span>

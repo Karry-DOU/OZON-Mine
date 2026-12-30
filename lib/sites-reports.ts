@@ -119,13 +119,23 @@ export async function report(params:URLSearchParams){
  const path=params.get('path')||'';
  const {meta,id}=await ledger();
  const reply=(val:unknown,status=200)=>Response.json(val,{status,headers:{'Cache-Control':'private, no-store'}});
- if(path==='/data'){const data=meta[path];return reply({...data,publication:{...data.publication,today:(await import('./report-jobs')).today()}})}
+ if(path==='/data'){const data=meta[path];return reply({...data,revision:id,publication:{...data.publication,today:(await import('./report-jobs')).today()}})}
  if(path==='/workbench-context')return reply({...meta[path],synced:meta.generated,revision:id});
  if(['/period-rule','/settings/fees'].includes(path))return reply(meta[path]);
  const scope=['shop','project','sub','product'].map(k=>params.get(k)||'');
  const entry=meta.filters.find((row)=>scope.every((v,i)=>row[i]===v));
  if(!entry)return reply({error:'该组合暂无数据'},404);
  const idx=entry[4];
+ if(path==='/ledger/export'){
+   const version=meta.versions[0];
+   if(params.get('head')!==String(version)||params.get('revision')!==id)
+     return reply({error:'账本已更新，请刷新后重新导出'},409);
+   // Weekly periods cover the ledger once. Monthly aggregates would duplicate detail rows.
+   const {reportVersion,periods,unresolved}=await read(id,version+'/week/'+idx);
+   if(reportVersion!==version)return reply({error:'报表版本不一致，请重新同步账本'},409);
+   if(!periods.length)return reply({error:'当前版本没有可导出的周期'},404);
+   return reply({reportVersion,periods,unresolved});
+ }
  if(path==='/inventory/view'){
    const stock=await read<{stamp:string;stamps:string[]}>(id,'stock/'+(meta.has_inventory||Object.keys(meta.clusters).length?idx:0));
    const stamp=params.get('stamp');

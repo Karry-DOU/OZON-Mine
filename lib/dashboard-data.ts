@@ -8,7 +8,7 @@ import type {SyncedOrder} from './fbo-sync';
 import {adviceKey,dueParts} from './workbench-sync';
 import {reportingPeriod} from './operating-day';
 import { windows } from './model';
-import { DailySnapshot, Plan, estimateDemand, projectInventory, moscowDay, pending } from './replenishment';
+import { DailySnapshot, Plan, estimateDemand, forecastIssue, forecastSources, projectInventory, moscowDay, pending } from './replenishment';
 import {applyStop,type StopPolicy} from './operations';
 import {idleDefaults,idleWindow,salesCoverage,inactivityFor,coveredDaily,type IdleRules,type SalesWindow} from './inactivity';
 import {aggregateOffers,ALL_CLUSTERS} from './scope';
@@ -45,7 +45,7 @@ export async function dashboardData(ops:Record<string,StockSnapshot>={}) {
     }
     const [recent,comparison]=await Promise.all([fallback('recent',currentRecent),fallback('comparison',currentComparison)]);
     const priorWindows=[!currentRecent&&recent&&{label:'近期',...recent.window},!currentComparison&&comparison&&{label:'同期',...comparison.window}].filter(w=>!!w);
-    const stale=!stock || Date.now()-new Date(stock.at).getTime()>Math.max(settings.refresh*3000,300000);
+    const stale=!stock || !Number.isFinite(Date.parse(stock.at)) || Date.now()-new Date(stock.at).getTime()>Math.max(settings.refresh*3000,300000);
     const links=clusterLinks(directory?.entries??initialDirectory,stock?.items||[]);
     const autoParts=dueParts(store,range,health,adviceDay,{inventory:!!stock,recent:!!currentRecent,comparison:!!currentComparison,advice:!!advice});
     statuses.push({...safeStore(store),autoParts,advice,adviceDay,priorWindows,supplyClusters:Object.fromEntries(links.supplyIds),at:stock?.at||null,salesAt:recent?.at||null,comparisonAt:comparison?.at||null,stale,health:health||{}});
@@ -88,22 +88,27 @@ export async function dashboardData(ops:Record<string,StockSnapshot>={}) {
     // Unknown cluster demand must not be misread as zero demand for all known clusters.
     for(const plan of storePlans)if(pending(plan)>0)ensure(plan.offer,plan.cluster,'');
     const unmapped=new Set<string>();
-    for(const data of [recent,comparison]) for(const r of data?.items||[]) if(r.direction===settings.direction && clusterName(r.cluster)==='未映射集群') unmapped.add(r.offer);
+    const needs=forecastSources(settings.basis);
+    const issue=forecastIssue(settings.basis,{
+      stale,inventory:!!stock&&!health?.inventoryError,
+      recent:!!currentRecent&&!health?.recentError,comparison:!!currentComparison&&!health?.comparisonError,
+    });
+    for(const data of [needs.recent?recent:null,needs.comparison?comparison:null]) for(const r of data?.items||[]) if(r.direction===settings.direction && clusterName(r.cluster)==='未映射集群') unmapped.add(r.offer);
     const sourceRows=[...grouped.values()];
     for(const row of [...sourceRows.map(r=>({...r,scope:'cluster' as const})),...aggregateOffers(sourceRows)]) {
       const wholeStore=row.scope==='store';
       const rule=wholeStore?settings.rule:settings.clusters[store.id+'|'+row.cluster]||settings.clusters[row.cluster]||settings.rule;
-      const needsRecent=settings.basis!=='comparison',needsComparison=settings.basis!=='recent';
-      const reliable=!priorWindows.length && !stale && (wholeStore||row.cluster!=='未映射集群' && !unmapped.has(row.offer)) && !health?.inventoryError && !(needsRecent&&health?.recentError) && !(needsComparison&&health?.comparisonError);
+      const missingCluster=!wholeStore&&(row.cluster==='未映射集群'||unmapped.has(row.offer));
+      const reason=issue||(missingCluster?'集群未映射':row.available===null?'可售库存未知':'');
       const history=wholeStore?[]:snapshots.flatMap(s=>s.items.filter(o=>o.offer===row.offer&&clusterName(o.cluster)===row.cluster).map(observation=>({date:s.date,observation})));
       const demand=estimateDemand({recent:row.recent,comparison:row.comparison,days:settings.days,basis:settings.basis,direction:settings.direction,enabled:!wholeStore&&settings.correction,start,end,snapshots:history,sales:daily.filter(d=>d.storeId===store.id&&d.offer===row.offer&&(wholeStore||d.cluster===row.cluster)&&d.period==='recent')});
       if(wholeStore)demand.reason='整店货号汇总使用完整周期日均；暂不做断货修正，低可信度建议请复核';
       const rowPlans=storePlans.filter(p=>p.offer===row.offer&&(wholeStore||p.cluster===row.cluster));
       row.plannedInbound=rowPlans.reduce((sum,p)=>sum+pending(p),0);
-      const projection=projectInventory(row.available,demand.daily,rule,rowPlans,reliable);
+      const projection=projectInventory(row.available,demand.daily,rule,rowPlans,!reason);
       projection.timeline=projection.timeline.filter(t=>t.day===0||t.incoming>0||t.day===rule.lead||t.day===rule.target||t.date===projection.firstShortage);
       const selectedCoverage=wholeStore?aggregateCoverage:coverage;
-      (wholeStore?aggregatedRows:rows).push({...row,plannedInbound:row.plannedInbound,rule,stale,unmapped:!wholeStore&&unmapped.has(row.offer),recentDaily:row.recent===null?null:row.recent/settings.days,demand,history,plans:rowPlans,inactivity:{...inactivityFor(row,selectedCoverage,idleRules,!stale&&!health?.inventoryError,today),recentDaily:coveredDaily(row,selectedCoverage,settings.days,today)},...withMinimum(applyStop(projection,stopped.find(p=>p.storeId===store.id&&p.offer===row.offer)),
+      (wholeStore?aggregatedRows:rows).push({...row,plannedInbound:row.plannedInbound,rule,stale,forecastIssue:reason,unmapped:missingCluster,recentDaily:row.recent===null?null:row.recent/settings.days,demand,history,plans:rowPlans,inactivity:{...inactivityFor(row,selectedCoverage,idleRules,!stale&&!health?.inventoryError,today),recentDaily:coveredDaily(row,selectedCoverage,settings.days,today)},...withMinimum(applyStop(projection,stopped.find(p=>p.storeId===store.id&&p.offer===row.offer)),
         wholeStore?undefined:minimums.get(deliveryKey({storeId:store.id,clientId:store.client_id,offer:row.offer})))});
     }
   }

@@ -8,6 +8,10 @@
 .merge-shell .merge-rail { display: grid; place-items: center; color: #566882; border: none; background: none; width: 26px; height: 34px; border-radius: 10px; }
 .merge-shell .merge-rail:hover { background: #e7eff8; color: #1457cc; }
 
+.stock-views{display:flex;align-items:center;margin:12px 0}
+.merge-shell .stock-views .merge-tabs{margin-left:0}
+:root body .app-shell.merge-shell .main :is(.merge-tabs,.daily-bars,.delivery-settings) button:focus:not(:focus-visible){outline:none}
+:root body .app-shell.merge-shell .main :is(.merge-tabs,.daily-bars,.delivery-settings) button:focus-visible{outline:2px solid #64748b;outline-offset:-3px}
 .merge-shell .merge-tabs {
   position: relative; display: flex; align-items: center; padding: 3px;
   border: 1px solid var(--border-subtle, rgb(15 23 42 / .08)); gap: 2px;

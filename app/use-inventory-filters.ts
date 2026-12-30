@@ -90,6 +90,7 @@ export function useInventoryFilters(
         alerts: rr.filter(isAlert).length,
         available: rr.reduce((n, r) => n + (r.available || 0), 0),
         unknown: rr.filter((r) => r.available === null).length,
+        unverified: rr.filter((r) => r.status === 'unknown').length,
       };
     })
     .sort((a, b) => b.alerts - a.alerts || b.available - a.available);
@@ -148,6 +149,7 @@ export function useInventoryFilters(
     setStopProduct,
     rows,
     clusters,
+    matching,
     filtered,
     sorted,
     settings,
