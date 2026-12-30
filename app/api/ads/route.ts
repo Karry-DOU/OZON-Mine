@@ -1,4 +1,4 @@
-import {authorize,reply,failure,getStores,writeState,withOperationsLock} from '../../../lib/server';
+import {authorize,reply,failure,getStores,writeState} from '../../../lib/server';
 import {canSchedule,readBook} from '../../../lib/ad-schedule-server';
 import {adsData,syncAds} from '../../../lib/ads-server';
 import {adRules,adWindow} from '../../../lib/ads-model';

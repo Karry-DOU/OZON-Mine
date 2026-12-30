@@ -51,7 +51,10 @@ async function connection(s:Store,r?:Rule){
 }
 export async function scheduleView(s:Store){
  const [b,heartbeat,c]=await Promise.all([readBook(s),readState<{at:number}>(clockStatus),adsCredential(s)]);
- return {...b,heartbeat,rules:b.rules.map(({changedBy,account,seller,...r})=>({...r,disconnected:!s.enabled||seller!==s.client_id||account!==c?.client_id}))};
+ return {...b,heartbeat,rules:b.rules.map(({id,enabled,startAt,ads,zone,slots,seller,account})=>({
+   id,enabled,startAt,ads,zone,slots,
+   disconnected:!s.enabled||seller!==s.client_id||account!==c?.client_id
+ }))};
 }
 export async function changeSchedule(s:Store,body:Record<string,unknown>,user:ChatGPTUser){
  return locked(s,async(b,l)=>{

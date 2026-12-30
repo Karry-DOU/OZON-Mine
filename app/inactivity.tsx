@@ -6,7 +6,7 @@ import {FilterSelect} from './filter-select';
 import {SkuCategoryFilter, useSkuCategories} from './sku-category-context';
 import {LiquidButton, MetricGlass} from './liquid-controls';
 import {clusterLabel} from '../lib/cluster-label';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useEffectEvent,useRef,useState} from 'react';
 import {idleDefaults,type IdleRules} from '../lib/inactivity';
 import type {ViewScope} from '../lib/scope';
 import {shiftDay} from '../lib/replenishment';
@@ -23,7 +23,13 @@ export function InactivityPanel({data,scope,onRefresh,onDetail}:{data:DashboardD
   if(priorScope!==scope){setPriorScope(scope);setCluster('all')}
   const rules=data?.inactivity?.rules||idleDefaults;
   useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
-  useEffect(()=>{if(data&&started.current!==data?.inactivity.today){started.current=data?.inactivity.today;void syncHistory(false);}},[data]);
+  const today=data?.inactivity.today;
+  const syncToday=useEffectEvent(()=>syncHistory(false));
+  useEffect(()=>{
+    if(!today||started.current===today)return;
+    started.current=today;
+    void syncToday();
+  },[today]);
   const filters=JSON.stringify([scope,store,cluster,search,level,minDays,category]);
   const [prior,setPrior]=useState(filters);
   if(prior!==filters){setPrior(filters);setPage(1)}

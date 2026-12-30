@@ -80,7 +80,7 @@ export async function signed(b:JobUpdate){
    })});
  }
  if(b.op==='job-stock'&&j.kind==='stock'){
-   const r=await live({id:b.store,m:'stock'},true);
+   const r=await live({id:b.store,m:'stock'});
    return r.ok?r:reply({ok:true,error:'该店铺凭据已变更'});
  }
  if(b.op==='job-read'&&j.kind!=='stock'&&(j.kind==='all'||j.kind===(b.ads?'ads':'seller'))){

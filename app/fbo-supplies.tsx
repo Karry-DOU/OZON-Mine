@@ -4,7 +4,7 @@ import {SyncButton} from './sync-button';
 import {FilterSelect} from './filter-select';
 import {SkuCategoryFilter, useSkuCategories} from './sku-category-context';
 import {everyHalfHour} from './sync-clock';
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useCallback,useEffect,useEffectEvent,useRef,useState,type ReactNode} from 'react';
 import {clusterLabel} from '../lib/cluster-label';
 import {supplyStatus} from '../lib/fbo-supplies';
 import type {SyncedOrder} from '../lib/fbo-sync';
@@ -37,12 +37,12 @@ function StoreOrders({slot,id,name,visible,storePicker,plans,onRefresh,clusters}
   }
   const cursor=cursors[cursors.length-1],pageRef=useRef(cursor);
   useEffect(()=>{pageRef.current=cursor},[cursor]);
-  async function load(before:string,signal:AbortSignal){
+  const load=useCallback(async(before:string,signal:AbortSignal)=>{
     const r=await fetch('/api/fbo-supplies?'+new URLSearchParams({id,before}),{cache:'no-store',signal});
     const json=await r.json() as View&{error?:string};
     if(!r.ok)throw Error(json.error||'供货数据读取失败');
     if(!signal.aborted&&before===pageRef.current)setView(json);
-  }
+  },[id]);
   const [done,setDone]=useState(false);
   async function sync(force:boolean,signal=ctl.current?.signal){
     if(!signal||running.current||signal.aborted)return;
@@ -64,10 +64,11 @@ function StoreOrders({slot,id,name,visible,storePicker,plans,onRefresh,clusters}
     const controller=new AbortController();ctl.current=controller;
     return ()=>{controller.abort();running.current=false;};
   },[id]);
+  const syncScheduled=useEffectEvent(()=>sync(false));
   useEffect(()=>{
     if(!visible||!auto)return;
     allowAuto.current=true;
-    const stop=everyHalfHour('supply:'+id,()=>void sync(false),undefined,slot);
+    const stop=everyHalfHour('supply:'+id,()=>void syncScheduled(),undefined,slot);
     return ()=>{allowAuto.current=false;stop();};
   },[id,visible,auto,slot]);
   const pageKey=JSON.stringify([id,cursor,visible]);
@@ -78,7 +79,7 @@ function StoreOrders({slot,id,name,visible,storePicker,plans,onRefresh,clusters}
     const controller=new AbortController();
     load(cursor,controller.signal).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     return ()=>controller.abort();
-  },[id,cursor,visible]);
+  },[load,cursor,visible]);
   if(!visible)return error?<IssueFold dataIssue label="异常"><p className="notice error" role="alert">{name} · {error}</p></IssueFold>:null;
   return <><div className="ops-toolbar fbo-controls work-filter-surface">{storePicker}<span>{view?.at?'上次完整同步 '+time(view.at)+'（莫斯科） · '+view.total+' 单':'尚无完整同步记录'}</span>
     <label className="checkbox"><input type="checkbox" checked={auto} onChange={e=>changeAuto(e.target.checked)}/>每 2 小时检查未完成供货单</label>

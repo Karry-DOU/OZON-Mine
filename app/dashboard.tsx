@@ -13,7 +13,6 @@ import {MergeTabs} from './merge-tabs';
 import {groups,localMerge,operations,parentView,stockViews} from './operations-merge';
 import {IssueArea,IssueFold} from "./issue-fold";
 
-import {everyHalfHour} from './sync-clock';
 
 import {LiquidButton, ScopeLens} from './liquid-controls';
 import {clusterLabel} from '../lib/cluster-label';
@@ -199,7 +198,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
     }
   }
   const [syncProgress,setSyncProgress]=useState<number>(),[syncDone,setSyncDone]=useState(false);
-  async function sync(id?:string,force=false,active=()=>true,changed?:string[]){
+  async function sync(id?:string,force=false,changed?:string[]){
     if(syncing.current)return;syncing.current=true;setBusy(true);setSyncProgress(undefined);setSyncDone(false);
     const problems:typeof syncIssues=[];let pending=false,inventoryUpdated=false;
     try{
@@ -212,7 +211,6 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
         .map(([part,label])=>({s,part,label})));
       const requested=tasks.length>0;
       for(const [index,{s,part,label}] of tasks.entries()){
-          if(!active())return;
           setSyncProgress(tasks.length>1?index/tasks.length:undefined);
           setProgress(s.name+' · '+label);
           try{const result=await api('sync',{id:s.id,part,force});if(result.busy||result.cooldown)pending=true;if(part==='inventory'&&result.ok)inventoryUpdated=true;}
@@ -233,15 +231,6 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
     }finally{syncing.current=false;setBusy(false);setProgress('');}
   }
   useEffect(()=>{void load();},[business.ctx?.revision]);
-  const autoIds='[]';
-  useEffect(()=>{
-    if(!navigationReady||!inventoryTab||tab==='stores')return;
-    let cancelled=false;
-    const active=()=>!cancelled&&!document.hidden;
-    const stops=(JSON.parse(autoIds) as string[]).map((id,slot)=>store==='all'||store===id?
-      everyHalfHour('workbench:'+id,()=>void sync(id,false,active),undefined,slot):()=>{});
-    return ()=>{cancelled=true;stops.forEach(stop=>stop());};
-  },[navigationReady,inventoryTab,tab,store,autoIds]);
   useEffect(()=>{if(!message)return;const t=setTimeout(()=>setMessage(''),5000);return()=>clearTimeout(t);},[message]);
   useEffect(()=>{if(!notification||!data)return;const currentRows=scope==='store'?data.aggregatedRows||[]:data.rows;
     for(const row of currentRows)if(row.plannedInbound>0)for(const risk of ['out','urgent','low'])notified.current.delete(row.id+'|'+risk);
@@ -252,7 +241,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       await api('settings',draft);
       const updated=await load();setMessage('补货策略已保存');
       const changed=(['recent','comparison'] as const).filter(p=>JSON.stringify(previous?.[p])!==JSON.stringify(updated?.range?.[p]));
-      if(updated&&changed.length)void sync(undefined,false,()=>true,changed);
+      if(updated&&changed.length)void sync(undefined,false,changed);
     }catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));setError(e.message);}
   }
   async function storeAction(action:string,s:StoreDraft){

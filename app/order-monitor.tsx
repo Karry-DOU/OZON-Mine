@@ -1,7 +1,7 @@
 'use client';
 import type {ScopeMatch} from '../lib/inventory-types';
 import {IssueFold} from "./issue-fold";
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useEffectEvent,useMemo,useRef,useState} from 'react';
 import {ChevronDown,FileSpreadsheet,RefreshCw,TriangleAlert} from 'lucide-react';
 import {bills,defaultPolicy,money,billingDays,type Bill,type Statement} from '../lib/order-finance';
 import {loadStatements,type Shop,type Result} from '../lib/finance-client';
@@ -43,7 +43,10 @@ export function OrderMonitor({stores,matches}:{matches?:ScopeMatch;stores:Shop[]
   const imported=sheet?.shop===identity?sheet:undefined;
   const categories=useSkuCategories();
   function reset(){setMode(0);setPage(0);setQuery('');setCategory('');setReason('');setError('');}
+  // A new array with the same shop IDs must not abort an in-flight request.
+  const readShops=useEffectEvent(()=>shops);
   useEffect(()=>{
+    const shops=readShops();
     if(!api||!shops.length)return;
     const manual=request.scope===scope&&request.revision>0;
     if(!manual&&started.current)return;
@@ -68,7 +71,7 @@ export function OrderMonitor({stores,matches}:{matches?:ScopeMatch;stores:Shop[]
     };
     const timer=setTimeout(run,100);
     return ()=>{clearTimeout(timer);controller.abort();};
-  },[api,scope,request]);
+  },[api,scope,from,to,request]);
   async function upload(f:File){
     if(shops.length!==1)return;
     setLoading(true);setError('');

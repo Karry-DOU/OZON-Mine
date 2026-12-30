@@ -7,7 +7,7 @@ import {FilterSelect} from './filter-select';
 import {SkuCategoryFilter, useSkuCategories} from './sku-category-context';
 import {everyHalfHour} from './sync-clock';
 import {LiquidButton, MetricGlass} from './liquid-controls';
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useEffectEvent,useRef,useState} from 'react';
 import {adDefaults,addMetrics,ratios,type AdRules} from '../lib/ads-model';
 type Ads=Awaited<ReturnType<typeof import('../lib/ads-server').adsData>>&{canSchedule:boolean;scheduleAlerts:string[]};
 type Connection=Ads['connections'][number];
@@ -27,30 +27,35 @@ export function AdvertisingPanel({matches,inventoryVersion,onManage}:{matches?:S
  const [busy,setBusy]=useState(false),[progress,setProgress]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[config,setConfig]=useState<Connection|null>(null),[credentials,setCredentials]=useState({client_id:'',client_secret:''}),[saving,setSaving]=useState(false),[rulesOpen,setRulesOpen]=useState(false),[draft,setDraft]=useState<AdRules>(adDefaults),[detail,setDetail]=useState<AdRow|null>(null);
  const period=useRef(days);useEffect(()=>{period.current=days},[days]);
  const mounted=useRef(true),syncing=useRef(false),generation=useRef(0);
- useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;generation.current++;};},[]);
+ useEffect(()=>{
+   generation.current++;
+   mounted.current=true;
+   return()=>{mounted.current=false;};
+ },[]);
  const reads=useRef(new Map<number,Promise<Ads>>());
- async function load(){
+ const load=useCallback(async()=>{
   let current=reads.current.get(days);
   if(!current){
    current=api(undefined,days).then(d=>{if(mounted.current&&period.current===days)setData(d);return d;}).finally(()=>reads.current.delete(days));
    reads.current.set(days,current);
   }
   return current;
- }
+ },[days]);
  const [previousDays,setPreviousDays]=useState(days);
  if(previousDays!==days){setPreviousDays(days);setData(null)}
- useEffect(()=>{load().catch(e=>setError(e.message));},[days]);
+ useEffect(()=>{load().catch(e=>setError(e.message));},[load]);
+ const syncScheduled=useEffectEvent((id:string)=>sync(false,id,false,true));
  const adStores=JSON.stringify((data?.connections??[]).filter((s)=>s.enabled&&s.configured).map((s)=>s.id));
  useEffect(()=>{
    if(!auto)return;
    const stops=(JSON.parse(adStores) as string[]).map((id,slot)=>store==='all'||id===store?
-     everyHalfHour('ads:'+id+':'+days,()=>void sync(false,id,false,true),undefined,slot):()=>{});
+     everyHalfHour('ads:'+id+':'+days,()=>void syncScheduled(id),undefined,slot):()=>{});
    return ()=>stops.forEach(stop=>stop());
  },[auto,days,store,adStores]);
  const filters=JSON.stringify([days,store,view,query,onlyRisk,category]);
  const [prior,setPrior]=useState({filters,matches});
  if(prior.filters!==filters||prior.matches!==matches){setPrior({filters,matches});setPage(1)}
- useEffect(()=>{if(inventoryVersion&&!syncing.current)load().catch(e=>setError(e.message));},[inventoryVersion]);
+ useEffect(()=>{if(inventoryVersion&&!syncing.current)load().catch(e=>setError(e.message));},[inventoryVersion,load]);
  const [job,setJob]=useState<{single?:string;shop?:string;part?:number;total?:number;done?:boolean}>({});
  async function sync(force=false,id?:string,retryFailed=false,scheduled=false){
   if(syncing.current)return;syncing.current=true;setBusy(true);setJob({single:id,shop:id});setError('');setMessage('');const g=generation.current;const active=()=>mounted.current&&g===generation.current;
@@ -76,7 +81,6 @@ export function AdvertisingPanel({matches,inventoryVersion,onManage}:{matches?:S
  }
  // Background checks only while this page is mounted; server cache limits report generation.
  async function connect(e:React.FormEvent){e.preventDefault();if(!config)return;setSaving(true);setError('');try{await api({action:'connect',id:config.id,...credentials});await load();setConfig(null);setCredentials({client_id:'',client_secret:''});setMessage('广告连接已验证并加密保存，可以同步报表。');}catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));setError(e.message);}finally{setSaving(false);}}
- async function disconnect(s:Connection){if(!confirm(`断开 ${s.name} 的广告监控连接？库存接口不受影响。`))return;setSaving(true);try{await api({action:'disconnect',id:s.id});await load();setMessage('广告连接已断开');}catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));setError(e.message);}finally{setSaving(false);}}
  async function saveRules(){setSaving(true);setError('');try{await api({action:'rules',rules:draft});await load();setRulesOpen(false);}catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));setError(e.message);}finally{setSaving(false);}}
  const rows=((data?.[view]||[]) as AdRow[]).filter((r)=>(!matches||matches(r))&&(store==='all'||r.storeId===store)&&(!query||[r.offer,r.title,r.name,r.store].some(v=>String(v||'').toLowerCase().includes(query.toLowerCase())))&&(view!=='products'||categories.matches(category,r.storeId,r.mapped?r.offer:'',r.skus))&&(!onlyRisk||warning(r))).sort((a,b)=>Number(warning(b))-Number(warning(a))||(b.spend||0)-(a.spend||0));
  const total=rows.length?addMetrics(rows):{spend:null,views:null,clicks:null,carts:null,orders:null,revenue:null},ratio=ratios(total);
