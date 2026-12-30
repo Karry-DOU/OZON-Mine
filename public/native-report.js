@@ -817,6 +817,11 @@ const Compare=(()=>{
        const p=columns[index],rows=data[index];
        Array.from(tabs.children).forEach((b,i)=>{b.setAttribute('aria-selected',i===index);b.tabIndex=i===index?0:-1});
        const b=tabs.children[index];
+       if(b){
+         tabs.style.setProperty('--trace-x',b.offsetLeft+'px');
+         tabs.style.setProperty('--trace-w',b.offsetWidth+'px');
+         tabs.dataset.pillReady='1';
+       }
        if(b.offsetLeft<tabs.scrollLeft||b.offsetLeft+b.offsetWidth>tabs.scrollLeft+tabs.clientWidth)
          tabs.scrollLeft=b.offsetLeft+b.offsetWidth/2-tabs.clientWidth/2;
        box.querySelector('.traceScope').title=rangeTitle(p.start);

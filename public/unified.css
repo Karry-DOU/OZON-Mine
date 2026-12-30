@@ -329,7 +329,19 @@ div.merged .report-body #bodyContent :is(.seg,.focusPeriods,.traceTabs)>button{
 div.merged .report-body #bodyContent :is(.seg,#subtabs)::before{
  inset:3px auto 3px 3px;width:calc((100% - 6px - (var(--count,2) - 1)*2px)/var(--count,2));
  border-radius:6px;background:#fff;box-shadow:0 1px 2px rgb(15 23 42 / .08),0 2px 6px rgb(15 23 42 / .05);
- transition:transform 240ms cubic-bezier(.22,1,.36,1)
+ transition:transform 340ms cubic-bezier(.32,.72,0,1)
+}
+div.merged .report-body #bodyContent .traceTabs[data-pill-ready="1"]{
+ position:relative;isolation:isolate
+}
+div.merged .report-body #bodyContent .traceTabs[data-pill-ready="1"]::before{
+ content:'';position:absolute;z-index:0;top:3px;bottom:3px;left:0;width:var(--trace-w,0px);
+ border-radius:6px;background:#fff;box-shadow:0 1px 2px rgb(15 23 42 / .08),0 2px 6px rgb(15 23 42 / .05);
+ pointer-events:none;transform:translate3d(var(--trace-x,0px),0,0);
+ transition:transform 340ms cubic-bezier(.32,.72,0,1),width 340ms cubic-bezier(.32,.72,0,1)
+}
+div.merged .report-body #bodyContent .traceTabs[data-pill-ready="1"]>button{
+ position:relative;z-index:1;background:transparent!important;box-shadow:none!important
 }
 div.merged .report-body #bodyContent #compare .rangeChip{box-sizing:border-box;min-height:var(--control-size);border-radius:var(--control-radius);background:#f7f9fc;border-color:#d9e2ed;overflow:hidden}
 div.merged .report-body #bodyContent #compare .rangeChip:has([aria-pressed=true]){background:#e7eff8;border-color:#a5bdd8}
