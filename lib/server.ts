@@ -8,7 +8,7 @@ const runtime = () => env as unknown as { DB: D1Database; };
 export async function authorize(request: Request) {
   const user = await getChatGPTUser();
   if (!user) throw new Error('UNAUTHORIZED');
-  if(!canReadLedger(user.email)) throw new Error('FORBIDDEN');
+  if(!canReadLedger(user.email)&&request.method!=='GET'&&new URL(request.url).pathname!=='/api/page-visits') throw new Error('FORBIDDEN');
   const origin = request.headers.get('origin');
   if (request.method !== 'GET' && origin && origin !== new URL(request.url).origin) throw new Error('FORBIDDEN');
   return user;

@@ -20,7 +20,7 @@ export function useWorkbench(enabled:boolean,stores:any[]){
    if(!enabled)return;
    const ac=new AbortController();
    fetch('/api/report?path=/workbench-context',{signal:ac.signal,cache:'no-store'}).then(async r=>{
-    if(r.status===401){setCtx(null);state('auth');return}
+    if(r.status===401){setCtx(null);state('auth');location.replace('/auth/login');return}
     if(!r.ok)throw Error();
     const c=await r.json() as Context;
     if(!ac.signal.aborted){setCtx(prev=>prev?.revision===c.revision?prev:c as Context);state('ready')}
@@ -35,10 +35,8 @@ export function useWorkbench(enabled:boolean,stores:any[]){
    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check)};
  },[enabled,reload]);
  async function logout(){
-   if(!ctx)return;
-   const body=new FormData();body.set('csrf',ctx.csrf);
-   const r=await fetch('/api/report?path=/logout',{method:'POST',body});
-   if(r.ok)location.reload();else reload()
+   const r=await fetch('/auth/logout',{method:'POST'});
+   if(r.ok)location.replace('/auth/login');
  }
  const scope=useMemo(()=>{
   let rows=ctx?.items||[];

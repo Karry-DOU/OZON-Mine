@@ -6,7 +6,6 @@ import {StrategyPage} from './strategy-page';
 import {DashboardDialog,InventoryDetail,useStockDetail} from './dashboard-dialogs';
 import {useInventoryFilters} from './use-inventory-filters';
 import {fmt,humanTime,statuses,isAlert} from './inventory-display';
-import {WorkspaceLogin} from './workspace-login';
 import {groups,localMerge,operations} from './operations-merge';
 import {LogOut,UserRound,Settings as SettingsIcon,PanelLeftClose,PanelLeftOpen} from 'lucide-react';
 import {IssueArea,IssueDot,IssueFold} from "./issue-fold";
@@ -43,7 +42,7 @@ async function api(path:string,body?:any):Promise<any> {const r=await fetch('/ap
 import {NativeReport} from './native-report';
 import {useWorkbench,ScopeControls,scopedData,routeId,empty,type Choice} from './workbench-scope';
 const demoContext={csrf:'',items:[],ver:-1,bizCalendar:{}};
-export default function Dashboard({accessLogVisible,email}:{accessLogVisible:boolean;email:string}) {
+export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLogVisible:boolean;email:string;loginAdmin:boolean}) {
   const [compactNav,setCompactNav]=useState(false);
   useEffect(()=>{try{setCompactNav(localStorage.getItem('kroom:compact-nav')==='1');}catch{}},[]);
   function toggleNav(){
@@ -56,7 +55,6 @@ export default function Dashboard({accessLogVisible,email}:{accessLogVisible:boo
   const [railHidden,hideRail]=useState(false);
   const group=groups.find(g=>g.items.some(([id])=>id===tab))??groups[0];
   const combinedStock=merged&&tab==='overview';
-  const [stockLogin,showStockLogin]=useState(false);
   const reporting=merged&&Object.hasOwn(operations,tab);
   const sampleMode=false;
   const business=useWorkbench(merged&&!sampleMode,data?.stores||[]);
@@ -288,15 +286,14 @@ export default function Dashboard({accessLogVisible,email}:{accessLogVisible:boo
 </div>
       {loggedIn&&merged&&<LiveOzon tab={tab} refresh={()=>{business.reload();void load()}}/>}
       {combinedStock&&<div className="stock-section"><h2>快照与货值</h2>
-        {!loggedIn&&<button className="button" aria-expanded={stockLogin} onClick={()=>showStockLogin(!stockLogin)}>{stockLogin?'收起登录':'登录查看'}</button>}
         <button className="button" onClick={()=>document.getElementById('cluster-stock')?.scrollIntoView({block:'start'})}>集群库存 ↓</button></div>}
       {merged&&reporting&&!tool&&(
        preview||loggedIn
         ? tab!=='skuReport'&&<NativeReport key={adminPage||preview?tab+'-'+business.ctx?.revision:'analytics'} ctx={business.ctx||demoContext}
             choice={adminPage||preview?empty:business.choice} tab={preview?'sample':tab}
             reload={business.reload} go={selectView} registry={()=>{void load();void categories.refresh(true).catch(()=>{})}}/>
-        : (!combinedStock||stockLogin)&&(business.status==='error'?<button className="button" onClick={business.reload}>重新连接运营后台</button>:
-          business.status==='loading'?<div role="status">正在加载…</div>:<WorkspaceLogin onReady={business.reload}/>)
+        : (business.status==='error'?<button className="button" onClick={business.reload}>重新连接运营后台</button>:
+          business.status==='loading'?<div role="status">正在加载…</div>:<a href="/auth/login">重新登录</a>)
       )}
       {tab==='inactivity'&&<section className="scope-bar work-filter-surface"><ScopeLens scope={scope} onChange={changeScope}/></section>}
       {merged&&inventoryTab&&<div id="cluster-stock" className="merge-stamps">
@@ -326,6 +323,10 @@ export default function Dashboard({accessLogVisible,email}:{accessLogVisible:boo
         {accessLogVisible&&<nav className="settings-access-links" aria-label="网站设置">
           <a href="/settings/access-log" className="button"><Clock3 size={17} aria-hidden="true"/>访问记录</a>
         </nav>}
+        <div style={{display:'flex',flexWrap:'wrap',gap:10,marginBottom:16}}>
+          {loginAdmin&&<a href="/auth/accounts" className="button">登录账号管理</a>}
+          <form method="post" action="/auth/logout"><button className="button" type="submit">退出登录</button></form>
+        </div>
         <AccountPermissionsPanel/>
       </>}
       {(!merged||loggedIn&&tool===tab)&&tab==='advertising'&&<AdvertisingPanel matches={business.matches} onManage={()=>selectView('opsStores')} inventoryVersion={data?.generatedAt}/>}
