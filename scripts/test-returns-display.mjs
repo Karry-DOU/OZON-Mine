@@ -20,6 +20,7 @@ test('returns translate by field, ignoring spacing, case and Russian ё',()=>{
     ['已销毁','Utilized','Disposed','Утилизировано'],['处置中','Disposing','В процессе утилизации'],
     ['已批准','Approved'],['已拒绝','CrmRejected','Rejected'],['已送达','Delivered','Доставлен'],
     ['已送达 Ozon','DeliveredToOzon'],['已取消','Cancelled','Отменен'],['已完成','Completed','Завершено'],
+    ['买家已取消','Отменена покупателем'],['Ozon 已驳回','Отклонена Ozon'],['在自提点','В пункте выдачи'],
     ['已赔付','Compensation','Компенсация']
   ];
   for(const [translate,groups] of [[returnType,types],[returnStatus,statuses]]){
@@ -31,6 +32,19 @@ test('returns translate by field, ignoring spacing, case and Russian ё',()=>{
   assert.equal(returnReason('Невыкуп'),'买家未取件');
   for(const raw of [null,undefined,'  '])assert.equal(returnReason(raw),'未提供');
   for(const translate of [returnType,returnStatus,returnReason])assert.equal(translate('Unmapped_X'),'Unmapped_X');
+});
+
+test('return details and filters keep specific display labels even with generic status codes',()=>{
+  const {rows}=decodeReportPage('returns',{has_next:false,returns:[
+    {visual:{status:{sys_name:'Cancelled',display_name:'Отменена покупателем'}}},
+    {visual:{status:{sys_name:'CrmRejected',display_name:' Отклонена  OZON '}}},
+    {visual:{status:{sys_name:'ReadyForPickup',display_name:'В пункте выдачи'}}},
+    {visual:{status:{sys_name:'Cancelled',display_name:'Отменена'}}}
+  ]});
+  const run=status=>reportFacets(rows,{...emptyFilters,status},false,new Map());
+  assert.deepEqual(run('').rows.map(r=>r.status),['买家已取消','Ozon 已驳回','在自提点','已取消']);
+  assert.deepEqual(run('买家已取消').rows.map(r=>r.row),[rows[0]]);
+  assert.deepEqual(run('已取消').rows.map(r=>r.row),[rows[3]]);
 });
 
 test('facets count records with only the other two conditions applied and drop incompatible choices',()=>{

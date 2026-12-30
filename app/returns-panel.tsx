@@ -187,8 +187,8 @@ function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onRepo
       </label>)}
     <label>移出归类 <FilterSelect value={filters.category} onValueChange={nextValue=>{update('category',nextValue);setTab('removals');}}>
     <option value="">全部</option>{['已运出','待处理','已销毁','待核实'].map(s=><option key={s}>{s}</option>)}</FilterSelect></label>
-    {(resetScope||category||Object.values(filters).some(Boolean))&&
-      <button className="button" onClick={()=>{setCategory('');setFilters(emptyFilters);setPage(0);resetScope?.();}}>重置筛选</button>}
+    <button className="button" disabled={!resetScope&&!category&&!Object.values(filters).some(Boolean)}
+      onClick={()=>{setCategory('');setFilters(emptyFilters);setPage(0);resetScope?.();}}>重置筛选</button>
   </div>
   {remaining>0&&<div className="notice neutral" role="status">{translationError||(translating?'正在准备本地翻译…':remaining+' 项文本待翻译，目前显示原文。首次启用备用翻译引擎需下载数百 MB 的本地语言模型。')}
     {!translating&&<button className="button" onClick={()=>{
