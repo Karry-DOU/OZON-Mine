@@ -275,7 +275,7 @@
 /* Linear/Stripe surface polish & Apple-style spring micro-interactions */
 :root[data-theme=light] .scope-switch.moving-lens {
   position: relative;
-  display: inline-grid;
+  display: inline-grid !important;
   grid-template-columns: 1fr 1fr;
   padding: 3px;
   background: var(--surface-subtle);
@@ -287,7 +287,7 @@
   top: 3px;
   bottom: 3px;
   left: 3px;
-  width: calc(50% - 3px);
+  width: calc(50% - 4px);
   border-radius: 7px;
   background: var(--surface-primary);
   box-shadow: 0 1px 2px rgb(15 23 42 / .08), 0 2px 6px rgb(15 23 42 / .05);
@@ -295,20 +295,21 @@
   pointer-events: none;
 }
 :root[data-theme=light] .scope-switch.moving-lens[data-active="1"] .scope-thumb {
-  transform: translate3d(100%, 0, 0);
+  transform: translate3d(calc(100% + 2px), 0, 0);
 }
 :root[data-theme=light] .scope-switch.moving-lens button {
   position: relative;
   z-index: 1;
   background: transparent;
   box-shadow: none;
+  font-weight: 560;
   transition: color 180ms var(--ease-apple);
 }
 :root[data-theme=light] .scope-switch.moving-lens button[aria-checked=true] {
   background: transparent;
   box-shadow: none;
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 560;
 }
 :root[data-theme=light] :is(.button, .filter-period, .table-foot button) {
   transition: background-color 150ms var(--ease-apple), border-color 150ms var(--ease-apple), color 150ms var(--ease-apple), transform 120ms var(--ease-apple);
@@ -330,8 +331,17 @@
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
+:root[data-theme=light] .metrics .metric-face {
+  transition: transform 200ms var(--ease-apple), box-shadow 200ms var(--ease-apple), border-color 200ms var(--ease-apple);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root[data-theme=light] .metrics .metric-face:hover {
+    transform: translate3d(0, -1px, 0);
+    box-shadow: 0 4px 12px rgb(15 23 42 / .06), 0 1px 2px rgb(15 23 42 / .04);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  :root[data-theme=light] .button { animation: none; transition: none; }
+  :root[data-theme=light] :is(.button, .filter-period, .table-foot button, .toast, .metrics .metric-face) { animation: none; transition: none; transform: none; }
 }
 @media (forced-colors: active) {
   :root[data-theme=light] { --ink: CanvasText; --silver: CanvasText; --muted: CanvasText; --data-surface: Canvas; }

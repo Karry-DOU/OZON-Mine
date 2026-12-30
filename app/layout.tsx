@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import reportAssets from "../public/native-report.manifest.json";
 import "./globals.css";
 import "./price-alert-summary.css";
 import "./atmospheric-glass.css";
@@ -35,7 +36,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN" data-theme="light" data-material="solid" suppressHydrationWarning>
-      <head><link rel="stylesheet" href="/fonts/type.css"/><link rel="stylesheet" href="/unified.css"/><script dangerouslySetInnerHTML={{__html:restoreAppearance}}/></head>
+      <head><link rel="stylesheet" href="/fonts/type.css"/><link rel="stylesheet" href={"/unified.css?v="+reportAssets["unified.css"]}/><script dangerouslySetInnerHTML={{__html:restoreAppearance}}/></head>
       <body className="antialiased">{children}</body>
     </html>
   );

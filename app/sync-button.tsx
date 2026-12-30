@@ -60,10 +60,10 @@ export function SyncButton({
         const elapsed = Math.max(0, now - startRef.current);
         const goal = known ? targetRef.current : unknownEaseIn(elapsed);
         const cur = currentRef.current;
-        // Never move backwards; accelerate smoothly toward higher targets
-        const nextGoal = Math.max(cur, goal);
+        // An estimate must never outrun a newly reported value.
+        const nextGoal = known ? goal : Math.max(cur, goal);
         const delta = nextGoal - cur;
-        const next = delta < 0.001 ? nextGoal : cur + delta * (known ? 0.14 : 0.18);
+        const next = reduced || delta < 0.001 ? nextGoal : cur + delta * (known ? 0.14 : 0.18);
         currentRef.current = Math.min(0.99, next);
         setDisplay(currentRef.current);
         if (!reduced) raf = requestAnimationFrame(step);
@@ -106,8 +106,9 @@ export function SyncButton({
     return () => clearTimeout(timer);
   }, [phase, running]);
 
-  const pct = phase === 'done' ? 100 : phase === 'idle' ? 0 : Math.min(99, Math.max(0, Math.round((known ? progress : display) * 100)));
+  const pct = phase === 'done' ? 100 : phase === 'idle' ? 0 : Math.min(99, Math.max(0, Math.round(display * 100)));
   const active = phase === 'running' || phase === 'done';
+  const numeric = phase === 'done' || (phase === 'running' && known);
 
   return (
     <button
@@ -115,14 +116,14 @@ export function SyncButton({
       className={className ? `${className} sync-button` : 'sync-button'}
       disabled={disabled || running}
       aria-busy={running}
-      aria-description={active && (known || phase === "done") ? `同步进度 ${pct}%` : undefined}
+      aria-description={numeric ? `同步进度 ${pct}%` : undefined}
       data-sync={phase}
     >
       <span className="sync-fill" aria-hidden="true" style={{transform: `scaleX(${phase === 'done' ? 1 : display})`}} />
       <span className="sync-track" aria-hidden="true" style={{transform: `scaleX(${phase === 'done' ? 1 : display})`}} />
       <span className="sync-caption" aria-hidden={active}>{children}</span>
       {active && (
-        <span className="sync-label" data-numeric={known || phase === "done"}>
+        <span className="sync-label" data-numeric={numeric}>
           {phase === 'done' ? (
             <Check size={15} strokeWidth={2.4} aria-hidden="true" />
           ) : (
@@ -131,7 +132,7 @@ export function SyncButton({
             </span>
           )}
           <span className="sync-text">{phase === 'done' ? '已同步' : (busyLabel ?? '同步中')}</span>
-          {(known || phase === "done") && <span className="sync-pct">{pct}%</span>}
+          {numeric && <span className="sync-pct">{pct}%</span>}
         </span>
       )}
     </button>

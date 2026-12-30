@@ -44,9 +44,11 @@ window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,re
 })();
 function table(head,rows,raw=rows){const numeric=h=>/^(在库|在途|申请中|货值单价|.*货值|待上架|买家退回|供货运输|调拨|入库费|退仓费|仓储费|店铺服务费|推广费|赔偿费|尾程费|收单费|平台费|取消\/退款费|其他费用|额外损失|结算取值|付费件数|付费容量（毫升）|销量|实际销售额|结算量|结算销售额|成本|毛利润|原始金额|结算取值|原表行|数量|花费|展示|可售|评分|采购价|打包价|总价|行号|行数|金额.*|旧额|新额|旧行|新行|未匹配|普通行|普通费用|SKU0行|SKU0费用|总费用|SKU0销售额|费用|推广销售额|暂存行|暂存额|历史行|历史额|分仓数|读取|有效|过滤零费用|展现|商品数|有效行|总行|点击|加购|CTR|记录数|件数|可用|在途字段|供货字段|RUB.*)$/.test(h);const cols=head.split(' ');return '<div class=scroll><table><thead><tr>'+head.split(' ').map(h=>'<th class="'+(numeric(h)?'num':'')+'"><button type=button class=orderBy>'+esc(h)+'</button></th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr>'+r.map((v,j)=>'<td data-raw="'+esc(raw[i][j]??'')+'" class="'+(numeric(cols[j])?'num':'')+'">'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'暂无记录')+'</div>'}
 function setSegment(group,index){
+ const buttons=group.querySelectorAll('button');
+ group.style.setProperty('--count',String(buttons.length||1));
  group.style.setProperty('--selected',index);
  const tabs=group.getAttribute('role')==='tablist';
- group.querySelectorAll('button').forEach((b,i)=>{
+ buttons.forEach((b,i)=>{
    b.setAttribute(tabs?'aria-selected':'aria-pressed',String(i===index));
    b.classList.toggle('active',i===index);
    if(tabs)b.tabIndex=i===index?0:-1
