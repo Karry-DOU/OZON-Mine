@@ -77,10 +77,9 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
   const categories=useSkuCategories();
   const [merged,setMerged]=useState(false);
   const [railHidden,hideRail]=useState(false);
-  const [returnsTool,setReturnsTool]=useState(false);
   // Tool tabs share the monitor's store scope, sync target and visit permissions.
-  const tab=view==='orderTools'?'finance':view==='adTools'?'advertising':view;
-  const tool=view!==tab||(tab==='returns'&&returnsTool);
+  const tab=view==='orderTools'?'finance':view==='adTools'?'advertising':view==='returnTools'?'returns':view;
+  const tool=view!==tab;
   const stageRef=useRef<HTMLDivElement>(null);
   const group=groups.find(g=>g.items.some(([id])=>id===view))??groups[0];
   const combinedStock=merged&&tab==='overview';
@@ -162,7 +161,6 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
     if(window.matchMedia('(max-width:768px)').matches)hideRail(true);
     if(id==='stores')id='opsStores';
     if(id==='sku-categories')id='skuReport';
-    setReturnsTool(false);
     setView(id);
     setError('');
     setMessage('');
@@ -315,7 +313,6 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       <main className="content" data-view={tab}><IssueArea><div className="page-heading" data-module={tab}>{merged&&<button type="button" className="merge-rail" aria-label={railHidden?'打开侧栏':'隐藏侧栏'} aria-controls="workbench-nav" aria-expanded={!railHidden} onClick={()=>{if(railHidden&&compactNav&&!narrowScreen)toggleNav();hideRail(!railHidden)}}>{railHidden?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button>}
       <div className="page-title"><h1>{merged?({'销售':'销售数据','广告':'广告数据','库存':'库存数据','商品':'商品管理','汇率':'汇率管理','数据':'数据中心','店铺':'店铺管理','价格':'价格监控','补货':'补货管理'} as Record<string,string>)[group.title]||group.title:({overview:'库存总览',alerts:'补货提醒',clusters:scope==='store'?'店铺分析':'集群分析',plans:'补货计划',advertising:'广告监控',prices:'价格监控','sku-categories':'货号管理',finance:'订单监控',returns:'退货情况',inactivity:'滞销预警',stopped:'停售货号',stores:'店铺与接口',accounts:'网站设置',strategy:'网站设置'} as any)[tab]}</h1><IssueDot/></div>
       {merged&&group.items.length>1&&<MergeTabs key={group.title} label={group.title} items={group.items} active={view} scope={scope} onSelect={selectView}/>}
-      {merged&&loggedIn&&tab==='returns'&&<button type="button" className="tool-link" aria-expanded={returnsTool} onClick={()=>setReturnsTool(open=>!open)}>{returnsTool?'返回周期数据':'退货工具'}</button>}
       {tab==='accounts'&&<div className="heading-sub-actions" aria-label="账号与访问入口">
         {loginAdmin&&<a href="/auth/accounts" className="heading-sub-btn">登录账号管理</a>}
         {accessLogVisible&&<a href="/settings/access-log" className="heading-sub-btn"><Clock3 size={14} aria-hidden="true"/>访问记录</a>}
