@@ -10,12 +10,8 @@
 .sku-category-selection {border-top:1px solid var(--line);padding:12px 24px;color:var(--muted);font-size:14px}
 .sku-category-selection>.button {margin-left:auto}
 .sku-category-status {margin:0 24px 16px;font-size:14px}
-.sku-category-table {width:100%}
-.sku-category-table th,.sku-category-table td {text-align:left}
-.sku-category-table :is(th,td):first-child {width:42px;padding-right:0}
-.sku-category-table input[type=checkbox] {width:17px;height:17px;vertical-align:middle}
-.sku-category-table .text-button {white-space:nowrap}
-.sku-category-table .sku-category-product-name {min-width:150px;max-width:400px;white-space:normal;overflow-wrap:anywhere}
+.sku-category-table .text-button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.sku-category-table .sku-category-product-name {white-space:normal;overflow-wrap:anywhere}
 .sku-category-offer {font-weight:600;color:var(--ink)}
 .sku-category-muted {color:var(--muted)}
 .sku-category-chip {
@@ -48,7 +44,6 @@ button.sku-category-chip:hover {border-color:currentColor}
   .sku-category-status {margin-inline:16px}
 }
 .sku-category-selection>.button+.button {margin-left:0}
-.sku-category-table .num {text-align:right;font-variant-numeric:tabular-nums}
 .sku-category-table .sku-total {font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:4px}
 .cost-inputs,.cost-overview {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
 .cost-inputs label,.cost-overview>div {display:grid;gap:7px;min-width:0;font-size:14px}

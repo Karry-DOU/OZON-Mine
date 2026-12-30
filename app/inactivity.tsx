@@ -1,4 +1,6 @@
 'use client';
+import {tableValue} from './table-value';
+import {TableSkeleton} from './table-skeleton';
 import type {DashboardData,InventoryRow} from '../lib/inventory-types';
 import {IssueFold} from "./issue-fold";
 import {SyncButton} from './sync-button';
@@ -69,7 +71,33 @@ export function InactivityPanel({data,scope,onRefresh,onDetail}:{data:DashboardD
     {error&&<IssueFold dataIssue label="异常"><div className="notice error" role="alert">{error}</div></IssueFold>}{message&&!busy&&<div className="notice neutral" role="status">{message}</div>}
     <p className="muted-text">截至 {data?.inactivity?.today?shiftDay(data?.inactivity.today,-1):'昨天'}（莫斯科时间） · {scope==='store'?'整店统计':'按发货集群统计'}</p>
     <section className="metrics"><MetricGlass><span>有库存无销量记录</span><strong>{known.length}<small>条</small></strong></MetricGlass><MetricGlass><span>滞销预警</span><strong className="orange-text">{alerts.length}<small>条</small></strong><p>其中 {alerts.filter((r)=>r.inactivity.level==='critical').length} 条严重预警</p></MetricGlass><MetricGlass><span>预警可售库存</span><strong>{number(alerts.reduce((n:number,r)=>n+(r.available??0),0))}<small>件</small></strong></MetricGlass><MetricGlass><span>待核实记录</span><strong>{filtered.filter((r)=>r.inactivity.level==='unknown').length}<small>条</small></strong><p>数据不足、过期或集群未匹配</p></MetricGlass></section>
-    <section className="panel"><div className="panel-head"><div><h2>无日销 · 滞销明细 <span className="count">{filtered.length}</span></h2></div><LiquidButton className="button small" disabled={!filtered.length} onClick={exportCsv}>导出滞销清单</LiquidButton></div><div className="table-controls work-filter-surface"><SkuCategoryFilter value={category} onChange={setCategory}/><input aria-label="搜索滞销货号" placeholder="搜索货号、名称或店铺" value={search} onChange={e=>setSearch(e.target.value)}/><FilterSelect aria-label="滞销预警级别" value={level} onValueChange={nextValue=>setLevel(nextValue)}><option value="all">全部级别</option>{Object.entries(levels).map(([key,v])=><option key={key} value={key}>{v.label}</option>)}</FilterSelect><FilterSelect aria-label="最少无销量天数" value={minDays} onValueChange={nextValue=>setMinDays(Number(nextValue))}>{[1,7,14,30,60,90].map(n=><option key={n} value={n}>无销量 ≥ {n} 天</option>)}</FilterSelect></div><div className="table-scroll"><table className="idle-table"><thead><tr><th>货号</th><th>分类</th><th>店铺 / {scope==='store'?'范围':'集群'}</th><th className="num">可售库存</th><th className="num">近期日销</th><th className="num">连续无销量天数</th><th className="num">最近查到的销售日</th><th>预警 / 数据状态</th><th>操作</th></tr></thead><tbody>{filtered.slice((currentPage-1)*20,currentPage*20).map((r)=>{const idle=r.inactivity,l=levels[idle.level]||levels.unknown;return <tr key={r.id}><td><b>{r.offer}</b>{r.stop?.stopped&&<small>已停售 · 库存仍需处理</small>}</td><td>{categories.label(r.storeId,r.offer,r.sku)}</td><td>{r.store}<small>{clusterLabel(r.cluster)}{scope==='store'?` · ${r.clusterCount} 个库存集群`:''}</small></td><td className="num"><b>{number(r.available)}</b><small>{r.stale?'库存已过期':'件'}</small></td><td className="num">{idle.recentDaily==null?'—':idle.recentDaily.toLocaleString('zh-CN',{maximumFractionDigits:2})}<small>近 {data?.settings.days} 天 · 件/天</small></td><td className="num"><b className={idle.level==='critical'||idle.level==='warning'?'orange-text':''}>{idle.days===null?'待核实':`${idle.lowerBound?'≥ ':''}${idle.days} 天`}</b><small>{idle.days===null?'等待有效数据':idle.lowerBound?'已确认下限':'连续完整自然日'}</small></td><td className="num">{idle.lastSale||'回查范围内未确认'}<small>截至 {idle.through}</small></td><td><span className={'badge '+l.color}><i/>{l.label}</span><small className="idle-reason">{idle.reason||(idle.lowerBound?'未查到更早销售，仅报告已覆盖天数':'最近销售后连续无订单')}</small></td><td><LiquidButton className="button small" onClick={()=>onDetail(r)}>查看库存</LiquidButton></td></tr>;})}</tbody></table></div>{!filtered.length&&<div className="empty"><h3>{data?'没有匹配的滞销记录':'正在读取库存'}</h3><p>{data?'调整筛选，或更新 90 天销量。':'请稍候…'}</p></div>}<div className="table-foot"><span>共 {filtered.length} 条</span><div><button disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>上一页</button><span>{currentPage} / {pageCount}</span><button disabled={currentPage===pageCount} onClick={()=>setPage(currentPage+1)}>下一页</button></div></div></section>
+    <section className="panel"><div className="panel-head"><div><h2>无日销 · 滞销明细 <span className="count">{filtered.length}</span></h2></div><LiquidButton className="button small" disabled={!filtered.length} onClick={exportCsv}>导出滞销清单</LiquidButton></div><div className="table-controls work-filter-surface"><SkuCategoryFilter value={category} onChange={setCategory}/><input aria-label="搜索滞销货号" placeholder="搜索货号、名称或店铺" value={search} onChange={e=>setSearch(e.target.value)}/><FilterSelect aria-label="滞销预警级别" value={level} onValueChange={nextValue=>setLevel(nextValue)}><option value="all">全部级别</option>{Object.entries(levels).map(([key,v])=><option key={key} value={key}>{v.label}</option>)}</FilterSelect><FilterSelect aria-label="最少无销量天数" value={minDays} onValueChange={nextValue=>setMinDays(Number(nextValue))}>{[1,7,14,30,60,90].map(n=><option key={n} value={n}>无销量 ≥ {n} 天</option>)}</FilterSelect></div>
+    {!data&&!error?<TableSkeleton columns={9} rows={8} label="正在读取库存"/>:data&&<>
+    <div className="table-scroll wb-table-scroll"><table className="idle-table wb-table wb-freeze-1">
+      <thead><tr><th>货号</th>
+        <th>分类</th>
+        <th>店铺 / {scope==='store'?'范围':'集群'}</th>
+        <th className="num">可售库存</th>
+        <th className="num">近期日销</th>
+        <th className="num">连续无销量天数</th>
+        <th className="num">最近查到的销售日</th>
+        <th>预警 / 数据状态</th>
+        <th>操作</th></tr></thead>
+      <tbody>{filtered.slice((currentPage-1)*20,currentPage*20).map((r)=>{const idle=r.inactivity,l=levels[idle.level]||levels.unknown;return <tr key={r.id}><td><b>{r.offer}</b>{r.stop?.stopped&&<small>已停售 · 库存仍需处理</small>}</td>
+        <td>{categories.label(r.storeId,r.offer,r.sku)}</td>
+        <td>{r.store}<small>{clusterLabel(r.cluster)}{scope==='store'?` · ${r.clusterCount} 个库存集群`:''}</small></td>
+        <td className="num"><b>{number(r.available)}</b><small>{r.stale?'库存已过期':'件'}</small></td>
+        <td className="num">{tableValue(idle.recentDaily?.toLocaleString('zh-CN',{maximumFractionDigits:2}))}<small>近 {data?.settings.days} 天 · 件/天</small></td>
+        <td className="num"><b className={idle.level==='critical'||idle.level==='warning'?'orange-text':''}>{idle.days===null?'待核实':`${idle.lowerBound?'≥ ':''}${idle.days} 天`}</b><small>{idle.days===null?'等待有效数据':idle.lowerBound?'已确认下限':'连续完整自然日'}</small></td>
+        <td className="num">{idle.lastSale||'回查范围内未确认'}<small>截至 {idle.through}</small></td>
+        <td><span className={'badge '+l.color}><i/>{l.label}</span><small className="idle-reason">{idle.reason||(idle.lowerBound?'未查到更早销售，仅报告已覆盖天数':'最近销售后连续无订单')}</small></td>
+        <td><LiquidButton className="button small" onClick={()=>onDetail(r)}>查看库存</LiquidButton></td></tr>;})}
+      </tbody>
+    </table></div>
+    {!filtered.length&&<div className="empty"><h3>没有匹配的滞销记录</h3><p>调整筛选，或更新 90 天销量。</p></div>}
+    <div className="table-foot"><span>共 {filtered.length} 条</span><div><button disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>上一页</button><span>{currentPage} / {pageCount}</span><button disabled={currentPage===pageCount} onClick={()=>setPage(currentPage+1)}>下一页</button></div></div>
+    </>}
+  </section>
     <details className="operation-details"><summary>无销量天数怎么算</summary><p>按非取消 FBO 订单统计完整自然日。整店模式下，任一集群售出都会重新计时。“≥”表示已确认的无销量天数下限。缺货或新品可结合库存历史核对。</p></details>
   </div>;
 }

@@ -1,4 +1,5 @@
 'use client';
+import {TableSkeleton} from './table-skeleton';
 import {SyncButton} from './sync-button';
 import {useEffect,useRef,useState} from 'react';
 
@@ -33,6 +34,7 @@ export function PriceRequestStats({id}:{id:string}){
       <SyncButton type="button" className="text-button" running={busy} success={!error&&!!rows} busyLabel="读取中" onClick={()=>void load()}>刷新统计</SyncButton></div>
     {!!rows?.length&&<p>近 7 天　{summary(rows)}<br/>库存接口　{summary(rows.filter(r=>r.endpoint==='/v1/analytics/stocks'))}</p>}
     {error&&<p role="alert">{error}</p>}
+    {busy&&!rows&&<TableSkeleton columns={9} rows={4} label="正在读取请求统计"/>}
     {rows&&(!rows.length?<p>暂无请求记录</p>:<div className="table-scroll"><table><thead><tr>
       {['日期（UTC）','接口','来源','请求','重复','429','复用','重试','冷却拦截'].map((s,i)=><th key={s} className={i===0||i>=3?'num':undefined}>{s}</th>)}
     </tr></thead><tbody>{rows.map(row=><tr key={JSON.stringify([row.day,row.endpoint,row.source])}>

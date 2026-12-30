@@ -1,4 +1,5 @@
 'use client';
+import {PanelSkeleton} from './table-skeleton';
 import {useEffect,useState,useRef} from 'react';
 import {RefreshCw} from 'lucide-react';
 import {shiftDay} from '../lib/replenishment';
@@ -104,7 +105,9 @@ export function DailySales({shop,matches,onRefresh}:{shop:string;matches:(row:Li
         aria-pressed={point===p} onClick={()=>pick(p.date)} onMouseEnter={()=>pick(p.date)} onFocus={()=>pick(p.date)}>
         <span>{p.units??'—'}</span><i style={{height:p.units?Math.max(3,88*p.units/max):0}}/>
         <small>{points.length<16||i%4===0||i===points.length-1?p.date.slice(5).replace('-','/'):' '}</small>
-      </button>)}</div>:<p role="status">{!data?'等待读取销量':!shops.length?'当前范围内没有启用的店铺':progress?'正在读取销量…':data.canSync?'暂无销量记录，可点击同步每日销量':'等待管理员同步销量'}</p>}
+      </button>)}</div>:
+      (!data&&!errors.length||shops.length>0&&progress)?<PanelSkeleton lines={4} label="正在读取销量"/>:
+      data&&<p role="status">{!shops.length?'当前范围内没有启用的店铺':data.canSync?'暂无销量记录，可点击同步每日销量':'等待管理员同步销量'}</p>}
     {!!missing.length&&<p>{missing.join('，')}</p>}
     {!!errors.length&&<p role="alert">未能更新，保留已读取的数据 · {errors.join('，')}</p>}
   </section>

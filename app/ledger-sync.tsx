@@ -1,4 +1,5 @@
 'use client';
+import {PanelSkeleton} from './table-skeleton';
 import {Check,ChevronRight,Clock,CloudUpload,TriangleAlert,X} from 'lucide-react';
 import {useState,useEffect,useRef} from 'react';
 
@@ -118,7 +119,7 @@ export function LedgerSync({reload,generatedAt}: {reload: () => void; generatedA
   const message=busy==='submit'?'正在提交账本同步请求…':busy?'正在检查账本状态…':error||
     (offline?'请管理员检查本机报表服务配置。':delayed?'已等待至少 5 分钟，请检查本机报表服务是否运行。':
       waiting?'已排队，等待本机报表服务确认。页面会自动检查进度。':
-      done?'账本已同步。':status?'当前没有排队中的同步任务。':'正在读取账本状态…');
+      done?'账本已同步。':'当前没有排队中的同步任务。');
   const action=busy==='submit'?'正在提交…':busy?'正在检查…':error||offline?'重新检查':waiting?'检查进度':'上传本机账本';
   const title=label+' · 本机账本上传至云端工作台，查看详情';
   return <>
@@ -139,7 +140,8 @@ export function LedgerSync({reload,generatedAt}: {reload: () => void; generatedA
           <div><dt>当前账本生成时间</dt><dd>{formatTime(generatedAt)}</dd></div>
           {pending&&<div><dt>请求提交时间</dt><dd>{formatTime(pending)}</dd></div>}
         </dl>
-        <p role="status" data-warning={warning}>{message}</p>
+        {!status&&!error&&!busy?<PanelSkeleton lines={1} label="正在读取账本状态"/>:
+          <p role="status" data-warning={warning}>{message}</p>}
         <button type="button" className="ledger-action" disabled={!!busy||done||(!status&&!error)}
           onClick={sync}>{action}</button>
       </div>

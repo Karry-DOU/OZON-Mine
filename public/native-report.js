@@ -1,6 +1,7 @@
 // The React host owns routing, authentication and the business scope.
 window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,registry,signal,upload,loadExcel){
  const el=id=>reportRoot.getElementById(id),main=el('main'),filters=el('filters');
+ const loadingSlot='<slot name="report-loading"></slot>';
  let csrf=X.csrf;
  const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
  const fmt=v=>v==null?'待核':Number(v).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -155,8 +156,8 @@ const Compare=(()=>{
    const was=el('periodBody');
    if(was){if(was.dataset.view!==String(page))was.replaceChildren();was.inert=true;was.setAttribute('aria-busy','true')}
    const host=el('compare');
-   // Only show a loading message for a slow response, not for every local read.
-   setTimeout(()=>{if(id===requestId&&host.isConnected&&!host.childElementCount)host.textContent='正在读取周期…'},220);
+   // Delay the placeholder for fast local reads. Never replace an error or existing data.
+   setTimeout(()=>{if(id===requestId&&host.isConnected&&!host.hasChildNodes())host.innerHTML=loadingSlot},220);
    try{const next=await api('/period-rule');if(!active()||id!==requestId)return;rule=next;restore();render()}
    catch(e){if(active()&&id===requestId)el('compare').textContent=e.message}
  }
@@ -201,7 +202,7 @@ const Compare=(()=>{
      '<div class="chips">'+seq.map((s,i)=>{
        const caption=label(s)+(s<=cutoff()&&(end(s)>cutoff()||end(s)===rule.today)?' · 截至 '+cutoff():'');
        return '<div class="rangeChip"><button title="'+esc(rangeTitle(s))+'" type=button data-period="'+i+'" aria-pressed="false">'+esc(caption)+'</button><button type=button class="chipAction" data-drop="'+i+'" aria-label="'+(seq.length>1?'移除':'更改')+esc(label(s))+'">'+(seq.length>1?'×':'▾')+'</button></div>'
-     }).join('')+'</div><div id="modules" aria-live="polite">正在读取已保存的数据…</div>');
+     }).join('')+'</div><div id="modules" aria-live="polite">' + loadingSlot + '</div>');
    ++requestId;
    if(unset){region.inert=false;region.removeAttribute('aria-busy');region.innerHTML=html;enterContent(region);return}
    if(!region.querySelector('.panel,.trace'))region.innerHTML=html;
@@ -945,7 +946,7 @@ const Compare=(()=>{
  async function liveView(){
    const id=++requestId,region=el('periodBody');
    region.dataset.view=String(page);region.inert=false;region.removeAttribute('aria-busy');
-   region.innerHTML='<div id="modules"><section class=panel><header><h2>库存快照</h2><button class="action push" id=stockSync '+(busy?'disabled':'')+'>'+ (busy?'正在同步…':'同步库存')+'</button></header><div class="inner liveStock"><div id=syncMsg role=status>'+esc(notice)+'</div><div id=stockTable>正在读取已保存的库存…</div></div></section></div>';
+   region.innerHTML='<div id="modules"><section class=panel><header><h2>库存快照</h2><button class="action push" id=stockSync '+(busy?'disabled':'')+'>'+ (busy?'正在同步…':'同步库存')+'</button></header><div class="inner liveStock"><div id=syncMsg role=status>'+esc(notice)+'</div><div id=stockTable>' + loadingSlot + '</div></div></section></div>';
    el('stockSync').hidden=true;el('stockSync').style.display='none';
    const body=el('stockTable');
    try{
@@ -979,7 +980,7 @@ const Compare=(()=>{
  async function ratesPage(){
    const seq=++requestId;
    el('period').textContent='1 CNY 折合 RUB';
-   main.innerHTML='<section class="box fxBoard" id="fxBoard">正在读取汇率…</section>';
+   main.innerHTML='<section class="box fxBoard" id="fxBoard">' + loadingSlot + '</section>';
    const box=el('fxBoard');
    let data;
    try{data=await api('/fx')}catch(e){box.textContent=e.message;return}
@@ -1173,7 +1174,7 @@ async function storeApi(form){
  return data.stores
 }
 async function storesPage(){
- const id=++storesRequest;main.innerHTML='<p>正在读取店铺…</p>';
+ const id=++storesRequest;main.innerHTML=loadingSlot;
  try{const rows=await storeApi();if(page!==7||id!==storesRequest)return;storeList=rows;showStores()}
  catch(e){if(page===7)main.innerHTML=card('店铺管理',warn(e.message))}
 }
@@ -1770,7 +1771,7 @@ const FeeSettings=(()=>{
  }
  async function open(op=null,message='',drafts=[],view=null){
    const id=++seq;
-   main.innerHTML=card('计费类型映射','<p role="status">正在读取词条…</p>');
+   main.innerHTML=card('计费类型映射',loadingSlot);
    try{
      let data=await api(op);
      if(id!==seq||page!==12)return;
@@ -1824,7 +1825,7 @@ const FeeSettings=(()=>{
  };
  if(initial===7){frame();storesPage();return}
  if(initial===2&&upload)page=3;
- main.textContent='正在读取…';
+ main.innerHTML=loadingSlot;
  loadData().then(()=>{
    if(!X||signal.aborted)return;
    if(page===3&&upload){

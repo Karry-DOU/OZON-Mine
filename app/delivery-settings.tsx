@@ -1,4 +1,5 @@
 'use client';
+import {TableSkeleton} from './table-skeleton';
 import {useEffect,useState} from 'react';
 import {FilterSelect} from './filter-select';
 import {FeeDialog} from './price-fees';
@@ -22,11 +23,12 @@ export function DeliverySettings({reload}:{reload:()=>void}){
 function Editor({close,reload}:{close:()=>void;reload:()=>void}){
   const [items,setItems]=useState<Product[]>([]),[query,setQuery]=useState(''),[busy,setBusy]=useState(false);
   const [store,setStore]=useState(''),[rule,setRule]=useState('');
-  const [message,setMessage]=useState('正在加载商品…'),[error,setError]=useState('');
+  const [loading,setLoading]=useState(true);
+  const [message,setMessage]=useState(''),[error,setError]=useState('');
   const [selected,setSelected]=useState<Product|null>(null),[value,setValue]=useState('');
   useEffect(()=>{let active=true;request().then(list=>{
-    if(active){setItems(list);setMessage('');}
-  }).catch(e=>{if(active){setMessage('');setError(e.message);}});return ()=>{active=false};},[]);
+    if(active)setItems(list);
+  }).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return ()=>{active=false};},[]);
   const stores=new Map(items.map(p=>[p.storeId,p.storeName]));
   const terms=query.toLowerCase().trim().split(/\s+/);
   const matches=items.filter(p=>{
@@ -64,14 +66,14 @@ function Editor({close,reload}:{close:()=>void;reload:()=>void}){
         </FilterSelect>
         <button className="text-button" disabled={busy||!(query||store||rule)} onClick={()=>{filter(setQuery,'');setRule('');setStore('')}}>重置</button>
       </div>
-      <div className="delivery-list">
+      {loading?<TableSkeleton columns={4} rows={5} label="正在加载商品"/>:<div className="delivery-list">
         <div className="delivery-head"><span>SKU ({matches.length})</span><span>店铺</span><span>货号</span><span>最低送货量</span></div>
         {matches.map(p=><button key={JSON.stringify([p.storeId,p.sku])} disabled={busy}
         aria-pressed={selected===p||selected?.storeId===p.storeId&&selected.sku===p.sku}
         onClick={()=>{setSelected(p);setValue(String(p.minimum??''));setMessage('');setError('')}}>
         <span>{p.sku}</span><span>{p.storeName}</span><span>{p.offer}</span>
         <span>{p.minimum?p.minimum+' 件':'不限'}</span></button>)}
-        {!matches.length&&!message&&!error&&<p>暂无匹配商品</p>}</div>
+        {!matches.length&&!message&&!error&&<p>暂无匹配商品</p>}</div>}
       {selected&&<form onSubmit={e=>{e.preventDefault();void save()}}>
         <strong>{selected.sku} · {selected.storeName} · {selected.offer}</strong>
         <label>单次单集群最低送货量（件）<input inputMode="numeric" pattern="[0-9]+" placeholder="不限" value={value} disabled={busy} onChange={e=>{setValue(e.target.value);setMessage('');setError('')}}/></label>

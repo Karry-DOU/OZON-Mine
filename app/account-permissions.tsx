@@ -1,4 +1,5 @@
 'use client';
+import {PanelSkeleton} from './table-skeleton';
 import {useClock} from './use-clock';
 import {IssueFold} from "./issue-fold";
 import {SyncButton} from './sync-button';
@@ -69,8 +70,12 @@ export function AccountPermissionsPanel(){
     <div className="account-module-heading"><h2>改价授权</h2></div>
     <section className="panel account-identity">
       <div className="account-icon"><ShieldCheck size={25}/></div>
-      <div className="account-identity-copy"><span className="account-eyebrow">当前登录账号</span><h2>{view?.me.email||'正在读取账号…'}</h2>
-        <p>{view?.me.managementRole==='owner'?'改价授权所有人':view?.me.managementRole==='admin'?'工作台管理员':'普通账号'}</p><p>{view?.me.canWrite?'已授权店铺（未连接线上改价）：'+view.me.stores.map(s=>s.name).join('、'):'暂无实际改价权限'}</p>
+      <div className="account-identity-copy">
+        {view?<>
+          <span className="account-eyebrow">当前登录账号</span><h2>{view.me.email}</h2>
+          <p>{view.me.managementRole==='owner'?'改价授权所有人':view.me.managementRole==='admin'?'工作台管理员':'普通账号'}</p>
+          <p>{view.me.canWrite?'已授权店铺（未连接线上改价）：'+view.me.stores.map(s=>s.name).join('、'):'暂无实际改价权限'}</p>
+        </>:loading?<PanelSkeleton lines={2} label="正在读取账号"/>:<h2>当前登录账号</h2>}
       </div>
       <SyncButton className="button" running={loading} success={!error&&!!view} disabled={loading||busy} busyLabel="刷新中" onClick={refresh}><RefreshCw size={16}/>刷新权限</SyncButton>
     </section>

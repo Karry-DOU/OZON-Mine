@@ -1,4 +1,5 @@
 'use client';
+import {PanelSkeleton} from './table-skeleton';
 
 import {useEffect,useRef,useState} from 'react';
 import type {Plan} from '../lib/replenishment';
@@ -99,7 +100,7 @@ export function PlanStatusDialog({plan,onChanged,onClose}:{
       <dt>最新同步状态</dt><dd>{current.syncedStatus?statusLabel[current.syncedStatus]:'暂无同步状态'}</dd>
     </dl>
     {current.sourceUnavailable&&<p className="notice neutral">本次供货清单未包含该计划，历史数量不计入待入库。</p>}
-    {!view&&!error&&<p className="muted-text" role="status">正在核对当前账号与计划状态…</p>}
+    {!view&&!error&&<PanelSkeleton lines={3} label="正在核对当前账号与计划状态"/>}
     {view&&<p className={view.canEdit?'muted-text':'notice neutral'}>{view.viewerEmail} · {view.canEdit?'可修改状态':'只读。当前账号没有补货计划状态编辑权限。'}</p>}
     {view?.canEdit&&(restoring?<div className="plan-status-edit">
       <p>{current.syncedStatus?'恢复后，当前状态将采用最新同步状态「'+statusLabel[current.syncedStatus]+'」。':'尚无同步状态。恢复后将保留「'+statusLabel[current.status]+'」，直至下一次成功同步。'}</p>
