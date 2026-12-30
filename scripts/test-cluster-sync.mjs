@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
-import {Miniflare,Response} from 'miniflare';
+import {Miniflare,Response} from './worker-test-runtime.mjs';
 import {refreshClusters} from '../lib/cluster-refresh.ts';
 import {parseDaily,parseCpc,addMetrics,ratios} from '../lib/ads-model.ts';
 import {clusterLabel,importCluster} from '../lib/cluster-label.ts';

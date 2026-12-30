@@ -1,11 +1,11 @@
-import {Miniflare} from 'miniflare';
+import {Miniflare} from './worker-test-runtime.mjs';
 import {readdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 const owner='owner@example.invalid',staff='employee@example.invalid',secret=randomUUID(),password=randomUUID();
 const files=readdirSync('dist/server',{recursive:true}).filter(x=>x.endsWith('.js')&&x!=='index.js');
 const modules=['index.js',...files].map(x=>({type:'ESModule',path:'dist/server/'+x.replaceAll('\\','/')}));
-const mf=new Miniflare({modules,compatibilityFlags:['nodejs_compat'],compatibilityDate:'2025-10-01',d1Databases:['DB'],bindings:{LEDGER_OWNER_EMAIL:owner,LOGIN_SETUP_SECRET:secret}});
+const mf=new Miniflare({modules,outboundService(){throw Error('Unexpected network request in login test')},compatibilityFlags:['nodejs_compat'],compatibilityDate:'2025-10-01',d1Databases:['DB'],bindings:{LEDGER_OWNER_EMAIL:owner,LOGIN_SETUP_SECRET:secret}});
 const origin='https://test.invalid';
 async function call(path,cookie='',form,extra={}){
  const r=await mf.dispatchFetch(origin+path,{redirect:'manual',headers:{cookie,origin,...extra},...form?{method:'POST',body:new URLSearchParams(form)}:{}});
