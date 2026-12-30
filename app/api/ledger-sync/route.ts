@@ -1,25 +1,29 @@
 import {authorize,failure,reply,getStores} from '../../../lib/server';
 import {dailySales,refreshDaily} from '../../../lib/daily-sales';
-import {job,enqueue,today} from '../../../lib/report-jobs';
+import {begin,status,advance,published} from '../../../lib/cloud-ledger';
+import {today} from '../../../lib/report-jobs';
 import {runPart} from '../../../lib/workbench-sync';
 import {live} from '../../../lib/live-ozon';
 import {isWorkspaceOwner} from '../../../lib/account-permissions-server';
-import {ledger,ledgerSyncStatus,requestSync} from '../../../lib/sites-reports';
+import {ledger} from '../../../lib/sites-reports';
 export async function GET(req:Request){
  try{const user=await authorize(req);
  if(new URL(req.url).searchParams.has('daily'))return await dailySales(await isWorkspaceOwner(user));
  if(new URL(req.url).searchParams.has('ozon')){
    if(!await isWorkspaceOwner(user))return reply({error:'仅限管理员'},403);
-   return reply({job:await job(),today:today(),configured:(await ledgerSyncStatus()).configured,latest:(await ledger()).meta['/period-rule']?.latest});
+   const {id}=await ledger();
+   const mark=await published(id);
+   return reply({job:await status(),today:today(),configured:true,latest:mark?.seller||today(),published:mark?.at});
  }
- return reply(await ledgerSyncStatus())}catch(e){return failure(e)}
+ const task=await status();
+ return reply({configured:true,pending:task?.running?new Date(task.at).toISOString():null,delayed:!!task?.running&&Date.now()-task.at>300000})}catch(e){return failure(e)}
 }
 export async function POST(req:Request){
  try{
    const user=await authorize(req);
    if(req.headers.get('x-sync-action')==='ozon'){
      if(req.headers.get('origin')!==new URL(req.url).origin||!await isWorkspaceOwner(user))return reply({error:'仅限管理员'},403);
-     const body=await req.json() as Parameters<typeof enqueue>[0]&{id?:string;part:'recent'|'comparison'|'stock';manual?:boolean};
+     const body=await req.json() as Parameters<typeof begin>[0]&{ticket?:string;id?:string;part:'recent'|'comparison'|'stock';manual?:boolean};
      if(body.kind==='daily'){
        const store=(await getStores()).find(s=>s.id===body.id&&s.enabled&&s.sellerConfigured);
        if(!store)return reply({error:'店铺已停用或未配置 Seller API'},400);
@@ -43,11 +47,11 @@ export async function POST(req:Request){
        }
        return reply({error:errors.join(' · ')});
      }
-     return await enqueue(body);
+     if(body.kind==='advance'||body.kind==='cancel')return await advance(body.ticket||'',body.kind==='cancel');
+     return await begin(body);
    }
    if(req.headers.get('origin')!==new URL(req.url).origin||req.headers.get('x-sync-action')!=='refresh')return reply({error:'来源校验失败'},403);
    if(!await isWorkspaceOwner(user))return reply({error:'仅限管理员'},403);
-   await requestSync();
-   return reply(await ledgerSyncStatus(),202);
+   return reply({error:'请刷新工作台，选择云端日报的同步范围'},409);
  }catch(e){return failure(e)}
 }

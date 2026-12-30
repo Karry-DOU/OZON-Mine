@@ -1,0 +1,96 @@
+import {env} from 'cloudflare:workers';
+import {getStores,compareState,readState,reply,reportLease,writeState} from './server';
+import {collectDay} from './cloud-source';
+import {today} from './report-jobs';
+import {ledger} from './sites-reports';
+
+const key='cloud-report:job';
+type Task={id:string;name:string;kind:'ads'|'seller';client:string};
+type RequestRange={start:string;end:string;kind:string};
+type Run=RequestRange&{ticket:string;base:string;tasks:Task[];index:number;total:number;running:boolean;failed:boolean;message:string;at:number;percent:number};
+const current=()=>readState<Run>(key);
+function visible(r:Run|null){
+ if(!r)return null;
+ const {ticket,kind,start,end,running,failed,message,at,percent}=r;
+ return {ticket,kind,start,end,running,failed,message,at,percent};
+}
+export async function status(){return visible(await current())}
+const valid=(d:string)=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+export async function begin({kind,start,end}:RequestRange){
+ if(!['seller','ads','all'].includes(kind)||!valid(start)||!valid(end)||end<start||end>today())return reply({error:'请核对同步日期'},400);
+ const days=1+(Date.parse(end)-Date.parse(start))/86400000;
+ if(days>31)return reply({error:'每批最多 31 天，请分段同步'},400);
+ const before=await current();
+ if(before?.running)return reply({error:'已有云端任务正在处理'},409);
+ const tasks:Task[]=[];
+ for(const s of await getStores()){
+  if(!s.enabled)continue;
+  for(const mode of ['seller','ads'] as const){
+   if((kind===mode||kind==='all')&&(mode==='seller'?s.sellerConfigured:s.performanceConfigured))
+    tasks.push({kind:mode,id:s.id,name:s.name,client:s.client_id});
+  }
+ }
+ if(!tasks.length)return reply({error:'没有已启用并配置对应 API 的店铺'},400);
+ const run:Run={ticket:crypto.randomUUID(),base:(await ledger()).id,kind,start,end,tasks,index:0,total:days*tasks.length,
+  running:true,failed:false,at:Date.now(),percent:0,message:'云端任务已创建'};
+ return await compareState(key,run,before)?reply({job:visible(run)},202):reply({error:'请刷新同步状态'},409);
+}
+const db=()=>env.DB!;
+const stage=(run:Run)=>'cloud-stage:'+run.ticket+':';
+export const prefix=(base:string)=>'cloud-day:'+base+':';
+export const stamp=(base:string)=>'cloud-published:'+base;
+type Published={at:string;first?:string;seller?:string;ads?:string};
+export const published=(id:string)=>readState<Published>(stamp(id));
+async function publish(run:Run,next:Run){
+ const from=stage(run),to=prefix(run.base),now=new Date().toISOString();
+ const mark:Published={...await published(run.base),at:now};
+ if(!mark.first||mark.first>run.start)mark.first=run.start;
+ for(const t of run.tasks)if((mark[t.kind]||'')<run.end)mark[t.kind]=run.end;
+ // The count, base and CAS guards are checked inside the same D1 transaction.
+ const guard='EXISTS(SELECT 1 FROM monitor_state WHERE key=? AND value=?)';
+ const check=guard+' AND '+guard+' AND (SELECT count(*) FROM monitor_state WHERE key>=? AND key<?)=?';
+ const args=[key,JSON.stringify(run),'ledger:v1:active',run.base,from,from+'~',run.total];
+ const result=await db().batch([
+  db().prepare('INSERT OR REPLACE INTO monitor_state SELECT ? || substr(key,?),value,? FROM monitor_state WHERE key>=? AND key<? AND '+check)
+   .bind(to,from.length+1,now,from,from+'~',...args),
+  db().prepare('INSERT OR REPLACE INTO monitor_state SELECT ?,?,? WHERE '+check).bind(stamp(run.base),JSON.stringify(mark),now,...args),
+  db().prepare('UPDATE monitor_state SET value=?,updated_at=? WHERE key=? AND '+check).bind(JSON.stringify(next),now,key,...args),
+  db().prepare('DELETE FROM monitor_state WHERE key>=? AND key<? AND '+guard).bind(from,from+'~',key,JSON.stringify(next))
+ ]);
+ if(!result[2].meta.changes)throw Error('账本版本变化或分片缺失');
+}
+export async function advance(ticket:string,cancel=false){
+ const lease=await reportLease(key);
+ if(!lease)return reply({job:await status()});
+ try{
+  const run=await current();
+  if(!run?.running||ticket!==run.ticket)return reply({job:visible(run)});
+  const task=run.tasks[run.index%run.tasks.length];
+  const day=new Date(Date.parse(run.start)+86400000*Math.floor(run.index/run.tasks.length)).toISOString().slice(0,10);
+  try{
+   if(cancel)throw Error('已取消');
+   const stores=await getStores();
+   const s=stores.find(v=>v.enabled&&v.id===task.id&&v.name===task.name&&v.client_id===task.client&&
+    (task.kind==='seller'?v.sellerConfigured:v.performanceConfigured));
+   if(!s)throw Error('店铺授权发生变化');
+   const data=await collectDay({...s,requestSource:'cloud-report'},day,task.kind);
+   if(new TextEncoder().encode(JSON.stringify(data)).length>1800000)throw Error('单日数据过大');
+   await lease.renew();
+   await writeState(stage(run)+day+':'+task.kind+':'+encodeURIComponent(s.id),data);
+   const index=run.index+1,running=index<run.total;
+   const scope=[...new Set(run.tasks.map(t=>t.kind==='seller'?'销售、计费和退货':'广告'))].join('、');
+   const next={...run,index,running,at:Date.now(),percent:Math.floor(index*100/run.total),
+     message:running?day+' · '+s.name+' · '+index+'/'+run.total:scope+'已更新 · '+new Set(run.tasks.map(t=>t.id)).size+' 家店铺'};
+   if(!running)await publish(run,next);
+   else await compareState(key,next,run);
+  }catch(e){
+   const reason=e instanceof Error&&!/secret|token|key=|bearer/i.test(e.message)?e.message.slice(0,110):'请求异常';
+   const failed={...run,running:false,failed:true,at:Date.now(),message:day+' · '+task.name+' · '+reason+'，本批未发布'};
+   if(await compareState(key,failed,run)){
+    const from=stage(run);
+    await db().prepare('DELETE FROM monitor_state WHERE key>=? AND key<?').bind(from,from+'~').run();
+   }
+  }
+  return reply({job:await status()});
+ }finally{await lease.release()}
+}

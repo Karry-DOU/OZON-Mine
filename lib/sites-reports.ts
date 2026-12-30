@@ -15,23 +15,13 @@ const queueKey='python:manual-sync';
 export async function pendingSync(){
  return (await db().prepare('SELECT value FROM monitor_state WHERE key=?').bind(queueKey).first<{value:string}>())?.value??null;
 }
-export async function ledgerSyncStatus(){
- const pending=await pendingSync();
- const age=pending?Date.now()-Date.parse(pending):0;
- return {pending,delayed:!!pending&&(!Number.isFinite(age)||age>=5*60000),configured:!!bindings().SYNC_VERIFY_KEY};
-}
-export async function requestSync(){
- if(!bindings().SYNC_VERIFY_KEY)throw Error('未连接本机报表服务');
- const now=new Date().toISOString();
- await db().prepare('INSERT OR IGNORE INTO monitor_state(key,value,updated_at) VALUES(?,?,?)').bind(queueKey,now,now).run();
-}
 async function active(){
  return (await db().prepare('SELECT value FROM monitor_state WHERE key=?').bind(head).first<{value:string}>())?.value||null;
 }
 export type LedgerMeta={
  [path:string]:unknown;shops:import('./server').Store[];generated:string;versions:number[];filters:(string|number)[][];clusters:Record<string,import('./inventory-types').StockSnapshot>;has_inventory:boolean;
  '/admin/stores':{stores:{name:string;skus:number;operations:boolean;inventory:boolean}[]};
- '/preview-products':import('./sku-categories-server').MasterProduct[];'/period-rule':{today:string;latest:string};'/data':{publication:object};'/workbench-context':{ver:number;bizCalendar?:Record<string,string>};
+ '/preview-products':import('./sku-categories-server').MasterProduct[];'/period-rule':{today:string;latest:string};'/data':{publication:object};'/workbench-context':{items?:unknown[];ver:number;bizCalendar?:Record<string,string>};
  '/fx'?:{rates?:Record<string,number>;calendar?:Record<string,string>;history?:unknown[]};
 };
 type LedgerReport={reportVersion:number;periods:{start:string;end:string;ad:{until:string};until?:string|null}[];unresolved:unknown[]};
@@ -121,7 +111,11 @@ export async function report(params:URLSearchParams){
  const reply=(val:unknown,status=200)=>Response.json(val,{status,headers:{'Cache-Control':'private, no-store'}});
  if(path==='/data'){const data=meta[path];return reply({...data,revision:id,publication:{...data.publication,today:(await import('./report-jobs')).today()}})}
  if(path==='/workbench-context')return reply({...meta[path],synced:meta.generated,revision:id});
- if(['/period-rule','/settings/fees'].includes(path))return reply(meta[path]);
+ if(path==='/period-rule'){
+   const cloud=await (await import('./cloud-ledger')).published(id);
+   return reply({...meta[path],cloud:cloud&&{...cloud,today:(await import('./report-jobs')).today()}});
+ }
+ if(path==='/settings/fees')return reply(meta[path]);
  const scope=['shop','project','sub','product'].map(k=>params.get(k)||'');
  const entry=meta.filters.find((row)=>scope.every((v,i)=>row[i]===v));
  if(!entry)return reply({error:'该组合暂无数据'},404);
@@ -147,6 +141,9 @@ export async function report(params:URLSearchParams){
  const ver=Number(params.get('reportVersion'));
  if(!meta.versions.includes(ver)||Number(params.get('head'))!==meta.versions[0])return reply({error:'账本已更新，请刷新'},409);
  const mode=params.get('mode')==='month'?'month':'week';
+ if(params.get('cloud')==='1'&&ver===meta.versions[0]&&['0','5','8'].includes(params.get('page')||'')){
+   return reply(await (await import('./cloud-view')).cloudView(id,meta,params,scope));
+ }
  const data=await read(id,ver+'/'+mode+'/'+idx);
  const starts=new Set(params.getAll('start'));
  data.periods=data.periods.filter((p)=>starts.has(p.start));

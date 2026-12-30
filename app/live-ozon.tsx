@@ -10,6 +10,12 @@ const labels:Record<string,string>={seller:'销售、计费与退货',ads:'广�
 type Job={ticket:string;kind:string;running:boolean;failed:boolean;percent:number;message:string;start:string;end:string;at:number};
 const endpoint='/api/ledger-sync?ozon=1';
 export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;stores?:Parameters<typeof refreshClusters>[0]}){
+ const [revision,bump]=useState(0);
+ useEffect(()=>{
+  const change=()=>bump(n=>n+1);
+  window.addEventListener('ledger:changed',change);
+  return ()=>window.removeEventListener('ledger:changed',change);
+ },[]);
  const [connected,setConnected]=useState(false);
  const [step,setStep]=useState<{value:number;label:string}>();
  const [stockDone,setStockDone]=useState(false);
@@ -26,19 +32,29 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
     const data=await r.json() as {today:string;job?:Job;latest:string;configured:boolean};
     if(stopped)return;
     setConnected(data.configured);day(data.today);a(old=>old||data.latest||data.today);z(old=>old||data.today);
+    if(data.job?.running){
+      current.current=data.job;
+      set(data.job);
+      const step=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Action':'ozon'},
+        body:JSON.stringify({kind:'advance',ticket:data.job.ticket})});
+      if(!step.ok)throw Error();
+      note('');
+      data.job=(await step.json() as {job:Job}).job;
+      if(stopped)return;
+    }
     const prev=current.current,j=data.job;
-    if(prev&&j&&!j.running&&!j.failed&&(prev.running||prev.ticket!==j.ticket))latest.current();
+    if(j&&!j.running&&!j.failed&&(prev?.running||prev&&prev.ticket!==j.ticket||!prev&&revision>0))latest.current();
     if(!prev||j&&j.at>=prev.at){current.current=j;set(j)}
    }catch{if(!stopped)note('无法读取同步进度')}
-   if(!stopped)timer=setTimeout(poll,current.current?.running?4500:60000);
+   if(!stopped)timer=setTimeout(poll,current.current?.running?850:60000);
   }
   void poll();return ()=>{stopped=true;clearTimeout(timer)}
- },[job?.ticket]);
+ },[revision]);
  async function submit(mode:string,s=start,e=end,confirmed=false){
   if(busy||job?.running){note('已有同步任务正在处理');return}
   const dated=['seller','ads','all'].includes(mode);
   if(dated&&(!s||!e||s>e||e>today)){note('请核对覆盖日期');return}
-  if(dated&&!confirmed&&!confirm(s+' 至 '+e+' · 覆盖所有授权店铺的'+labels[mode]+'？'))return;
+  if(dated&&!confirmed&&!confirm(s+' 至 '+e+' · 更新对应已授权店铺的'+labels[mode]+'云端日报？原账本保留，每批最多 31 天。'))return;
   b(true);note('');setStockDone(false);
   try{
    if(mode==='stock'){
@@ -64,7 +80,7 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
    const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Action':'ozon'},body:JSON.stringify({kind:mode,start:s,end:e})});
    const data=await r.json() as {error?:string;job?:Job};
    if(!r.ok||data.error)throw Error(data.error||'同步失败');
-   if(data.job){current.current=data.job;set(data.job)}else{note(labels[mode]+'已更新');latest.current()}
+   if(data.job){current.current=data.job;set(data.job);window.dispatchEvent(new Event('ledger:changed'))}else{note(labels[mode]+'已更新');latest.current()}
    toggle(false)
   }catch(cause){const err=cause instanceof Error?cause:new Error(String(cause));note(err.message)}finally{b(false);setStep(undefined)}
  }
@@ -74,7 +90,7 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
   return ()=>window.removeEventListener('ozon:report',startJob)
  });
  if(!kinds[tab]||(tab==='sales'&&!connected))return null;
- const status=step?.label||message||(job&&job.kind===kinds[tab]?[labels[job.kind],job.kind==='stock'?'':job.start+' 至 '+job.end,job.message].filter(Boolean).join(' '):'');
+ const status=step?.label||message||(job&&(job.running||job.kind===kinds[tab]||job.kind==='all')?[labels[job.kind],job.kind==='stock'?'':job.start+' 至 '+job.end,job.message].filter(Boolean).join(' '):'');
  const warning=status&&(!message&&job?.failed||/失败|不全|未配置|异常|无法|限流|保留原值/.test(status));
  const direct=['stock','products'].includes(kinds[tab]);
  return <div className="ozon-live">
@@ -82,7 +98,7 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
  {open&&<><select aria-label="覆盖模块" value={kind} onChange={e=>select(e.target.value)}>{['all','seller','ads'].map(k=><option key={k} value={k}>{labels[k]}</option>)}</select>
  <input type="date" aria-label="覆盖开始" value={start} max={end||today} onChange={e=>a(e.target.value)}/>至
  <input type="date" aria-label="覆盖结束" min={start} max={today} value={end} onChange={e=>z(e.target.value)}/>
- <button disabled={busy||job?.running} onClick={()=>submit(kind)}>确认覆盖</button></>}
+ <button disabled={busy||job?.running} onClick={()=>submit(kind)}>同步到云端</button></>}
  {warning?<IssueFold dataIssue label="同步异常"><p>{status}</p></IssueFold>:<span role="status">{status}</span>}
  </div>
 }

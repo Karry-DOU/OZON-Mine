@@ -108,7 +108,7 @@ const Compare=(()=>{
    const reset=document.createElement('button');reset.textContent='重置';reset.onclick=()=>{scope.value='';for(const k in filter)filter[k]='';scope.dispatchEvent(new Event('change',{bubbles:true}))};bar.append(reset);
  }
  const start=s=>mode==='month'?s.slice(0,7)+'-01':add(s,-((weekday(s)-rule.weekday+7)%7));
- const key=()=>mode==='month'?'ozon.months':'ozon.weeks.'+rule.weekday;
+ const key=()=>(cloudMode()?'ozon.cloud.':'ozon.')+(mode==='month'?'months':'weeks.'+rule.weekday);
  const active=()=>analysis()&&el('compare');
  async function api(url,payload){
    let opts={};if(payload){const data=new FormData();data.set('csrf',csrf);for(let k in payload)data.set(k,payload[k]);opts={method:'POST',body:data}}
@@ -124,7 +124,15 @@ const Compare=(()=>{
    const defaults=[3,2,1,0].map(n=>mode==='week'?add(latest,-7*n):new Date(Date.UTC(+latest.slice(0,4),+latest.slice(5,7)-1-n,1)).toISOString().slice(0,10)).filter(s=>s>=first);
    selected[mode]=saved.length?saved.sort():defaults
  }
- let previousHead=null;
+ let previousHead=null,archive=false,cloudAvailable=false;
+ function cloudMode(){return cloudAvailable&&!archive}
+ function chooseSource(){
+   const latest=page===5?rule.cloud?.ads:[0,8].includes(page)?rule.cloud?.seller:null;
+   cloudAvailable=!!latest;
+   if(cloudMode()){
+     rule.latest=latest;rule.today=rule.cloud.today;rule.first=rule.cloud.first||latest;
+   }
+ }
  function versionPicker(){
    let bar=el('reportVersions');
    if(!bar){
@@ -158,7 +166,7 @@ const Compare=(()=>{
    const host=el('compare');
    // Delay the placeholder for fast local reads. Never replace an error or existing data.
    setTimeout(()=>{if(id===requestId&&host.isConnected&&!host.hasChildNodes())host.innerHTML=loadingSlot},220);
-   try{const next=await api('/period-rule');if(!active()||id!==requestId)return;rule=next;restore();render()}
+   try{const next=await api('/period-rule');if(!active()||id!==requestId)return;rule=next;chooseSource();restore();render()}
    catch(e){if(active()&&id===requestId)el('compare').textContent=e.message}
  }
  function switchMode(m){if(m===mode)return;mode=m;localStorage.setItem('ozon.mode',m);restore();render()}
@@ -173,6 +181,15 @@ const Compare=(()=>{
      el('compare').querySelector('.ruleButton').onclick=settings
    }
    versionPicker();
+   let source=el('cloudSource');
+   if(!source){
+     source=document.createElement('button');source.id='cloudSource';source.type='button';
+     el('periodSegment').after(source);
+     source.onclick=()=>{archive=!archive;previousHead=null;mount()}
+   }
+   source.hidden=!cloudAvailable;
+   source.textContent=cloudMode()?'云端日报 · 切换原账本':'原账本 · 切换云端日报';
+   if(cloudMode()){el('reportVersions').hidden=true;previousHead=null}
    let stockMode=el('stockMode');
    if(!stockMode){
      stockMode=document.createElement('div');stockMode.id='stockMode';stockMode.className='seg';stockMode.setAttribute('role','group');stockMode.setAttribute('aria-label','库存视图');
@@ -243,6 +260,7 @@ const Compare=(()=>{
    if(html){region.inert=true;region.setAttribute('aria-busy','true')}
    const args=new URLSearchParams({mode,shop:scope.value,page,...filter,ao:basis.value,exclude:exclude.value});
    const expected=previousHead===X.ver?X.coverage.previous:X.ver;
+   if(cloudMode())args.set('cloud','1');
    args.set('reportVersion',String(expected));args.set('head',String(X.ver));
    selected[mode].forEach(s=>args.append('start',s));
    try{const data=await api('/compare?'+args);
@@ -250,7 +268,13 @@ const Compare=(()=>{
      // Commit the matching labels and numbers in a single paint.
      if(html)region.innerHTML=html;
      if(data.reportVersion!==expected)throw Error('报表版本已变化，请刷新');
-     editVer=data.editVer;columns=data.periods;returnIssues=data.unresolved||[];last=data.latest;paint();enterContent(el('modules'))
+     editVer=data.editVer;columns=data.periods;returnIssues=data.unresolved||[];last=data.latest;paint();
+     if(cloudMode()){
+       const info=document.createElement('p');info.className='stockRule';
+       info.textContent='云端日报 · '+columns.map(p=>p.cloudNote).join(' / ')+(page===0?' · 订单不含取消，结算按已拆分流水。成本分摊与毛利请查原账本。':page===5?' · 按广告活动统计，不分摊到 SKU。':'');
+       el('modules').before(info)
+     }
+     enterContent(el('modules'))
    }catch(e){
      if(active()&&region.isConnected&&requestId===id){
        if(html)region.innerHTML=html;
@@ -1479,7 +1503,7 @@ const DataCenter=(()=>{
     const a=previous?.start||el('dc-start').value,b=previous?.end||el('dc-end').value;
     if(!a||!b||b<a||b>X.publication.today){el('dc-status').textContent='请检查日期，结束日不能晚于今天';return}
     const what={seller:'销售与退货',ads:'广告',all:'销售、退货和广告'}[kind];
-    if(!confirm(a+' 至 '+b+' · '+what+'\n从 Ozon 读取并覆盖，更新后核查。可回退至 #'+X.ver+'。'+(kind==='seller'?'':'\n周、月推广按累计报表更新，更晚的快照保留。')))return;
+    if(!confirm(a+' 至 '+b+' · '+what+'\n从 Ozon 读取并更新云端日报，原账本保留。每批最多 31 天。'))return;
     Coverage.set(a,b);
     window.dispatchEvent(new CustomEvent('ozon:report',{detail:{kind,start:a,end:b}}));
   }
