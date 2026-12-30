@@ -37,7 +37,7 @@ const origin='https://test.invalid';
 const files=readdirSync('dist/server',{recursive:true}).filter(x=>x.endsWith('.js')&&x!=='index.js');
 const modules=['index.js',...files].map(x=>({type:'ESModule',path:'dist/server/'+x.replaceAll('\\','/')}));
 const requested=[];
-let cloud=false,broken=false;
+let cloud=false,broken=false,badPrice=false;
 let incomplete=false,emptySales=false;
 const mf=new Miniflare({
   modules,compatibilityFlags:['nodejs_compat'],compatibilityDate:'2025-10-01',d1Databases:['DB'],
@@ -49,7 +49,7 @@ const mf=new Miniflare({
     if(path==='/api/client/statistics/daily/json')return Response.json({rows:[{date:'2026-01-02',id:1,moneySpent:33,views:10,clicks:2}]});
     const body=await request.json();
     if(cloud){
-      if(path==='/v3/posting/fbo/list')return Response.json({postings:[{posting_number:'cloud',status:'delivered',products:[{sku:42,quantity:2,price:'123.50'}]}],has_next:false});
+      if(path==='/v3/posting/fbo/list')return Response.json({postings:[{posting_number:'cloud',status:'delivered',products:[{sku:42,offer_id:'toy',quantity:2,price:badPrice?'bad':null}],financial_data:{products:[{sku:'42',price:'123.4567'}]}}],has_next:false});
       if(path==='/v3/posting/fbs/list')return Response.json({result:{postings:[],has_next:false}});
       if(path==='/v1/finance/accrual/by-day')return Response.json({accruals:[]});
       if(path==='/v1/returns/list')return Response.json(broken?{}:{has_next:false,returns:[{id:1,product:{sku:42,quantity:1},type:'ClientReturn',logistic:{return_date:'2026-01-02T12:00:00Z'}}]});
@@ -196,9 +196,17 @@ try{
   assert.equal(done.failed,false,done.message);
   assert.equal(done.percent,100);
   const period=(await json(compare)).periods[0];
-  assert.equal(period.sales,247);
+  assert.equal(period.sales,246.91);
   assert.equal(period.customerRate,0.5);
   assert.equal(period.profit,null);
+  badPrice=true;
+  const invalid=(await json(endpoint,submitCloud('seller'),headers)).job;
+  const failure=(await advance(invalid.ticket)).job;
+  assert.equal(failure.failed,true);
+  for(const field of ['posting_number','sku','rawPriceType','rawPrice','offer_id', '/v3/posting/fbo/list'])assert.ok(failure.message.includes(field));
+  assert.deepEqual((await json(compare)).periods[0],period);
+  assert.equal((await db.prepare("select value from monitor_state where key='ledger:v1:active'").first()).value,'next');
+  badPrice=false;
   const retry=(await json(endpoint,submitCloud('seller','2026-01-01','2026-01-02'),headers)).job;
   assert.equal((await advance(retry.ticket)).job.percent,50);
   assert.deepEqual((await json(compare)).periods[0],period);

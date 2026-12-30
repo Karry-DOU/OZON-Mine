@@ -1,3 +1,4 @@
+import {OrderPriceError} from './cloud-price';
 import {env} from 'cloudflare:workers';
 import {getStores,compareState,readState,reply,reportLease,writeState} from './server';
 import {collectDay} from './cloud-source';
@@ -84,7 +85,7 @@ export async function advance(ticket:string,cancel=false){
    if(!running)await publish(run,next);
    else await compareState(key,next,run);
   }catch(e){
-   const reason=e instanceof Error&&!/secret|token|key=|bearer/i.test(e.message)?e.message.slice(0,110):'请求异常';
+   const reason=e instanceof OrderPriceError?e.message:e instanceof Error&&!/secret|token|key=|bearer/i.test(e.message)?e.message.slice(0,110):'请求异常';
    const failed={...run,running:false,failed:true,at:Date.now(),message:day+' · '+task.name+' · '+reason+'，本批未发布'};
    if(await compareState(key,failed,run)){
     const from=stage(run);

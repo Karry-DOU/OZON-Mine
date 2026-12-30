@@ -1,4 +1,4 @@
-import {cents} from './order-finance';
+import {orderLineCents,type Posting,type PostingEndpoint} from './cloud-price';
 import {ozon} from './ozon';
 import type {Store} from './server';
 import {readAccrualDay} from './finance-accrual';
@@ -7,16 +7,16 @@ import {returnType,returnStatus} from './returns-display';
 import {adsCredential,readCampaignDays} from './ads-server';
 
 export type Line=(string|number|null)[];
-type Posting={posting_number:string;order_number?:string;status:string;products:{sku:number|string;name:string;quantity:number;price:string;currency_code?:string}[]};
 type Page={postings:Posting[];has_next?:boolean;next_cursor?:string;cursor?:string};
 const limit=100;
 async function orders(store:Store,day:string,fbs:boolean){
+ const endpoint:PostingEndpoint=fbs?'/v3/posting/fbs/list':'/v3/posting/fbo/list';
  const filter={since:day+'T00:00:00.000Z',to:day+'T23:59:59.999Z'};
  const rows:Line[]=[],seen=new Set<string>(),visited=new Set<string>();
  let cursor='',offset=0;
  for(let i=0;i<100;i++){
-  const page:Page=fbs?(await ozon<{result:Page}>(store,'/v3/posting/fbs/list',{filter,limit,offset,dir:'ASC'})).result:
-   await ozon<Page>(store,'/v3/posting/fbo/list',{filter,limit,cursor,sort_dir:'asc',with:{financial_data:true}});
+  const page:Page=fbs?(await ozon<{result:Page}>(store,endpoint,{filter,limit,offset,dir:'ASC'})).result:
+   await ozon<Page>(store,endpoint,{filter,limit,cursor,sort_dir:'asc',with:{financial_data:true}});
   if(!Array.isArray(page?.postings))throw Error('订单响应异常');
   for(const p of page.postings){
    if(!p.posting_number||!p.status||!Array.isArray(p.products)||!p.products.length)throw Error('订单不完整');
@@ -24,11 +24,11 @@ async function orders(store:Store,day:string,fbs:boolean){
    seen.add(p.posting_number);
    if(p.status==='cancelled')continue;
    for(const item of p.products){
-    const q=Number(item.quantity),price=cents(item.price);
-    if(!item.sku||!Number.isSafeInteger(q)||q<=0||price<0||!Number.isSafeInteger(price*q)||
-      (item.currency_code&&item.currency_code!=='RUB'))throw Error('订单金额、币种或件数无法确认');
+    const q=Number(item.quantity);
+    if(!item.sku||!Number.isSafeInteger(q)||q<=0)throw Error('订单 SKU 或件数无法确认');
+    const total=orderLineCents(store.name,endpoint,p,item,q);
     rows.push([day,store.name,String(item.sku),item.name||'',p.order_number||p.posting_number,p.posting_number,
-      p.status==='delivered'?'已签收':p.status,q,price*q/100,rows.length+1]);
+      p.status==='delivered'?'已签收':p.status,q,total/100,rows.length+1]);
    }
   }
   const next=page.cursor||page.next_cursor||'';
