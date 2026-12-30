@@ -3,12 +3,14 @@ import {useLayoutEffect,useEffect,useRef,useState} from 'react';
 import type {Choice,Context} from './workbench-scope';
 import {operations,monitorViews} from './operations-merge';
 type Manifest=Record<string,string>;
-let assets:Promise<Manifest>|undefined;
-function loadAssets(){
- return assets??=fetch('/native-report.manifest.json',{cache:'no-store'}).then(async r=>{
+let assets:Manifest|undefined;
+async function loadAssets(signal:AbortSignal){
+ if(assets)return assets;
+ const manifest=await fetch('/native-report.manifest.json',{signal,cache:'no-store'}).then(async r=>{
    if(!r.ok)throw Error('无法读取报表资源清单');
    return r.json() as Promise<Manifest>;
- }).catch(e=>{assets=undefined;throw e});
+ });
+ signal.throwIfAborted();assets=manifest;return manifest;
 }
 function url(name:string,manifest:Manifest){
  const version=manifest[name];
@@ -47,11 +49,11 @@ export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
   shell.appendChild(body);root.replaceChildren(shell);
   const request=async(path:string,opts:RequestInit)=>{
    const [name,query='']=path.split('?');
-   const r=await fetch('/api/report?path='+encodeURIComponent(name)+'&'+query,{...opts,signal:ac.signal,cache:'no-store'});
+   const r=await fetch('/api/report?path='+encodeURIComponent(name)+'&'+query,{...opts,signal:opts?.signal?AbortSignal.any([ac.signal,opts.signal]):ac.signal,cache:'no-store'});
    if(r.status===401){latest.current.reload();throw Error('请重新登录')}
    return r
   };
-  loadAssets().then(async manifest=>{
+  loadAssets(ac.signal).then(async manifest=>{
    if(ac.signal.aborted)return;
    const styles=['native-report.css','unified.css','report-layout.css'].map(name=>stylesheet(root,url(name,manifest)));
    await Promise.all([loadRenderer(manifest),...styles]);

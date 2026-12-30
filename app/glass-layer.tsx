@@ -16,7 +16,7 @@ export function AppearanceSwitch(){
       const next=theme==='light'?'dark':'light';
       setTheme(next);
       document.documentElement.dataset.theme=next;
-      try{localStorage.setItem('kroom:theme',next);}catch{}
+      try{localStorage.setItem('kroom:theme',next);}catch{/* Storage may be disabled. Keep the in-memory preference or default. */}
     }}>{theme==='light'?<Sun size={18}/>:<Moon size={18}/>}<span>{theme==='light'?'日间模式':'夜间模式'}</span><small>切换</small></button>
   </div>;
 }

@@ -7,9 +7,9 @@ import type {SkuCategoryProduct} from '../lib/sku-categories';
 
 type Product=Pick<SkuCategoryProduct,'storeId'|'clientId'|'storeName'|'sku'|'offer'> & {minimum:number|null};
 const endpoint='/api/sku-categories';
-async function request(body?:object){
+async function request(body?:object,signal?:AbortSignal){
   const response=body?await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    :await fetch(endpoint+'?delivery=1',{cache:'no-store'});
+    :await fetch(endpoint+'?delivery=1',{signal,cache:'no-store'});
   const result=await response.json() as Product[] & {error?:string};
   if(!response.ok)throw Error(result.error||'读取补货规则失败');
   return result;
@@ -24,9 +24,9 @@ function Editor({close,reload}:{close:()=>void;reload:()=>void}){
   const [store,setStore]=useState(''),[rule,setRule]=useState('');
   const [message,setMessage]=useState('正在加载商品…'),[error,setError]=useState('');
   const [selected,setSelected]=useState<Product|null>(null),[value,setValue]=useState('');
-  useEffect(()=>{let active=true;request().then(list=>{
+  useEffect(()=>{let active=true;const ac=new AbortController();request(undefined,ac.signal).then(list=>{
     if(active){setItems(list);setMessage('');}
-  }).catch(e=>{if(active){setMessage('');setError(e.message);}});return ()=>{active=false};},[]);
+  }).catch(e=>{if(active){setMessage('');setError(e.message);}});return ()=>{active=false;ac.abort()};},[]);
   const stores=new Map(items.map(p=>[p.storeId,p.storeName]));
   const terms=query.toLowerCase().trim().split(/\s+/);
   const matches=items.filter(p=>{

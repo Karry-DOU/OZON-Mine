@@ -27,7 +27,7 @@ const restoreAppearance = `try {
   const root = document.documentElement;
   root.dataset.theme = localStorage.getItem('kroom:theme') === 'dark' ? 'dark' : 'light';
   root.dataset.material = 'solid';
-} catch {}`;
+} catch{/* Storage may be disabled. Keep the in-memory preference or default. */}`;
 
 export default function RootLayout({
   children,

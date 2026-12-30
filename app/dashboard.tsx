@@ -1,4 +1,5 @@
 'use client';
+import {latestRead,wasCancelled} from './request-control';
 import type {StoreDraft} from './dashboard-dialogs';
 import type {DashboardData,InventoryRow} from '../lib/inventory-types';
 import {LiveOzon} from './live-ozon';
@@ -16,7 +17,7 @@ import {IssueArea,IssueFold} from "./issue-fold";
 
 import {LiquidButton, ScopeLens} from './liquid-controls';
 import {clusterLabel} from '../lib/cluster-label';
-import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'react';
+import {useState,useEffect,useLayoutEffect,useRef,useMemo,useCallback} from 'react';
 import {TriangleAlert,RefreshCw,ArrowUpRight,Plus,X,Check,Activity,Trash2,Pencil} from 'lucide-react';
 import {Settings} from '../lib/model';
 import {PlansPanel,PlanForm} from './replenishment';
@@ -36,7 +37,7 @@ import {PageVisit} from './page-visit';
 import {syncSettingsAddress} from '../lib/visit-navigation';
 import {AdvertisingPanel} from './advertising';
 import type {ViewScope} from '../lib/scope';
-async function api<T={busy?:boolean;cooldown?:boolean;ok?:boolean;message?:string}>(path:string,body?:unknown):Promise<T> {const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json() as T & {error?:string;retryAt?:string};if(!r.ok)throw Object.assign(new Error(data.error||'请求失败'),{status:r.status,retryAt:data.retryAt});return data;}
+async function api<T={busy?:boolean;cooldown?:boolean;ok?:boolean;message?:string}>(path:string,body?:unknown,signal?:AbortSignal):Promise<T> {const r=await fetch('/api/'+path,{signal,method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json() as T & {error?:string;retryAt?:string};if(!r.ok)throw Object.assign(new Error(data.error||'请求失败'),{status:r.status,retryAt:data.retryAt});return data;}
 import {DailySales} from './daily-sales';
 import {NativeReport} from './native-report';
 import {useWorkbench,scopedData,routeId,empty,type Choice} from './workbench-scope';
@@ -45,7 +46,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
   const [compactNav,setCompactNav]=useState(()=>{try{return localStorage.getItem('kroom:compact-nav')==='1'}catch{return false}});
   function toggleNav(){
     setCompactNav(!compactNav);
-    try{localStorage.setItem('kroom:compact-nav',compactNav?'0':'1');}catch{}
+    try{localStorage.setItem('kroom:compact-nav',compactNav?'0':'1');}catch{/* Storage may be disabled. Keep the in-memory preference or default. */}
   }
   const [data,setData]=useState<DashboardData|null>(null),[view,setView]=useState('overview'),[busy,setBusy]=useState(false),[progress,setProgress]=useState(''),[message,setMessage]=useState(''),[error,setError]=useState(''),[modal,setModal]=useState(''),[editStore,setEditStore]=useState<StoreDraft>({});
   const categories=useSkuCategories();
@@ -90,7 +91,6 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
     setStore(next.shop?(found.length===1?found[0].id:'unmatched'):'all');
     setCluster('all');setPage(1);setPicked([]);
   }
-  useEffect(()=>{if(merged&&loggedIn)void load()},[merged,loggedIn]);
   useEffect(()=>{
     if(!merged)return;
     const follow=()=>selectView(routeId(location.hash.slice(1)));
@@ -185,18 +185,19 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
   },[nextExpiry,issueTick]);
   const inventoryTab=(!reporting||combinedStock)&&!(merged&&tab==='stores')&&!['advertising','prices','finance','returns','accounts','strategy','sku-categories'].includes(tab);
   const [notification,setNotification]=useState(false);const notified=useRef(new Set<string>());
-  async function load(){
+  const [dashboardReads]=useState(latestRead);
+  const load=useCallback(async()=>{
     const sequence=++loadSequence.current;
     try{
-      const snapshot=await api<DashboardData>('dashboard');
+      const snapshot=await dashboardReads.run(signal=>api<DashboardData>('dashboard',undefined,signal));
       if(sequence!==loadSequence.current)return dataRef.current;
       dataRef.current=snapshot;setData(snapshot);setError('');
       return snapshot;
     }catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));
-      if(sequence===loadSequence.current)setError(e.message);
+      if(!wasCancelled(cause)&&sequence===loadSequence.current)setError(e.message);
       return null;
     }
-  }
+  },[dashboardReads]);
   const [syncProgress,setSyncProgress]=useState<number>(),[syncDone,setSyncDone]=useState(false);
   async function sync(id?:string,force=false,changed?:string[]){
     if(syncing.current)return;syncing.current=true;setBusy(true);setSyncProgress(undefined);setSyncDone(false);
@@ -220,7 +221,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
         const refreshed=await load();
         setSyncDone(!!refreshed&&!pending&&!problems.length);
       }
-      if(inventoryUpdated)void categories.refresh().catch(()=>{});
+      if(inventoryUpdated)void categories.refreshInBackground();
       if(requested)setSyncIssues(old=>[
         ...old.filter(i=>!tasks.some(({s,part})=>i.storeId===s.id&&i.part===part)),
         ...problems
@@ -230,20 +231,26 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       if(!problems.length&&force)setMessage(waits.length?'冷却中 · '+waits.join('，'):pending?'已有任务或接口冷却中':requested?'同步完成':'已复用最近成功数据');
     }finally{syncing.current=false;setBusy(false);setProgress('');}
   }
-  useEffect(()=>{void load();},[business.ctx?.revision]);
+  useEffect(()=>{
+    let disposed=false;
+    queueMicrotask(()=>{if(!disposed&&(!merged||loggedIn))void load()});
+    return ()=>{disposed=true;dashboardReads.cancel()};
+  },[business.ctx?.revision,dashboardReads,load,merged,loggedIn]);
   useEffect(()=>{if(!message)return;const t=setTimeout(()=>setMessage(''),5000);return()=>clearTimeout(t);},[message]);
   useEffect(()=>{if(!notification||!data)return;const currentRows=scope==='store'?data.aggregatedRows||[]:data.rows;
     for(const row of currentRows)if(row.plannedInbound>0)for(const risk of ['out','urgent','low'])notified.current.delete(row.id+'|'+risk);
     for(const r of currentRows.filter(isAlert)){const k=r.id+'|'+r.status;if(!notified.current.has(k)){notified.current.add(k);new Notification('Ozon 补货提醒',{body:`${r.store} · ${clusterLabel(r.cluster)} · 货号 ${r.offer}：${statuses[r.status][0]}，建议 ${fmt(r.quantity)} 件`});}}},[data,notification,scope]);
-  async function saveSettings(draft:Settings){
+  const [strategyEpoch,resetStrategy]=useState(0);
+  async function saveSettings(draft:Settings,expectedUpdatedAt:string|null|undefined){
     try{
       const previous=dataRef.current?.range;
-      await api('settings',{...draft,expectedUpdatedAt:data?.settingsUpdatedAt});
-      const updated=await load();setMessage('补货策略已保存');
+      await api('settings',{...draft,expectedUpdatedAt});
+      const updated=await load();if(updated)resetStrategy(n=>n+1);setMessage('补货策略已保存');
       const changed=(['recent','comparison'] as const).filter(p=>JSON.stringify(previous?.[p])!==JSON.stringify(updated?.range?.[p]));
       if(updated&&changed.length)void sync(undefined,false,changed);
     }catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));if('status' in e&&e.status===409){
         const fresh=await load();
+        if(fresh)resetStrategy(n=>n+1);
         setError(fresh?'补货策略已被他人或后台更新，已刷新为最新版本，请核对后重新保存':'补货策略已更新，刷新失败，请重新加载');
       }else setError(e.message);}
   }
@@ -252,7 +259,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       if(action==='delete'&&!confirm(`移除 ${s.name} 的接口配置？`))return;
       const result=await api('stores',{...s,action});
       await load();
-      if(action==='save'||action==='delete')void categories.refresh(true).catch(()=>{});
+      if(action==='save'||action==='delete')void categories.refreshInBackground(true);
       if(action==='save')setModal('');
       setMessage(result.message||'店铺配置已更新');
     }catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));setError(e.message);}
@@ -282,7 +289,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
        preview||loggedIn
         ? tab!=='skuReport'&&<NativeReport key={adminPage||preview?tab+'-'+business.ctx?.revision:'analytics'} ctx={business.ctx||demoContext}
             choice={adminPage||preview?empty:business.choice} tab={preview?'sample':tab}
-            reload={business.reload} go={selectView} registry={()=>{void load();void categories.refresh(true).catch(()=>{})}}/>
+            reload={business.reload} go={selectView} registry={()=>{void load();void categories.refreshInBackground(true)}}/>
         : (business.status==='error'?<button className="button" onClick={business.reload}>重新连接运营后台</button>:
           business.status==='loading'?<div role="status">正在加载…</div>:<a href="/auth/login">重新登录</a>)
       )}
@@ -295,7 +302,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
         <span>最近库存快照 · {humanTime(selectedStores.flatMap(s=>s.at?[s.at]:[]).sort().at(-1))}（北京时间） · {inventory.activeCount}/{selectedStores.length} 家库存有效</span>
         {!combinedStock&&<button onClick={()=>selectView('overview')}>查看库存总览 →</button>}
       </div>}
-      {error&&<IssueFold label="异常"><div className="notice error" role="alert"><span>{error==='UNAUTHORIZED'?'请先登录后再访问。':error}</span><button onClick={()=>setError('')} aria-label="关闭错误"><X size={15}/></button></div></IssueFold>}
+      {error&&<IssueFold label="异常" plain={error.startsWith("补货策略已")}><div className="notice error" role="alert"><span>{error==='UNAUTHORIZED'?'请先登录后再访问。':error}</span><button onClick={()=>setError('')} aria-label="关闭错误"><X size={15}/></button></div></IssueFold>}
       {inventoryTab&&syncIssues.length>0&&<IssueFold dataIssue label="同步异常"><div className="notice error" role="alert"><div><strong>{limitedStock?'已限流，稍后重试':cachedStock?'上次数据已保留 · 可重试':'库存与销量同步失败 · 请重试'}</strong>{syncIssues.map((line,i)=><p key={i}>{line.until&&line.until<=Date.now()?line.text.split('：')[0]+' · 冷却结束':line.text}{line.until&&line.until>Date.now()?' · '+new Date(line.until).toLocaleString('zh-CN')+' 可重试':''}</p>)}</div><button onClick={()=>setSyncIssues(old=>old.filter(i=>store!=='all'&&i.storeId!==store))} aria-label="关闭同步提示"><X size={15}/></button></div></IssueFold>}
       {busy&&inventoryTab&&<div className="notice neutral"><span className="sync-rotor" aria-hidden="true"><RefreshCw size={15}/></span><span>同步中 · {progress}</span></div>}
       {(!reporting||combinedStock)&&tab!=='stores'&&tab!=='plans'&&tab!=='stopped'&&tab!=='inactivity'&&tab!=='advertising'&&tab!=='prices'&&tab!=='finance'&&tab!=='returns'&&tab!=='accounts'&&tab!=='strategy'&&tab!=='sku-categories'&&<InventoryPanel
@@ -311,7 +318,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
         {group.items.filter(([id])=>id!=='fees').map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>selectView(id)}>{label}</button>)}
       </nav>}
       {tab==='strategy'&&(data?.settings
-        ? <StrategyPage key={data.settingsUpdatedAt??'new'} settings={settings} rows={data.rows||[]} loggedIn={loggedIn} reload={load} save={saveSettings}/>
+        ? <StrategyPage key={strategyEpoch} updatedAt={data.settingsUpdatedAt} settings={settings} rows={data.rows||[]} loggedIn={loggedIn} reload={load} save={saveSettings}/>
         : !error&&<p role="status">正在读取补货策略…</p>)}
       {tab==='accounts'&&<AccountPermissionsPanel/>}
       {(!merged||loggedIn&&tool)&&tab==='advertising'&&<AdvertisingPanel matches={business.matches} onManage={()=>selectView('opsStores')} inventoryVersion={data?.generatedAt}/>}

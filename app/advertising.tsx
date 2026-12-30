@@ -1,4 +1,5 @@
 'use client';
+import {wasCancelled} from './request-control';
 import type {ScopeMatch} from '../lib/inventory-types';
 import {IssueFold} from "./issue-fold";
 import {AdStoreDeck} from './ad-store-deck';
@@ -17,7 +18,7 @@ type AdRow=Ads[AdView][number]&Partial<Ads['products'][number]&Ads['campaigns'][
 const fmt=(v:unknown,d=2)=>v==null?'—':Number(v).toLocaleString('zh-CN',{maximumFractionDigits:d});
 const pct=(v:unknown)=>v==null?'—':fmt(v)+'%';
 const warning=(r:AdRow)=>r.flags.some((f)=>['red','amber'].includes(f.color));
-async function api<T=Ads>(body?:unknown,days=14){const res=await fetch('/api/ads'+(body?'':'?days='+days),{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await res.json() as T&{error?:string};if(!res.ok)throw new Error(data.error||'广告请求失败');return data;}
+async function api<T=Ads>(body?:unknown,days=14,signal?:AbortSignal){const res=await fetch('/api/ads'+(body?'':'?days='+days),{signal,method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await res.json() as T&{error?:string};if(!res.ok)throw new Error(data.error||'广告请求失败');return data;}
 export function AdvertisingPanel({matches,inventoryVersion,onManage}:{matches?:ScopeMatch;inventoryVersion?:string;onManage:()=>void}){
  const [data,setData]=useState<Ads|null>(null),[days,setDays]=useState(14),[store,setStore]=useState('all'),[view,setView]=useState<AdView>('campaigns'),[query,setQuery]=useState(''),[onlyRisk,setOnlyRisk]=useState(false),[page,setPage]=useState(1);
  const categories=useSkuCategories();
@@ -34,17 +35,26 @@ export function AdvertisingPanel({matches,inventoryVersion,onManage}:{matches?:S
    return()=>{mounted.current=false;};
  },[]);
  const reads=useRef(new Map<number,Promise<Ads>>());
+ const controllers=useRef(new Map<number,AbortController>());
  const load=useCallback(async()=>{
+  if(!mounted.current||period.current!==days)throw new DOMException('Period changed','AbortError');
   let current=reads.current.get(days);
   if(!current){
-   current=api(undefined,days).then(d=>{if(mounted.current&&period.current===days)setData(d);return d;}).finally(()=>reads.current.delete(days));
+   const ac=new AbortController();controllers.current.set(days,ac);
+   current=api(undefined,days,ac.signal).then(d=>{ac.signal.throwIfAborted();if(mounted.current&&period.current===days)setData(d);return d;}).finally(()=>{
+     if(controllers.current.get(days)===ac){reads.current.delete(days);controllers.current.delete(days)}
+   });
    reads.current.set(days,current);
   }
   return current;
  },[days]);
  const [previousDays,setPreviousDays]=useState(days);
  if(previousDays!==days){setPreviousDays(days);setData(null)}
- useEffect(()=>{load().catch(e=>setError(e.message));},[load]);
+ useEffect(()=>{
+   const pending=controllers.current,activeReads=reads.current;
+   load().catch(e=>{if(!wasCancelled(e))setError(e.message)});
+   return ()=>{pending.get(days)?.abort();pending.delete(days);activeReads.delete(days)};
+ },[load,days]);
  const syncScheduled=useEffectEvent((id:string)=>sync(false,id,false,true));
  const adStores=JSON.stringify((data?.connections??[]).filter((s)=>s.enabled&&s.configured).map((s)=>s.id));
  useEffect(()=>{
@@ -56,7 +66,7 @@ export function AdvertisingPanel({matches,inventoryVersion,onManage}:{matches?:S
  const filters=JSON.stringify([days,store,view,query,onlyRisk,category]);
  const [prior,setPrior]=useState({filters,matches});
  if(prior.filters!==filters||prior.matches!==matches){setPrior({filters,matches});setPage(1)}
- useEffect(()=>{if(inventoryVersion&&!syncing.current)load().catch(e=>setError(e.message));},[inventoryVersion,load]);
+ useEffect(()=>{if(inventoryVersion&&!syncing.current)load().catch(e=>{if(!wasCancelled(e))setError(e.message)});},[inventoryVersion,load]);
  const [job,setJob]=useState<{single?:string;shop?:string;part?:number;total?:number;done?:boolean}>({});
  async function sync(force=false,id?:string,retryFailed=false,scheduled=false){
   if(syncing.current)return;syncing.current=true;setBusy(true);setJob({single:id,shop:id});setError('');setMessage('');const g=generation.current;const active=()=>mounted.current&&g===generation.current;
@@ -78,11 +88,11 @@ export function AdvertisingPanel({matches,inventoryVersion,onManage}:{matches?:S
     }
    }catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));failed.push(target.name+'：'+e.message);}}
    if(active()){await load();setJob(prev=>({...prev,done:completed===targets.length&&!failed.length}));setMessage(`已同步 ${completed}/${targets.length} 家店铺`);setError(failed.join('；'));}
-  }catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));if(active())setError(e.message);}finally{syncing.current=false;if(active()){setBusy(false);setProgress('');}}
+  }catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));if(active()&&!wasCancelled(cause))setError(e.message);}finally{syncing.current=false;if(active()){setBusy(false);setProgress('');}}
  }
  // Background checks only while this page is mounted; server cache limits report generation.
- async function connect(e:React.FormEvent){e.preventDefault();if(!config)return;setSaving(true);setError('');try{await api({action:'connect',id:config.id,...credentials});await load();setConfig(null);setCredentials({client_id:'',client_secret:''});setMessage('广告连接已验证并加密保存，可以同步报表。');}catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));setError(e.message);}finally{setSaving(false);}}
- async function saveRules(){setSaving(true);setError('');try{await api({action:'rules',rules:draft});await load();setRulesOpen(false);}catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));setError(e.message);}finally{setSaving(false);}}
+ async function connect(e:React.FormEvent){e.preventDefault();if(!config)return;setSaving(true);setError('');try{await api({action:'connect',id:config.id,...credentials});await load();setConfig(null);setCredentials({client_id:'',client_secret:''});setMessage('广告连接已验证并加密保存，可以同步报表。');}catch(cause){if(!wasCancelled(cause))setError(cause instanceof Error?cause.message:String(cause));}finally{setSaving(false);}}
+ async function saveRules(){setSaving(true);setError('');try{await api({action:'rules',rules:draft});await load();setRulesOpen(false);}catch(cause){if(!wasCancelled(cause))setError(cause instanceof Error?cause.message:String(cause));}finally{setSaving(false);}}
  const rows=((data?.[view]||[]) as AdRow[]).filter((r)=>(!matches||matches(r))&&(store==='all'||r.storeId===store)&&(!query||[r.offer,r.title,r.name,r.store].some(v=>String(v||'').toLowerCase().includes(query.toLowerCase())))&&(view!=='products'||categories.matches(category,r.storeId,r.mapped?r.offer:'',r.skus))&&(!onlyRisk||warning(r))).sort((a,b)=>Number(warning(b))-Number(warning(a))||(b.spend||0)-(a.spend||0));
  const total=rows.length?addMetrics(rows):{spend:null,views:null,clicks:null,carts:null,orders:null,revenue:null},ratio=ratios(total);
  const connections=(data?.connections||[]).filter((s)=>s.enabled&&(store==='all'||s.id===store));

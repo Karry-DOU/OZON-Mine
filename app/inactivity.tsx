@@ -1,4 +1,5 @@
 'use client';
+import {wasCancelled} from './request-control';
 import type {DashboardData,InventoryRow} from '../lib/inventory-types';
 import {IssueFold} from "./issue-fold";
 import {SyncButton} from './sync-button';
@@ -22,7 +23,8 @@ export function InactivityPanel({data,scope,onRefresh,onDetail}:{data:DashboardD
   const [priorScope,setPriorScope]=useState(scope);
   if(priorScope!==scope){setPriorScope(scope);setCluster('all')}
   const rules=data?.inactivity?.rules||idleDefaults;
-  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
+  const polling=useRef<AbortController|null>(null);
+  useEffect(()=>{live.current=true;return()=>{live.current=false;polling.current?.abort()};},[]);
   const today=data?.inactivity.today;
   const syncToday=useEffectEvent(()=>syncHistory(false));
   useEffect(()=>{
@@ -36,6 +38,7 @@ export function InactivityPanel({data,scope,onRefresh,onDetail}:{data:DashboardD
   const [fraction,setFraction]=useState<number>(),[done,setDone]=useState(false);
   async function syncHistory(force:boolean){
     if(syncing.current||!data)return;syncing.current=true;setBusy(true);setDone(false);setFraction(undefined);setError('');setMessage('');
+    const ac=force?null:new AbortController();polling.current=ac;
     let succeeded=0;const failures:string[]=[];
     try{
       const configured=new Set(data.stores.filter((s)=>s.keyConfigured).map((s)=>s.id));
@@ -45,8 +48,9 @@ export function InactivityPanel({data,scope,onRefresh,onDetail}:{data:DashboardD
         setFraction(tasks.length>1?index/tasks.length:undefined);
         if(!live.current||(!force&&document.hidden))break;
         setProgress(`${task.store} · 回查第 ${task.offset+1}–${task.offset+30} 天`);
-        try{const res=await fetch('/api/inactivity',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'sync',id:task.storeId,offset:task.offset,today:data?.inactivity.today,source:force?'manual':'poll'})});const result=await res.json() as {busy?:boolean;error?:string};if(!res.ok||result.busy)throw new Error(result.error||'另一个同步正在进行，请稍后刷新');succeeded++;}
-        catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));failures.push(`${task.store}（${task.offset+1}–${task.offset+30} 天）：${e.message}`);}
+        try{const res=await fetch('/api/inactivity',{signal:ac?.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'sync',id:task.storeId,offset:task.offset,today:data?.inactivity.today,source:force?'manual':'poll'})});const result=await res.json() as {busy?:boolean;error?:string};if(!res.ok||result.busy)throw new Error(result.error||'另一个同步正在进行，请稍后刷新');succeeded++;}
+        catch(cause){if(wasCancelled(cause))return;const e=cause instanceof Error?cause:new Error(String(cause));failures.push(`${task.store}（${task.offset+1}–${task.offset+30} 天）：${e.message}`);}
+        if(ac?.signal.aborted)return;
         await onRefresh();
       }
       if(live.current){setDone(tasks.length>0&&succeeded===tasks.length);setMessage(tasks.length?`历史检查完成：${succeeded}/${tasks.length} 个区间成功。`:'最近 90 天的历史覆盖已更新。');setError(failures.join('；'));}

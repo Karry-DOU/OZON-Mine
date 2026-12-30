@@ -33,7 +33,7 @@ function StoreOrders({slot,id,name,visible,storePicker,plans,onRefresh,clusters}
   const [auto,setAuto]=useState(()=>{try{return localStorage.getItem(preference)==='1'}catch{return false}}),allowAuto=useRef(false);
   function changeAuto(enabled:boolean){
     setAuto(enabled);
-    try{localStorage.setItem(preference,enabled?'1':'0');}catch{}
+    try{localStorage.setItem(preference,enabled?'1':'0');}catch{/* Storage may be disabled. Keep the in-memory preference or default. */}
   }
   const cursor=cursors[cursors.length-1],pageRef=useRef(cursor);
   useEffect(()=>{pageRef.current=cursor},[cursor]);

@@ -19,10 +19,10 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
  const [previousTab,setPreviousTab]=useState(tab);
  if(previousTab!==tab){setPreviousTab(tab);toggle(false);select(kinds[tab]);note('')}
  useEffect(()=>{
-  let stopped=false,timer:ReturnType<typeof setTimeout>;
+  const ac=new AbortController();let stopped=false,timer:ReturnType<typeof setTimeout>;
   async function poll(){
    try{
-    const r=await fetch(endpoint,{cache:'no-store'});if(!r.ok)throw Error();
+    const r=await fetch(endpoint,{signal:ac.signal,cache:'no-store'});if(!r.ok)throw Error();
     const data=await r.json() as {today:string;job?:Job;latest:string;configured:boolean};
     if(stopped)return;
     setConnected(data.configured);day(data.today);a(old=>old||data.latest||data.today);z(old=>old||data.today);
@@ -32,7 +32,7 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
    }catch{if(!stopped)note('无法读取同步进度')}
    if(!stopped)timer=setTimeout(poll,current.current?.running?4500:60000);
   }
-  void poll();return ()=>{stopped=true;clearTimeout(timer)}
+  void poll();return ()=>{stopped=true;ac.abort();clearTimeout(timer)}
  },[job?.ticket]);
  async function submit(mode:string,s=start,e=end,confirmed=false){
   if(busy||job?.running){note('已有同步任务正在处理');return}

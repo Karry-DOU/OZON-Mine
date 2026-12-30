@@ -1,4 +1,5 @@
 'use client';
+import {wasCancelled,latestRead} from './request-control';
 import {useClock} from './use-clock';
 import {CalendarClock,History} from 'lucide-react';
 import {FilterSelect} from './filter-select';
@@ -13,6 +14,15 @@ import {priceCounts,selectionsMatchPreview,PRICE_SELECTION_LIMIT,type PricePick,
 import {roundSalePrice,SALE_PRICE_ROUNDING} from '../lib/price-rounding';
 const amount=(n:number|null)=>n===null?'—':n.toLocaleString('zh-CN',{maximumFractionDigits:2});
 type UpdateResponse={canWrite?:boolean;isOwner?:boolean;allowedStoreIds?:string[];plan?:PricePlan;recent?:PricePlan[];error?:string;code?:string};
+async function readDetail<T extends {error?:string}>(url:string,signal:AbortSignal){
+  const response=await fetch(url,{cache:'no-store',signal});
+  const data=await response.json() as T;
+  if(!response.ok)throw Error(data.error||'读取改价记录失败');
+  return data;
+}
+function readUpdates(signal:AbortSignal){
+  return readDetail<UpdateResponse>('/api/price-updates',signal);
+}
 const labels={ready:'待确认',sending:'提交中',success:'已同步',failed:'失败',skipped:'已跳过',pending:'待核实',expired:'未确认 · 可重新预览'};
 type ChangedProduct=Pick<PricePick,'storeId'|'offer'>;
 export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePick[];onRefresh:(items:ChangedProduct[])=>void;onLock:(value:boolean)=>void;onClear:()=>void}){
@@ -41,57 +51,56 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
     }}/>;
   };
   const [listOpen,showList]=useState(false),[records,setRecords]=useState<PriceClockRow[]>([]),[last,setLast]=useState<number>();
+  const [details]=useState(latestRead),[permissions]=useState(latestRead);
+  useEffect(()=>()=>{details.cancel();permissions.cancel()},[details,permissions]);
   async function listClock(){
     if(sending.current)return;
     sending.current=true;setBusy(true);setError('');
     try{
-      const response=await fetch('/api/price-updates?clock=1',{cache:'no-store'});
-      const data=await response.json() as {records:PriceClockRow[];last?:{at:number};error?:string};
-      if(!response.ok)throw Error(data.error||'读取失败');
+      const data=await details.run(signal=>readDetail<{records:PriceClockRow[];last?:{at:number};error?:string}>('/api/price-updates?clock=1',signal));
       setRecords(data.records);setLast(data.last?.at);showList(true);
-    }catch(e){setError((e as Error).message);}finally{sending.current=false;setBusy(false);}
+    }catch(e){if(!wasCancelled(e))setError((e as Error).message);}finally{sending.current=false;setBusy(false);}
   }
   async function inspectClock(id:string){
     if(sending.current)return;
     sending.current=true;setBusy(true);setError('');
     try{
-      const response=await fetch('/api/price-updates?id='+encodeURIComponent(id),{cache:'no-store'});
-      const data=await response.json() as UpdateResponse;
-      if(!response.ok||!data.plan)throw Error(data.error||'无法读取计划');
+      const data=await details.run(signal=>readDetail<UpdateResponse>('/api/price-updates?id='+encodeURIComponent(id),signal));
+      if(!data.plan)throw Error(data.error||'无法读取计划');
       setPlan(data.plan);setStale(false);showList(false);setOpen(true);
-    }catch(e){setError((e as Error).message);}finally{sending.current=false;setBusy(false);}
+    }catch(e){if(!wasCancelled(e))setError((e as Error).message);}finally{sending.current=false;setBusy(false);}
   }
   useEffect(()=>{
     let active=true;
-    fetch('/api/price-updates',{cache:'no-store'}).then(r=>r.json() as Promise<UpdateResponse>).then(v=>{
+    permissions.run(readUpdates).then(v=>{
       if(active){setPermission(v.canWrite===true);setAllowedStores(v.allowedStoreIds||[]);setIsOwner(v.isOwner===true);if(v.plan)setPlan(v.plan);if(v.recent)setRecent(v.recent);}
-    }).catch(()=>{if(active)setPermission(false);});
-    return ()=>{active=false;};
-  },[]);
+    }).catch(e=>{if(active&&!wasCancelled(e)){setPermission(false);setError(e.message)}});
+    return ()=>{active=false;permissions.cancel()};
+  },[permissions]);
   useEffect(()=>{
-    let active=true,timer:ReturnType<typeof setTimeout>|undefined;
+    const updates=latestRead();let active=true,timer:ReturnType<typeof setTimeout>|undefined;
     const refresh=(event:Event)=>{
       const storeId=(event as CustomEvent<{id:string}>).detail?.id;
       if(sending.current||!recent.some(p=>p.items.some(r=>r.storeId===storeId&&['pending','expired','sending'].includes(r.state))))return;
-      clearTimeout(timer);
+      clearTimeout(timer);updates.cancel();
       timer=setTimeout(()=>{
-        fetch('/api/price-updates',{cache:'no-store'}).then(r=>r.json() as Promise<UpdateResponse>).then(v=>{
-          if(!active)return;
+        if(sending.current)return;
+        updates.run(readUpdates).then(v=>{
+          if(!active||sending.current)return;
           if(v.recent)setRecent(v.recent);
           setPlan(old=>old&&old.status!=='preview'?(v.recent?.find(p=>p.id===old.id)||old):old);
-        }).catch(()=>{});
+        }).catch(e=>{if(active&&!wasCancelled(e))setError(e.message)});
       },250);
     };
     window.addEventListener('kroom:price-reconciled',refresh);
-    return ()=>{active=false;clearTimeout(timer);window.removeEventListener('kroom:price-reconciled',refresh);};
+    return ()=>{active=false;updates.cancel();clearTimeout(timer);window.removeEventListener('kroom:price-reconciled',refresh);};
   },[recent]);
   const [permissionLoading,setPermissionLoading]=useState(false),[refreshing,setRefreshing]=useState(false);
   async function refreshPermission(){
     setPermissionLoading(true);
-    try{const response=await fetch('/api/price-updates',{cache:'no-store'}),v=await response.json() as UpdateResponse;
-      if(!response.ok)throw new Error(v.error||'读取改价权限失败');
+    try{const v=await permissions.run(readUpdates);
       setPermission(v.canWrite===true);setAllowedStores(v.allowedStoreIds||[]);setIsOwner(v.isOwner===true);setError('');
-    }catch(e){setError((e as Error).message);}finally{setPermissionLoading(false);}
+    }catch(e){if(!wasCancelled(e))setError((e as Error).message);}finally{setPermissionLoading(false);}
   }
   async function request(action:string,id?:string,timed=false,repeat=false){
     const response=await fetch('/api/price-updates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
@@ -121,11 +130,13 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
       // A lost browser response is not permission to repeat the write.
       if(['confirm','schedule','cancelSchedule'].includes(action)&&plan){
         try{
-          const response=await fetch('/api/price-updates?id='+encodeURIComponent(plan.id),{cache:'no-store'});
-          const result=await response.json() as UpdateResponse;if(response.ok&&result.plan){setPlan(result.plan);setOpen(true);if(action==='confirm')onRefresh(result.plan.items);
+          const planId=plan.id;
+          const result=await details.run(signal=>readDetail<UpdateResponse>('/api/price-updates?id='+encodeURIComponent(planId),signal));
+          if(!result.plan)throw Error('未返回计划详情');
+          if(result.plan){setPlan(result.plan);setOpen(true);if(action==='confirm')onRefresh(result.plan.items);
           if(action==='schedule'&&result.plan.status==='scheduled'){onClear();setError('');}
           if(result.plan.status==='stale')setStale(true);}
-        }catch{setStale(true);}
+        }catch(error){if(!wasCancelled(error)){setStale(true);setError('改价状态核对失败，请刷新后确认：'+(error as Error).message)}}
       }
     }finally{sending.current=false;setBusy(false);onLock(false);}
   }
@@ -134,7 +145,7 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
     if(sending.current)return;
     if(plan?.status==='preview'){
       sending.current=true;setBusy(true);
-      try{setPlan(await request('cancel',plan.id));}catch{setStale(true);}
+      try{setPlan(await request('cancel',plan.id));}catch(error){if(!wasCancelled(error)){setStale(true);setError('改价状态核对失败，请刷新后确认：'+(error as Error).message)}}
       finally{sending.current=false;setBusy(false);}
     }
     setOpen(false);

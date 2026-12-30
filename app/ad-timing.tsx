@@ -11,8 +11,8 @@ type View=Omit<Book,'rules'>&{rules:(Rule&{disconnected:boolean})[];heartbeat?:{
 const weekdays=[1,2,3,4,5],weekend=[6,7],every=[...weekdays,...weekend];
 const blank=():Slot=>({days:every,start:9,end:22});
 const date=(at:number)=>new Date(at).toLocaleString('zh-CN',{timeZone:beijing,hourCycle:'h23',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-async function send<T=View>(store:string,action:string,fields={}){
- const response=await fetch('/api/ad-schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({store,action,...fields})});
+async function send<T=View>(store:string,action:string,fields={},signal?:AbortSignal){
+ const response=await fetch('/api/ad-schedule',{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({store,action,...fields})});
  const data=await response.json() as T & {error?:string};
  if(!response.ok)throw Error(data.error||'读取失败，请刷新');
  return data;
@@ -42,9 +42,9 @@ function Schedule({shop}:{shop:Shop}){
  }
  function refresh(){return task(async()=>{setView(await send(shop.id,'view'));setConfirm(undefined);setChoices(undefined);});}
  useEffect(()=>{
-   let active=true;
-   send(shop.id,'view').then(v=>{if(active)setView(v)}).catch(e=>{if(active)fail(e.message)}).finally(()=>{if(active)setBusy(false)});
-   return ()=>{active=false};
+   const ac=new AbortController();let active=true;
+   send(shop.id,'view',{},ac.signal).then(v=>{if(active)setView(v)}).catch(e=>{if(active)fail(e.message)}).finally(()=>{if(active)setBusy(false)});
+   return ()=>{active=false;ac.abort()};
  },[shop.id]);
  function start(r?:Rule){
   void task(async()=>{

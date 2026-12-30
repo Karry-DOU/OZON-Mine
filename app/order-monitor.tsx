@@ -26,7 +26,7 @@ export function OrderMonitor({stores,matches}:{matches?:ScopeMatch;stores:Shop[]
   const [state,setState]=useState({scope:'',result:empty});
   const [query,setQuery]=useState(''),[mode,setMode]=useState(0),[page,setPage]=useState(0);
   const [multiple,setMultiple]=useState(()=>{
-    try{const n=Number(localStorage.getItem(pref));if([1.5,2,3,5].includes(n))return n;}catch{}
+    try{const n=Number(localStorage.getItem(pref));if([1.5,2,3,5].includes(n))return n;}catch{/* Storage may be disabled. Keep the in-memory preference or default. */}
     return defaultPolicy.multiple;
   });
   const [category,setCategory]=useState('');
@@ -153,7 +153,7 @@ export function OrderMonitor({stores,matches}:{matches?:ScopeMatch;stores:Shop[]
         <input aria-label="搜索计费明细" placeholder="货号、SKU、单号或费用" value={query} onChange={e=>{setQuery(e.target.value);drill('');}}/>
         <SkuCategoryFilter value={category} onChange={s=>{setCategory(s);drill('');}}/>
         <FilterSelect aria-label="警报筛选" value={mode} onValueChange={s=>show(+s)}>{modes.map((s,i)=><option key={s} value={i}>{s}</option>)}</FilterSelect>
-        <FilterSelect aria-label="费用偏高阈值" value={multiple} onValueChange={s=>{setMultiple(+s);drill('');try{localStorage.setItem(pref,s);}catch{}}}>
+        <FilterSelect aria-label="费用偏高阈值" value={multiple} onValueChange={s=>{setMultiple(+s);drill('');try{localStorage.setItem(pref,s);}catch{/* Storage may be disabled. Keep the in-memory preference or default. */}}}>
           {[1.5,2,3,5].map(n=><option value={n} key={n}>中位数 × {n}</option>)}</FilterSelect>
       </div></div>
       {rows.length>0?<div className="table-scroll"><table><thead><tr>

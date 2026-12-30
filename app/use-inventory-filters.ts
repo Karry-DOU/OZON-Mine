@@ -40,7 +40,7 @@ export function useInventoryFilters(
     setOrderOpen(false);
     try {
       localStorage.setItem('stockroom:view-scope', value);
-    } catch {}
+    } catch {/* Storage disabled. Keep the current scope in memory. */}
   }
   const rawRows: InventoryRow[] = viewData?.rows || emptyRows,
     rows: InventoryRow[] = (scope === 'store' ? viewData?.aggregatedRows : rawRows) || emptyRows,
