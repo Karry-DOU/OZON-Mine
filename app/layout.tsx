@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./price-alert-summary.css";
 import "./atmospheric-glass.css";
-import "./daylight.css";
 import "./price-updates.css";
 import "./account-permissions.css";
 import "./price-editing.css";
-import "./workbench-material.css";
+import "./workbench-theme.css";
 import "./workbench-type.css";
 import "./price-workspace.css";
 import "./sync-button.css";
 import "./order-monitor.css";
 import "./reason-breakdown.css";
+import "./compact.css";
 
 export const metadata: Metadata = {
   title: "K · OZON 工作台",
@@ -40,4 +40,3 @@ export default function RootLayout({
     </html>
   );
 }
-import "./compact.css";
