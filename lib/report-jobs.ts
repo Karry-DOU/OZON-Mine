@@ -1,4 +1,3 @@
-import {env} from 'cloudflare:workers';
 import {compareState,readState,reply,getStores,stateRange} from './server';
 import {withShopKey,shopName} from './shop-vault';
 import {live} from './live-ozon';
@@ -6,17 +5,7 @@ type JobRequest={kind:string;start:string;end:string};
 type JobUpdate={op:string;ticket:string;name:string;store:string;tag:string;path:string;payload:unknown;ads:boolean;percent:number;message:string;done:boolean;failed:boolean};
 const queue='report-job:v2';
 export const today=()=>new Date(Date.now()+28800000).toISOString().slice(0,10);
-const valid=(v:string)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().startsWith(v);
 export const job=()=>readState<JobRequest & {running:boolean;ticket:string;at:number;message:string;percent:number}>(queue);
-export async function enqueue(b:JobRequest){
- if(!(env as typeof env & {SYNC_VERIFY_KEY?:string}).SYNC_VERIFY_KEY)return reply({error:'按日期同步需要连接本机报表服务，当前账本未更改。'},503);
- const prev=await job();
- if(prev?.running)return reply({error:'已有同步任务正在处理'},409);
- const {start,end,kind}=b;
- if(!['seller','ads','all','stock'].includes(kind)||kind!=='stock'&&(!valid(start)||!valid(end)||start>end||end>today()))return reply({error:'请核对覆盖日期'},400);
- const next={ticket:crypto.randomUUID().replaceAll('-',''),kind,start:kind==='stock'?today():start,end:kind==='stock'?today():end,running:true,message:'等待本机报表服务',percent:0,at:Date.now()};
- return await compareState(queue,next,prev)?reply({ok:true,job:next}):reply({error:'已有任务提交'},409)
-}
 const allowed=new Set(['/v1/report/postings/create','/v1/report/info','/v1/finance/accrual/types','/v1/finance/accrual/by-day','/v1/returns/list']);
 const tokens=new Map<string,{value:string;until:number}>();
 async function relay(b:JobUpdate){

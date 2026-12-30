@@ -37,14 +37,23 @@ const origin='https://test.invalid';
 const files=readdirSync('dist/server',{recursive:true}).filter(x=>x.endsWith('.js')&&x!=='index.js');
 const modules=['index.js',...files].map(x=>({type:'ESModule',path:'dist/server/'+x.replaceAll('\\','/')}));
 const requested=[];
+let cloud=false,broken=false,badPrice=false;
 let incomplete=false,emptySales=false;
 const mf=new Miniflare({
   modules,compatibilityFlags:['nodejs_compat'],compatibilityDate:'2025-10-01',d1Databases:['DB'],
-  bindings:{LEDGER_OWNER_EMAIL:owner,LOGIN_SETUP_SECRET:secret,STORE_KEY_V2:randomBytes(32).toString('hex'),SYNC_VERIFY_KEY:randomBytes(32).toString('hex')},
+  bindings:{LEDGER_OWNER_EMAIL:owner,LOGIN_SETUP_SECRET:secret,STORE_KEY_V2:randomBytes(32).toString('hex')},
   async outboundService(request){
     const path=new URL(request.url).pathname;
     requested.push(path);
+    if(path==='/api/client/token')return Response.json({access_token:'mock',expires_in:1000});
+    if(path==='/api/client/statistics/daily/json')return Response.json({rows:[{date:'2026-01-02',id:1,moneySpent:33,views:10,clicks:2}]});
     const body=await request.json();
+    if(cloud){
+      if(path==='/v3/posting/fbo/list')return Response.json({postings:[{posting_number:'cloud',status:'delivered',products:[{sku:42,offer_id:'toy',quantity:2,price:badPrice?'bad':null}],financial_data:{products:[{sku:'42',price:'123.4567'}]}}],has_next:false});
+      if(path==='/v3/posting/fbs/list')return Response.json({result:{postings:[],has_next:false}});
+      if(path==='/v1/finance/accrual/by-day')return Response.json({accruals:[]});
+      if(path==='/v1/returns/list')return Response.json(broken?{}:{has_next:false,returns:[{id:1,product:{sku:42,quantity:1},type:'ClientReturn',logistic:{return_date:'2026-01-02T12:00:00Z'}}]});
+    }
     if(path==='/v3/product/list')return Response.json({result:{items:[{product_id:1}]}});
     if(path==='/v3/product/info/list')return Response.json({items:[{sku:42,offer_id:'toy',name:'Toy'}]});
     if(path==='/v1/analytics/stocks')return Response.json({items:[{sku:42,cluster_id:149,cluster_name:'Казань',warehouse_id:1,available_stock_count:1}]});
@@ -128,16 +137,8 @@ try{
   emptySales=false;
   await assert.rejects(request('a','prices'),/参数无效/);
   assert.equal((await call(endpoint,'{}',{...headers,origin:'https://other.invalid'})).status,403);
-  const refresh=()=>json(endpoint,'{}',{'X-Sync-Action':'refresh'});
-  const ticket=await refresh();
-  assert.ok(ticket.pending&&!ticket.delayed);
-  assert.equal((await refresh()).pending,ticket.pending);
-  const old=new Date(Date.now()-3600000).toISOString();
-  await put('python:manual-sync',old);
-  assert.deepEqual(await json(endpoint),{pending:old,delayed:true,configured:true});
-  assert.equal((await refresh()).pending,old);
-  await db.prepare("DELETE FROM monitor_state WHERE key='python:manual-sync'").run();
-  assert.equal((await json(endpoint)).pending,null);
+  assert.deepEqual(await json(endpoint),{configured:true,pending:null,delayed:false});
+  assert.equal((await call(endpoint,'{}',{'X-Sync-Action':'refresh'})).status,409);
   // The ledger's calendar may end yesterday and even belong to a previous year.
   const fxDay=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
   const oldDay='2020-12-31';
@@ -180,10 +181,55 @@ try{
   assert.equal(imported.rates['2020-12-30'],11.87);
   await json(apply,entry('12.3',oldDay,imported.revisions[oldDay]));
   assert.equal((await json(fxPath)).rates[oldDay],12.3);
+  cloud=true;
+  const cloudMeta={...meta,versions:[28],filters:[['','','','',0]],'/period-rule':{latest:'2026-01-01'},'/workbench-context':{items:[],ver:28}};
+  await put('ledger:v1:next:meta',gzipSync(JSON.stringify(cloudMeta)).toString('base64'));
+  const submitCloud=(kind,start='2026-01-02',end=start)=>JSON.stringify({kind,start,end});
+  const advance=ticket=>json(endpoint,JSON.stringify({ticket,kind:'advance'}),headers);
+  const compare='/api/report?path=/compare&head=28&reportVersion=28&cloud=1&mode=week&start=2025-12-29&page=8';
+  assert.equal((await call(endpoint,submitCloud('seller','2026-01-01','2026-02-01'),headers)).status,400);
+  const {job}=await json(endpoint,submitCloud('seller'),headers);
+  assert.equal(job.running,true);
+  assert.equal((await call(endpoint,submitCloud('seller'),headers)).status,409);
+  assert.equal((await advance('stale')).job.percent,0);
+  const done=(await advance(job.ticket)).job;
+  assert.equal(done.failed,false,done.message);
+  assert.equal(done.percent,100);
+  const period=(await json(compare)).periods[0];
+  assert.equal(period.sales,246.91);
+  assert.equal(period.customerRate,0.5);
+  assert.equal(period.profit,null);
+  badPrice=true;
+  const invalid=(await json(endpoint,submitCloud('seller'),headers)).job;
+  const failure=(await advance(invalid.ticket)).job;
+  assert.equal(failure.failed,true);
+  for(const field of ['posting_number','sku','rawPriceType','rawPrice','offer_id', '/v3/posting/fbo/list'])assert.ok(failure.message.includes(field));
+  assert.deepEqual((await json(compare)).periods[0],period);
+  assert.equal((await db.prepare("select value from monitor_state where key='ledger:v1:active'").first()).value,'next');
+  badPrice=false;
+  const retry=(await json(endpoint,submitCloud('seller','2026-01-01','2026-01-02'),headers)).job;
+  assert.equal((await advance(retry.ticket)).job.percent,50);
+  assert.deepEqual((await json(compare)).periods[0],period);
+  broken=true;
+  assert.ok((await advance(retry.ticket)).job.failed);
+  assert.deepEqual((await json(compare)).periods[0],period);
+  assert.equal((await db.prepare("select count(*) as n from monitor_state where key like 'cloud-stage:%'").first()).n,0);
+  console.log('Cloud ledger: resume, CAS, coverage, return ratios and failed batch isolation passed');
+  shop.set('op','perf-save');
+  const adsForm=new Request(origin,{method:'POST',body:shop});
+  await json('/api/report?path=/admin/stores',new Uint8Array(await adsForm.arrayBuffer()),{'Content-Type':adsForm.headers.get('Content-Type')});
+  const adJob=(await json(endpoint,submitCloud('ads'),headers)).job;
+  const adDone=(await advance(adJob.ticket)).job;
+  assert.equal(adDone.failed,false,adDone.message);
+  const ad=(await json(compare.replace('page=8','page=5'))).periods[0].ad;
+  assert.equal(ad.a,33);
+  assert.equal(ad.ctr,0.2);
+  assert.deepEqual((await json(compare)).periods[0],period);
   const staff='reader@example.invalid';
   assert.equal((await call('/auth/create',new URLSearchParams({email:staff,password}))).status,303);
   const staffLogin=await call('/auth/login',new URLSearchParams({email:staff,password}));
   cookie=staffLogin.headers.get('set-cookie').split(';')[0];
+  assert.equal((await call(endpoint,submitCloud('seller'),headers)).status,403);
   assert.equal((await json(dailyPath)).canSync,false);
   assert.equal((await call(dailyPath,dailyPost,headers)).status,403);
   assert.equal((await json(fxPath)).canEdit,false);

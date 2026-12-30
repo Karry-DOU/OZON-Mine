@@ -176,3 +176,7 @@ export async function adsData(days:number){
  }
  return {window,rules,connections,campaigns,products,allPromotion,trend,generatedAt:new Date().toISOString()};
 }
+
+export async function readCampaignDays(credential:Credential,day:string){
+ return parseDaily(await request('/api/client/statistics/daily/json?dateFrom='+day+'&dateTo='+day,credential));
+}

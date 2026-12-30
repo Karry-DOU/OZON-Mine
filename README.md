@@ -9,7 +9,7 @@ OZON 跨境电商运营工作台的独立源代码协作仓库，基于 Next.js�
 | 经营分析 | 销售与利润报表、广告投放与定时规则、退货与移出明细（含原因占比）、账单核对、每日销量趋势 | `public/native-report.js`、`app/advertising.tsx`、`app/returns-panel.tsx`、`app/order-monitor.tsx` |
 | 商品与库存 | 多店铺库存与可售天数监控、补货建议与在途计划、无日销/滞销预警、FBO 供货单、SKU 分类与成本档案 | `app/inventory-panel.tsx`、`app/replenishment.tsx`、`app/inactivity.tsx`、`app/sku-category-manager.tsx` |
 | 价格与批量改价 | 网站价/促销价监控、目标价与厂家控价、毛利/费用测算、批量与定时改价预览及审批 | `app/prices.tsx`、`app/bulk-price-actions.tsx`、`app/target-price-editor.tsx` |
-| 权限与系统设置 | 独立账号体系、分店铺改价授权、页面访问记录、补货策略配置、本机账本同步 | `worker/login.ts`、`app/account-permissions.tsx`、`app/access-log-viewer.tsx`、`app/strategy-page.tsx` |
+| 权限与系统设置 | 独立账号体系、分店铺改价授权、页面访问记录、补货策略配置、云端日报同步 | `worker/login.ts`、`app/account-permissions.tsx`、`app/access-log-viewer.tsx`、`app/strategy-page.tsx` |
 
 ## 技术栈与目录结构
 
@@ -73,3 +73,13 @@ npm exec --offline -- tsc --noEmit
 4. 已绑定的工作台所有者沿用原内部 ID；新账号使用独立 ID，旧系统按 ID 绑定的员工权限需人工复核、不自动转移。停用和重置密码会立即撤销该员工已有会话，但不会取消已创建的后台任务。登录管理与改价授权相互独立。
 5. 会话有效期为 8 小时，可通过「网站设置 → 退出登录」主动撤销当前会话。账号、会话与登录限次记录分别存于 D1 的 `wb_users`、`wb_sessions` 和 `wb_attempts`，仅保存加盐 `PBKDF2-SHA256` 密码摘要和会话令牌摘要。请妥善保护数据库备份，并在生产环境确认密码计算的 CPU 配额与登录限流策略。
 6. 本地可运行 `npm ci && npm run check:manifest && npm test && npm exec --offline -- tsc --noEmit` 验证已构建的 Worker 与登录流程（使用临时 D1，不连接线上账本或 Ozon）。
+
+
+### 云端日报
+
+管理员可在侧栏选择日期和模块，每次最多 31 天。任务使用站点已配置的 Seller 或 Performance 凭据，按店铺、日期和模块分片。授权页面通过同源 POST 驱动云端任务，关闭工作台后尚未处理的分片会在管理员再次打开工作台时继续。无需运行本机服务或配置 SYNC_VERIFY_KEY。
+
+- 所有分片成功后，D1 在同一事务中检查原账本版本、任务状态和分片数量，再按日期、店铺和模块替换日报。取消或失败不会发布半批数据。
+- 销售采用 UTC 日期的 FBO/FBS 非取消订单，计费采用按日流水，退货采用莫斯科时间的物流退货日期。广告采用活动日报，未分摊至 SKU。只汇总实际已同步的范围。
+- 销售、退货、广告页面可切换原账本和云端日报。原账本及其导出保持独立。云端日报不计算历史成本分摊和结算毛利。
+- 离线测试使用临时数据库及模拟接口，覆盖并发提交、跨日期失败回滚、广告数据和权限检查。
