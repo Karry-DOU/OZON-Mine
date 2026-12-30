@@ -55,13 +55,21 @@
 
 :root[data-theme=light] {
   color-scheme: light;
-  --bg: #eef1f2;
-  --ink: #192a37;
-  --silver: #354956;
-  --muted: #526572;
-  --accent: #215f99;
-  --line: #d6dfe3;
-  --data-surface: #fff;
+  --bg: #f7f8fa;
+  --surface-canvas: #f7f8fa;
+  --surface-primary: #ffffff;
+  --surface-subtle: #f3f5f8;
+  --border-subtle: rgb(15 23 42 / .08);
+  --border-strong: rgb(15 23 42 / .14);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / .04), 0 4px 12px rgb(15 23 42 / .03);
+  --shadow-popover: 0 4px 16px rgb(15 23 42 / .08), 0 12px 32px rgb(15 23 42 / .06);
+  --ease-apple: cubic-bezier(.22, 1, .36, 1);
+  --ink: #111827;
+  --silver: #374151;
+  --muted: #5b677a;
+  --accent: #2563eb;
+  --line: rgb(15 23 42 / .09);
+  --data-surface: #ffffff;
   --glass: rgb(255 255 255 / .72);
   --glass-raised: rgb(255 255 255 / .94);
   --glass-edge: rgb(105 130 146 / .26);
@@ -264,11 +272,63 @@
   :root[data-theme=light] .metrics .metric-face svg { padding: 5px; }
 }
 
-:root[data-theme=light] .app-shell :is(button, .bar-bg > span, tbody tr, td, .modal, .modal-backdrop, .toast, .spin) {
-  animation: none; transition: none;
+/* Linear/Stripe surface polish & Apple-style spring micro-interactions */
+:root[data-theme=light] .scope-switch.moving-lens {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
 }
-:root[data-theme=light] .app-shell :is(.button, .filter-period, .sidebar nav button, .scope-switch button, .table-foot button):not(:disabled):is(:hover, :active),
-:root[data-theme=light] .cluster-row:hover .bar-bg > span { transform: none; }
+:root[data-theme=light] .scope-switch.moving-lens .scope-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 7px;
+  background: var(--surface-primary);
+  box-shadow: 0 1px 2px rgb(15 23 42 / .08), 0 2px 6px rgb(15 23 42 / .05);
+  transition: transform 220ms var(--ease-apple);
+  pointer-events: none;
+}
+:root[data-theme=light] .scope-switch.moving-lens[data-active="1"] .scope-thumb {
+  transform: translate3d(100%, 0, 0);
+}
+:root[data-theme=light] .scope-switch.moving-lens button {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  box-shadow: none;
+  transition: color 180ms var(--ease-apple);
+}
+:root[data-theme=light] .scope-switch.moving-lens button[aria-checked=true] {
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+:root[data-theme=light] :is(.button, .filter-period, .table-foot button) {
+  transition: background-color 150ms var(--ease-apple), border-color 150ms var(--ease-apple), color 150ms var(--ease-apple), transform 120ms var(--ease-apple);
+}
+:root[data-theme=light] .button:not(:disabled):active {
+  transform: scale(.98);
+}
+:root[data-theme=light] :is(.modal, .fee-dialog) {
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-popover);
+}
+:root[data-theme=light] .toast {
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-popover);
+  animation: toast-rise 220ms var(--ease-apple);
+}
+@keyframes toast-rise {
+  from { opacity: 0; transform: translate(-50%, 8px) scale(.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme=light] .button { animation: none; transition: none; }
