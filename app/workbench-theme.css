@@ -23,30 +23,7 @@
   border: 1px solid var(--line);
   background: var(--data-surface, var(--glass));
 }
-.workbench-boot-skeleton .skel-main {
-  padding: 20px 24px;
-  display: grid;
-  align-content: start;
-  gap: 16px;
-}
-.workbench-boot-skeleton .skel-bar {
-  height: 18px;
-  width: min(260px, 45%);
-  border-radius: 8px;
-  background: var(--line);
-  opacity: .55;
-}
-.workbench-boot-skeleton .skel-cards {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-.workbench-boot-skeleton .skel-card {
-  height: 92px;
-  border-radius: 12px;
-  background: var(--line);
-  opacity: .35;
-}
+.workbench-boot-skeleton .skel-main { min-width: 0; padding: 12px; }
 
 :root[data-theme=light] {
   color-scheme: light;
@@ -250,7 +227,6 @@
 @media (max-width: 768px) {
   .workbench-boot-skeleton { grid-template-columns: 1fr; }
   .workbench-boot-skeleton .skel-rail { display: none; }
-  .workbench-boot-skeleton .skel-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .appearance-controls { display: flex; align-items: center; gap: 4px; }
   .theme-switch { width: 36px; min-height: 36px; padding: 8px; margin: 0; justify-content: center; }
   .theme-switch span, .theme-switch small { display: none; }

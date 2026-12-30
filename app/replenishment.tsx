@@ -1,4 +1,6 @@
 'use client';
+import {tableValue} from './table-value';
+import {TableSkeleton,PanelSkeleton} from './table-skeleton';
 import type {DashboardData,InventoryRow} from '../lib/inventory-types';
 import {FilterSelect} from './filter-select';
 import {FilterDate} from './filter-date';
@@ -70,10 +72,11 @@ export function PlansPanel({data,onRefresh,onDetail,category,setCategory}:{categ
   </div>
   <details className="plan-logic"><summary>入库与抵扣规则</summary><div className="notice neutral">相同店铺、送仓编号和货号按平台计划量合并，保留已登记的收货进度。有到货日期的剩余件数按日期参与补货测算。</div></details>
   {message&&<p className="notice neutral" role="status">{message}</p>}
-  {access.loading?<p className="muted-text" role="status">正在核对状态编辑权限，可先查看计划。</p>
+  {access.loading?<PanelSkeleton lines={1} label="正在核对状态编辑权限，可先查看计划"/>
     :access.error?<p className="notice error" role="alert">状态编辑权限读取失败 <button type="button" className="text-button" onClick={access.retry}>重试</button></p>
     :!access.hasEditScope&&<p className="muted-text">当前账号{access.viewerEmail?'（'+access.viewerEmail+'）':''}只读，没有补货计划状态编辑权限。</p>}
-  <div className="table-scroll"><table><thead><tr><th>货号 / 店铺</th><th>分类</th><th>集群</th><th className="num">预计到货</th><th className="num">计划 / 已入库 / 剩余</th><th>状态</th><th>备注</th><th>操作</th></tr></thead><tbody>
+  {!data?<TableSkeleton columns={8} rows={8} label="正在读取补货计划"/>:
+  <div className="table-scroll wb-table-scroll"><table className="wb-table wb-freeze-1"><thead><tr><th>货号 / 店铺</th><th>分类</th><th>集群</th><th className="num">预计到货</th><th className="num">计划 / 已入库 / 剩余</th><th>状态</th><th>备注</th><th>操作</th></tr></thead><tbody>
   {selected.map(p=>{
     const row=inventory.get(JSON.stringify([p.storeId,p.cluster,p.offer]));
     const linked=Boolean(p.statusStoreClientId),canEdit=access.canEdit(p);
@@ -88,13 +91,13 @@ export function PlansPanel({data,onRefresh,onDetail,category,setCategory}:{categ
       </button>:<><b>{statusLabel[p.status]}</b><small>只读 · 未关联店铺</small></>}
         <small className="plan-status-source">{statusSource(p)}</small>
         {p.sourceUnavailable&&<small>本次同步未提供该计划</small>}</td>
-      <td><small title={p.note}>{p.note||'—'}</small>{p.externalBatch&&<small title={p.externalBatch}>批次：{p.externalBatch}</small>}</td>
+      <td><small title={p.note}>{tableValue(p.note)}</small>{p.externalBatch&&<small title={p.externalBatch}>批次：{p.externalBatch}</small>}</td>
       <td>{hasProgress&&<LiquidButton className="button small" onClick={()=>setEdit(p)}>更新进度</LiquidButton>}
         {linked&&(p.statusRevision??0)>0&&<button type="button" className="text-button" onClick={()=>setStatusPlan(p)}>变更记录</button>}
         {!hasProgress&&!(p.statusRevision??0)&&<span className="muted-text">{p.source==='fbo'?'Ozon FBO':'已归档'}</span>}</td>
     </tr>;
-  })}</tbody></table></div>
-  {!selected.length&&<div className="empty"><h3>暂无匹配的补货计划</h3></div>}</section>
+  })}</tbody></table></div>}
+  {data&&!selected.length&&<div className="empty"><h3>暂无匹配的补货计划</h3></div>}</section>
   <FboSupplies stores={data?.stores||[]} plans={local} onRefresh={onRefresh}/>
   {importing&&<BulkImport data={data} onRefresh={onRefresh} onClose={()=>setImporting(false)}/>}
   {edit&&<PlanForm plan={edit} onSaved={onRefresh} onClose={()=>setEdit(null)}/>}

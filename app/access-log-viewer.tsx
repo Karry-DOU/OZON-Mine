@@ -1,4 +1,5 @@
 'use client';
+import {TableSkeleton} from './table-skeleton';
 
 import {FilterSelect} from './filter-select';
 import {FilterDate} from './filter-date';
@@ -104,14 +105,14 @@ export function AccessLogViewer(){
             <button className="text-button" type="button" onClick={reset}>清空筛选</button></div>
           {formError&&<p className="form-error" role="alert">{formError}</p>}
         </form>
-        <div className="table-scroll" aria-busy={!current}>
+        {!current?<TableSkeleton columns={3} rows={6} label="正在读取访问记录"/>:
+        <div className="table-scroll">
           <table className="access-log-table"><thead><tr><th scope="col" aria-sort="descending" className="num">访问时间</th><th scope="col">访问账号</th><th scope="col">页面或模块</th></tr></thead>
             <tbody>{page?.rows.map(row=><tr key={row.id}>
               <td className="num"><time dateTime={row.at}>{timeFormat.format(new Date(row.at))}</time></td><td>{row.account}</td><td>{visitModules[row.module]}</td>
             </tr>)}</tbody>
           </table>
-        </div>
-        {!current&&<p className="access-log-state" role="status">正在读取访问记录…</p>}
+        </div>}
         {current?.error&&<div className="access-log-state" role="alert">{current.error} <button className="text-button" onClick={()=>setQuery({...query})}>重试</button></div>}
         {page&&!page.rows.length&&<p className="access-log-state" role="status">{filtered?'当前筛选条件下没有访问记录':'暂无访问记录'}</p>}
         <div className="table-foot"><span aria-live="polite">第 {query.cursors.length+1} 页{page?' · 本页 '+page.rows.length+' 条':''}</span>

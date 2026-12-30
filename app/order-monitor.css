@@ -17,16 +17,16 @@
 .finance-alert button{font-size:14px;font-weight:600;color:inherit;background:#ffffffb8;border-radius:12px;border:1px solid #f0c4b0;padding:8px 14px}
 .finance-controls input{width:230px;max-width:100%}
 .finance-controls {justify-content:flex-start}
-.finance .table-scroll table{min-width:840px;width:100%}
-.finance .table-scroll :is(td,th){padding-inline:12px}
+.finance .wb-table {--wb-min:1080px}
+.finance .wb-table th.num {width:114px}
+.finance .wb-table th:last-child {width:120px}
+.finance .wb-table .product-pair {max-width:100%}
 .finance .finance-controls input::placeholder{color:#637890;opacity:1}
 .finance .filterbar.work-filter-surface{margin-bottom:0;gap:10px}
 @media(min-width:1120px) and (max-width:1390px){
   .finance .filterbar.work-filter-surface label{flex-direction:column;align-items:flex-start;gap:6px}
   .finance .filterbar.work-filter-surface{align-items:flex-end}
 }
-.finance .table-scroll :is(td,th).num{text-align:right}
-.finance .table-scroll td small{display:block;max-width:32ch;white-space:normal;margin-top:4px;font-size:14px}
 .finance .table-scroll .fee-offer{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
 .finance .table-scroll .fee-offer[aria-expanded=true] svg{transform:rotate(180deg)}
 .finance .finance-loss{color:#bb302a}

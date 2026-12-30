@@ -1,4 +1,6 @@
 'use client';
+import {tableValue} from './table-value';
+import {TableSkeleton} from './table-skeleton';
 import type {DashboardData,InventoryRow} from '../lib/inventory-types';
 import {
   Activity,
@@ -531,8 +533,9 @@ export function InventoryPanel({
             生成补货单
           </LiquidButton>
         </div>
-        <div className="table-scroll">
-          <table>
+        {!data ? <TableSkeleton columns={12} rows={8} hasCheckbox label="正在读取库存" /> : (
+        <div className="table-scroll wb-table-scroll">
+          <table className="wb-table wb-freeze-2">
             <thead>
               <tr>
                 <th>选择</th>
@@ -591,7 +594,7 @@ export function InventoryPanel({
                     <small>件 / 天</small>
                   </td>
                   <td className="num">
-                    {r.daily === 0 ? '无动销' : fmt(r.coverage, 1)}
+                    {r.daily === 0 ? '无动销' : tableValue(fmt(r.coverage, 1))}
                     {r.coverage !== null ? ' 天' : ''}
                   </td>
                   <td>
@@ -624,7 +627,8 @@ export function InventoryPanel({
             </tbody>
           </table>
         </div>
-        {!filtered.length && (
+        )}
+        {data && !filtered.length && (
           <Empty
             title={
               rows.length

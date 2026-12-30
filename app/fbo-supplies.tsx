@@ -1,4 +1,5 @@
 'use client';
+import {TableSkeleton} from './table-skeleton';
 import {IssueFold} from "./issue-fold";
 import {SyncButton} from './sync-button';
 import {FilterSelect} from './filter-select';
@@ -86,8 +87,9 @@ function StoreOrders({slot,id,name,visible,storePicker,plans,onRefresh,clusters}
     {busy&&<span role="status">已读取 {count} 单</span>}
     <SyncButton className="button" running={busy} success={done} busyLabel="同步中" onClick={()=>sync(true)}>同步 FBO 供货单</SyncButton></div>
     {error&&<IssueFold dataIssue label="异常"><p className="notice error" role="alert">{error}</p></IssueFold>}
-    {!view?.orders.length?<p className="muted-text fbo-controls">{busy?'正在读取供货单…':view?.at?'该店铺暂无供货单':'等待同步'}</p>:<>
-    <div className="table-scroll"><table><thead><tr><th>供货单号</th><th>供货单状态</th><th className="num">预约送仓（莫斯科）</th><th className="num">分仓数</th><th className="num">计划总件数</th><th>货号明细</th></tr></thead><tbody>{view.orders.map(o=><tr key={o.id}><td>{o.number}</td><td>{supplyStatus(o.state)}</td><td className="num">{time(o.slot)}</td><td className="num">{o.supplies.length}</td><td className="num">{plannedTotal(o)}</td><td><button className="fee-offer" onClick={()=>setExpanded(expanded===o.id?'':o.id)}>{expanded===o.id?'收起':'查看'}明细</button></td></tr>)}</tbody></table></div>
+    {!view?.orders.length?(busy||!view&&!error?<TableSkeleton columns={6} rows={5} label="正在读取供货单"/>:
+      <p className="muted-text fbo-controls">{view?.at?'该店铺暂无供货单':'等待同步'}</p>):<>
+    <div className="table-scroll wb-table-scroll"><table className="wb-table wb-freeze-1"><thead><tr><th>供货单号</th><th>供货单状态</th><th className="num">预约送仓（莫斯科）</th><th className="num">分仓数</th><th className="num">计划总件数</th><th>货号明细</th></tr></thead><tbody>{view.orders.map(o=><tr key={o.id}><td>{o.number}</td><td>{supplyStatus(o.state)}</td><td className="num">{time(o.slot)}</td><td className="num">{o.supplies.length}</td><td className="num">{plannedTotal(o)}</td><td><button className="fee-offer" onClick={()=>setExpanded(expanded===o.id?'':o.id)}>{expanded===o.id?'收起':'查看'}明细</button></td></tr>)}</tbody></table></div>
     {view.orders.filter(o=>o.id===expanded).map(o=><div className="fbo-detail" key={o.id}><div className="table-controls work-filter-surface"><h3>供货单 {o.number}</h3><SkuCategoryFilter value={category} onChange={setCategory}/></div>{!o.supplies.length&&<p>平台尚未提供分仓明细。</p>}{o.supplies.map(s=>{
       const items=o.items[s.id]??[];
       const matching=items.filter(item=>categories.matches(category,id,item.offer,item.sku));

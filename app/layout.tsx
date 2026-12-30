@@ -12,6 +12,7 @@ import "./price-workspace.css";
 import "./sync-button.css";
 import "./order-monitor.css";
 import "./reason-breakdown.css";
+import "./workbench-table.css";
 import "./compact.css";
 
 export const metadata: Metadata = {

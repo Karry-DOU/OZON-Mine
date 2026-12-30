@@ -1,4 +1,5 @@
 'use client';
+import {PanelSkeleton,TableSkeleton} from './table-skeleton';
 import type {StoreDraft} from './dashboard-dialogs';
 import type {DashboardData,InventoryRow} from '../lib/inventory-types';
 import {LiveOzon} from './live-ozon';
@@ -254,7 +255,9 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       setMessage(result.message||'店铺配置已更新');
     }catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));setError(e.message);}
   }
-  if(!navigationReady)return <div role="status" aria-label="加载工作台" className="workbench-boot-skeleton"><div className="skel-rail"/><div className="skel-main"><div className="skel-bar"/><div className="skel-cards"><div className="skel-card"/><div className="skel-card"/><div className="skel-card"/><div className="skel-card"/></div></div></div>;
+  if(!navigationReady)return <div className="workbench-boot-skeleton">
+    <div className="skel-rail"/><div className="skel-main"><PanelSkeleton cards={4} label="加载工作台"/></div>
+  </div>;
   return <div className={merged?"app-shell merge-shell":"app-shell"} data-rail-hidden={merged&&railHidden} data-compact-nav={compactNav&&!(merged&&narrowScreen)}>{merged&&!railHidden&&<button className="rail-scrim" aria-label="关闭导航" onClick={()=>hideRail(true)}/>}<PageVisit module={navigationReady?tab:null}/>
     <DashboardSidebar merged={merged} railHidden={railHidden} compactNav={compactNav} narrowScreen={narrowScreen}
       group={group} lastTabs={lastTabs} tab={tab} scope={scope} accountEmail={accountEmail}
@@ -281,7 +284,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
             choice={adminPage||preview?empty:business.choice} tab={preview?'sample':tab}
             reload={business.reload} go={selectView} registry={()=>{void load();void categories.refresh(true).catch(()=>{})}}/>
         : (business.status==='error'?<button className="button" onClick={business.reload}>重新连接运营后台</button>:
-          business.status==='loading'?<div role="status">正在加载…</div>:<a href="/auth/login">重新登录</a>)
+          business.status==='loading'?<PanelSkeleton cards={4} lines={5} label="正在加载工作台"/>:<a href="/auth/login">重新登录</a>)
       )}
       {tab==='inactivity'&&<section className="scope-bar work-filter-surface"><ScopeLens scope={scope} onChange={changeScope}/></section>}
       {parentView(tab)==='clusters'&&<div className="stock-views">
@@ -295,27 +298,29 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       {error&&<IssueFold label="异常"><div className="notice error" role="alert"><span>{error==='UNAUTHORIZED'?'请先登录后再访问。':error}</span><button onClick={()=>setError('')} aria-label="关闭错误"><X size={15}/></button></div></IssueFold>}
       {inventoryTab&&syncIssues.length>0&&<IssueFold dataIssue label="同步异常"><div className="notice error" role="alert"><div><strong>{limitedStock?'已限流，稍后重试':cachedStock?'上次数据已保留 · 可重试':'库存与销量同步失败 · 请重试'}</strong>{syncIssues.map((line,i)=><p key={i}>{line.until&&line.until<=Date.now()?line.text.split('：')[0]+' · 冷却结束':line.text}{line.until&&line.until>Date.now()?' · '+new Date(line.until).toLocaleString('zh-CN')+' 可重试':''}</p>)}</div><button onClick={()=>setSyncIssues(old=>old.filter(i=>store!=='all'&&i.storeId!==store))} aria-label="关闭同步提示"><X size={15}/></button></div></IssueFold>}
       {busy&&inventoryTab&&<div className="notice neutral"><span className="sync-rotor" aria-hidden="true"><RefreshCw size={15}/></span><span>同步中 · {progress}</span></div>}
-      {(!reporting||combinedStock)&&tab!=='stores'&&tab!=='plans'&&tab!=='stopped'&&tab!=='inactivity'&&tab!=='advertising'&&tab!=='prices'&&tab!=='finance'&&tab!=='returns'&&tab!=='accounts'&&tab!=='strategy'&&tab!=='sku-categories'&&<InventoryPanel
+      {(!reporting||combinedStock)&&tab!=='stores'&&tab!=='plans'&&tab!=='stopped'&&tab!=='inactivity'&&tab!=='advertising'&&tab!=='prices'&&tab!=='finance'&&tab!=='returns'&&tab!=='accounts'&&tab!=='strategy'&&tab!=='sku-categories'&&(data||!error)&&<InventoryPanel
         inventory={inventory} tab={tab} data={data} loggedIn={loggedIn} constrained={business.constrained}
         categories={categories} changeScope={changeScope} changeScopeFilters={changeScopeFilters}
         setOpsShop={setOpsShop} selectView={selectView} openDetail={openDetail} setModal={setModal}
       />}
       {(!merged||loggedIn&&tool)&&tab==='finance'&&<OrderMonitor matches={business.matches} stores={viewData?.stores||[]}/>}
       {(!merged||loggedIn&&tool)&&tab==='returns'&&<ReturnsPanel matches={business.matches} cache={returnsCache.current} stores={viewData?.stores||[]}/>}
-      {tab==='prices'&&<PricesPanel scopeKey={JSON.stringify(business.choice)} shop={opsShop} setShop={setOpsShop} matches={loggedIn?business.matches:undefined} stores={data?.stores||[]}/>}
+      {tab==='prices'&&!data&&!error&&<TableSkeleton columns={11} rows={8} hasCheckbox label="正在读取价格"/>}
+      {tab==='prices'&&data&&<PricesPanel scopeKey={JSON.stringify(business.choice)} shop={opsShop} setShop={setOpsShop} matches={loggedIn?business.matches:undefined} stores={data?.stores||[]}/>}
       {(merged?tab==='skuReport'&&loggedIn:tab==='sku-categories')&&<SkuCategoryManager key={data?.generatedAt} matches={loggedIn?business.matches:undefined} />}
       {!merged&&['accounts','strategy'].includes(tab)&&<nav className="merge-tabs" aria-label="设置">
         {group.items.filter(([id])=>id!=='fees').map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>selectView(id)}>{label}</button>)}
       </nav>}
       {tab==='strategy'&&(data?.settings
         ? <StrategyPage settings={settings} rows={data.rows||[]} loggedIn={loggedIn} reload={load} save={saveSettings}/>
-        : !error&&<p role="status">正在读取补货策略…</p>)}
+        : !error&&<PanelSkeleton cards={3} lines={6} label="正在读取补货策略"/>)}
       {tab==='accounts'&&<AccountPermissionsPanel/>}
       {(!merged||loggedIn&&tool)&&tab==='advertising'&&<AdvertisingPanel matches={business.matches} onManage={()=>selectView('opsStores')} inventoryVersion={data?.generatedAt}/>}
-      {tab==='inactivity'&&<InactivityPanel scope={scope} data={viewData} onRefresh={load} onDetail={openDetail}/>}
+      {tab==='inactivity'&&(data||!error)&&<InactivityPanel scope={scope} data={viewData} onRefresh={load} onDetail={openDetail}/>}
       {tab==='stopped'&&<StoppedPanel data={viewData} onRefresh={async()=>{await load();}}/>}
-      {tab==='plans'&&<PlansPanel category={inventory.category} setCategory={inventory.setCategory} data={viewData} onDetail={openDetail} onRefresh={async()=>{await load();}}/>}
-      {tab==='stores'&&<><div className="section-title"><div><h2>已配置的店铺 <span className="count">{data?.stores.length||0}</span></h2></div><LiquidButton className="button primary" onClick={()=>{setEditStore({name:'',client_id:'',api_key:'',enabled:true});setModal('store');}}><Plus size={16}/>添加店铺</LiquidButton></div><div className="store-grid">{data?.stores.map((s,i:number)=><article className="panel store-card" key={s.id}><div className="store-card-top"><span className={'store-avatar color-'+i%5}>{s.name.slice(0,1)}</span><div><h3>{s.name}</h3><small>Client ID · {s.client_id}</small></div><span className={'badge '+(!s.enabled?'gray':s.at&&!s.stale&&!s.health.inventoryError?'blue':'amber')}><i/>{!s.enabled?'已停用':s.at&&!s.stale&&!s.health.inventoryError?'已连接':'待验证'}</span></div><div className="connection-line"><span>Seller API Key</span><b>{s.keyConfigured?'•••• •••• •••• 已配置':'尚未配置'}</b></div><div className="connection-line"><span>库存最近成功同步</span><b>{humanTime(s.at)}</b></div><div className="connection-line"><span>销量 / 同期覆盖</span><b>{s.salesAt?'已获取':'待获取'} / {s.comparisonAt?'已获取':'待获取'}</b></div>{Object.entries(s.health).filter(([k])=>k.endsWith('Error')).map(([k,v])=><div className="store-error" key={k}><TriangleAlert size={14}/><span>{s.health[k.replace('Error','RetryAt') as `${string}RetryAt`]<=Date.now()?'上次同步受限 · 可重试':String(v)}</span></div>)}<div className="store-actions"><button onClick={()=>storeAction('test',s)}>测试连接 <ArrowUpRight size={14}/></button><button onClick={()=>{setEditStore({...s,api_key:''});setModal('store');}}><Pencil size={14}/>编辑</button><button aria-label={'移除 '+s.name} onClick={()=>storeAction('delete',s)}><Trash2 size={15}/></button></div></article>)}</div></>}
+      {tab==='plans'&&(data||!error)&&<PlansPanel category={inventory.category} setCategory={inventory.setCategory} data={viewData} onDetail={openDetail} onRefresh={async()=>{await load();}}/>}
+      {tab==='stores'&&!data&&!error&&<PanelSkeleton cards={3} label="正在读取店铺"/>}
+      {tab==='stores'&&data&&<><div className="section-title"><div><h2>已配置的店铺 <span className="count">{data?.stores.length||0}</span></h2></div><LiquidButton className="button primary" onClick={()=>{setEditStore({name:'',client_id:'',api_key:'',enabled:true});setModal('store');}}><Plus size={16}/>添加店铺</LiquidButton></div><div className="store-grid">{data?.stores.map((s,i:number)=><article className="panel store-card" key={s.id}><div className="store-card-top"><span className={'store-avatar color-'+i%5}>{s.name.slice(0,1)}</span><div><h3>{s.name}</h3><small>Client ID · {s.client_id}</small></div><span className={'badge '+(!s.enabled?'gray':s.at&&!s.stale&&!s.health.inventoryError?'blue':'amber')}><i/>{!s.enabled?'已停用':s.at&&!s.stale&&!s.health.inventoryError?'已连接':'待验证'}</span></div><div className="connection-line"><span>Seller API Key</span><b>{s.keyConfigured?'•••• •••• •••• 已配置':'尚未配置'}</b></div><div className="connection-line"><span>库存最近成功同步</span><b>{humanTime(s.at)}</b></div><div className="connection-line"><span>销量 / 同期覆盖</span><b>{s.salesAt?'已获取':'待获取'} / {s.comparisonAt?'已获取':'待获取'}</b></div>{Object.entries(s.health).filter(([k])=>k.endsWith('Error')).map(([k,v])=><div className="store-error" key={k}><TriangleAlert size={14}/><span>{s.health[k.replace('Error','RetryAt') as `${string}RetryAt`]<=Date.now()?'上次同步受限 · 可重试':String(v)}</span></div>)}<div className="store-actions"><button onClick={()=>storeAction('test',s)}>测试连接 <ArrowUpRight size={14}/></button><button onClick={()=>{setEditStore({...s,api_key:''});setModal('store');}}><Pencil size={14}/>编辑</button><button aria-label={'移除 '+s.name} onClick={()=>storeAction('delete',s)}><Trash2 size={15}/></button></div></article>)}</div></>}
       {!reporting&&<footer><span>K <span className="subtle">/</span> OZON工作台</span><button onClick={async()=>{if(!('Notification'in window)){setMessage('当前浏览器不支持系统通知');return;}const p=await Notification.requestPermission();setNotification(p==='granted');setMessage(p==='granted'?'已开启本页面的浏览器补货通知':'未获得浏览器通知权限');}}><Activity size={14}/>{notification?'页面补货通知已开启':'开启浏览器补货通知'}</button><span>显示时间：北京时间</span></footer>}
       </div>
     </IssueArea></main></div>

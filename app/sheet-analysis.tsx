@@ -1,4 +1,5 @@
 'use client';
+import {TableSkeleton} from './table-skeleton';
 import {FilterSelect} from './filter-select';
 import {LiquidButton} from './liquid-controls';
 import {useEffect,useState} from 'react';
@@ -60,7 +61,7 @@ export function DiscountHistory({id,offer,at}:{id:string;offer:string;at?:string
     return ()=>ctrl.abort();
   },[id,offer,days,cursor,at]);
   return <section className="discount-history"><div className="panel-head work-filter-surface"><div><h3>折扣率变化 · {offer}</h3><p>前台价 ÷ 后台售价，每次成功同步记录一次</p></div><FilterSelect aria-label="折扣历史时段" value={days} onValueChange={nextValue=>{setDays(nextValue);setCursors(['']);}}>{[['7','近 7 天'],['30','近 30 天'],['90','近 90 天'],['0','全部时间']].map(([k,t])=><option key={k} value={k}>{t}</option>)}</FilterSelect></div>
-    {error?<p role="alert" className="notice error">{error}</p>:!result?<p>正在读取历史…</p>:!result.points.length?<p>当前时段暂无可比较的同币种价格记录。</p>:<><div className="table-scroll"><table className="fee-detail"><thead><tr><th className="num">采样时间（北京时间）</th><th className="num">前台价格</th><th className="num">后台售价</th><th className="num">折扣率</th><th className="num">较上次（百分点）</th></tr></thead><tbody>{result.points.map(p=><tr key={p.at}><td className="num">{new Date(p.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}</td><td className="num">{fmt(p.site)} {p.currency}</td><td className="num">{fmt(p.promo)} {p.currency}</td><td className="num">{fmt(p.rate)}%</td><td className="num">{p.delta===null?'—':(p.delta>0?'+':'')+fmt(p.delta)}</td></tr>)}</tbody></table></div>
+    {error?<p role="alert" className="notice error">{error}</p>:!result?<TableSkeleton columns={5} rows={4} label="正在读取价格历史"/>:!result.points.length?<p>当前时段暂无可比较的同币种价格记录。</p>:<><div className="table-scroll"><table className="fee-detail"><thead><tr><th className="num">采样时间（北京时间）</th><th className="num">前台价格</th><th className="num">后台售价</th><th className="num">折扣率</th><th className="num">较上次（百分点）</th></tr></thead><tbody>{result.points.map(p=><tr key={p.at}><td className="num">{new Date(p.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}</td><td className="num">{fmt(p.site)} {p.currency}</td><td className="num">{fmt(p.promo)} {p.currency}</td><td className="num">{fmt(p.rate)}%</td><td className="num">{p.delta===null?'—':(p.delta>0?'+':'')+fmt(p.delta)}</td></tr>)}</tbody></table></div>
     {result.points.length===1&&!cursor&&<p className="fee-caption">当前时段只有一次采样。下次同步后可比较变化。</p>}
     {(cursor||result.before)&&<div className="modal-actions"><button disabled={!cursor} onClick={()=>setCursors(c=>c.slice(0,-1))}>较新记录</button><button disabled={!result.before} onClick={()=>setCursors(c=>[...c,result.before!])}>较早记录</button></div>}</>}
   </section>;

@@ -131,11 +131,7 @@ html:has(.merge-shell), html:has(.merge-shell) body { background: #f7f9fc; }
 
 .merge-shell .sku-category-controls { display: flex; gap: 10px; flex-wrap: wrap; }
 .merge-shell .sku-category-controls .sku-category-search { min-width: 220px; flex: 1 1 240px; }
-.merge-shell .sku-category-panel .table-scroll { max-height: 65vh; overflow: auto; }
-.merge-shell .sku-category-table :is(td, th) { padding: 13px 10px; white-space: nowrap; font-size: 14px; }
-.merge-shell .sku-category-table th { position: sticky; top: 0; z-index: 2; background: #f1f6fb; }
-.merge-shell .sku-category-table td.sku-category-product-name { white-space: normal; min-width: 146px; }
-.merge-shell .sku-category-table td.num b { color: #144fae; }
+.merge-shell .sku-category-table td.num b { color: var(--accent); }
 
 .merge-shell :is(.stock-section, #cluster-stock) {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;

@@ -1,0 +1,158 @@
+/* Keep one scrollport for both axes. Only direct cells participate, never a detail table. */
+.wb-table-scroll {
+  --wb-paper:var(--data-surface,#fff);
+  --wb-head:#f7f9fc;
+  --wb-rule:#e3e8ef;
+  --wb-hover:#f6f9fe;
+  --wb-picked:#edf4ff;
+  --wb-faint:#94a3b8;
+  --wb-seam:1px 0 var(--wb-rule),4px 0 8px -6px rgb(15 23 42 / .14);
+  width:100%;min-width:0;max-width:100%;max-height:max(325px,65dvh);
+  overflow:auto;isolation:isolate;overscroll-behavior-inline:contain;scrollbar-width:thin;
+  scroll-padding:38px 0 0 var(--wb-id-col,208px);
+}
+.wb-table-scroll:has(> .wb-freeze-2) {scroll-padding-left:calc(44px + var(--wb-id-col,208px))}
+[data-theme=dark] .wb-table-scroll {
+  --ink:#e1ebfa;
+  --muted:#aec0d6;
+  --accent:#9ac2ff;
+  --wb-paper:#192335;
+  --wb-head:#202e42;
+  --wb-rule:#32445c;
+  --wb-hover:#213147;
+  --wb-picked:#233b5b;
+  --wb-faint:#879ab2;
+}
+
+[data-theme=dark] .wb-table .orange-text {color:var(--warning)}
+[data-theme=dark] .wb-table .accent-text {color:var(--accent)}
+
+/* Match the shell's specificity so unified.css cannot restore auto layout.
+   Every table below leaves at least one non-sticky data column unassigned. */
+:root[data-theme] body :is(.app-shell .content .wb-table-scroll,.wb-table-scroll) > table.wb-table {
+  width:100%;min-width:var(--wb-min,960px);table-layout:fixed;
+  border-collapse:separate;border-spacing:0;color:var(--ink);text-align:left;
+  & > :is(thead,tbody) > tr > :is(th,td) {
+    box-sizing:border-box;padding:5px 9px;line-height:19px;vertical-align:middle;
+    border:0;border-bottom:1px solid var(--wb-rule);text-align:left;
+  }
+  & > thead > tr > th {
+    position:sticky;top:0;z-index:3;height:38px;white-space:nowrap;letter-spacing:0;
+    background:var(--wb-head);color:var(--muted);font-size:12px;font-weight:600;
+  }
+  & > tbody > tr > td {
+    padding-block:3px;height:58px;background:var(--wb-row,var(--wb-paper));font-size:13px;
+    white-space:normal;overflow-wrap:anywhere;
+  }
+  & > tbody > tr:hover {--wb-row:var(--wb-hover)}
+  & > tbody > tr:is([aria-selected=true],:has(> td:first-child input[type=checkbox]:checked)) {
+    --wb-row:var(--wb-picked);
+  }
+  & > tbody > tr > td > small {
+    display:block;max-width:100%;margin:1px 0 0;font-size:12px;line-height:17px;color:var(--muted);
+  }
+  & > :is(thead,tbody) > tr > .num {text-align:right;font-variant-numeric:tabular-nums}
+  & > tbody > tr > td:empty::after {content:"—";color:var(--wb-faint)}
+  & > tbody > tr > td .wb-missing {color:var(--wb-faint);font-weight:400}
+
+  /* Keep full-width empty states and expanded billing details out of the frozen area. */
+  &:where(.wb-freeze-1,.wb-freeze-2) > :is(thead,tbody) > tr > :first-child:where(:not([colspan])),
+  &.wb-freeze-2 > :is(thead,tbody) > tr > :nth-child(2):where(:not([colspan])) {
+    position:sticky;left:0;z-index:2;
+    width:var(--wb-id-col,208px);min-width:var(--wb-id-col,208px);max-width:var(--wb-id-col,208px);
+    box-shadow:var(--wb-seam);
+  }
+  &.wb-freeze-2 > :is(thead,tbody) > tr > :first-child:where(:not([colspan])) {
+    width:44px;min-width:44px;max-width:44px;text-align:center;padding-inline:0;box-shadow:none;
+  }
+  &.wb-freeze-2 > :is(thead,tbody) > tr > :first-child input[type=checkbox] {
+    display:block;width:16px;height:16px;accent-color:var(--accent);margin:0 auto;padding:0;
+  }
+  &.wb-freeze-2 > :is(thead,tbody) > tr > :nth-child(2) {left:44px}
+  &:is(.wb-freeze-1,.wb-freeze-2) > thead > tr > th:first-child,
+  &.wb-freeze-2 > thead > tr > th:nth-child(2) {z-index:4}
+}
+
+/* Reserve room for controls and multi-value headings. Other columns grow together. */
+.stock-panel .wb-table {
+  --wb-min:1370px;
+  & th:is(:nth-child(6),:nth-child(8),:nth-child(9)) {width:88px}
+  & th:nth-child(11) {width:210px}
+  & th:last-child {width:90px}
+}
+.sku-category-table.wb-table {
+  --wb-min:1360px;
+  & th:nth-child(3) {width:130px}
+  & th:nth-child(4) {width:20%}
+  & th:is(:nth-child(7),:nth-child(8),:nth-child(9)) {width:88px}
+  & th:last-child {width:154px}
+  & .sku-category-chip {max-width:100%}
+}
+.ads-table.wb-table {
+  --wb-min:1420px;
+  & th:last-child {width:220px}
+  & th.ads-revenue {width:144px}
+}
+.idle-table.wb-table {
+  --wb-min:1220px;
+  & th:nth-child(7) {width:148px}
+  & th:nth-child(8) {width:204px}
+  & th:last-child {width:114px}
+}
+.returns-table.wb-table {
+  --wb-min:1770px;
+  & th:nth-child(5) {width:82px}
+  & th:nth-child(6) {width:170px}
+  &:has(th:nth-child(9):last-child) {--wb-min:1240px}
+}
+.plan-panel .wb-table {
+  --wb-min:1220px;
+  & th:nth-child(5) {width:158px}
+  & th:last-child {width:138px}
+}
+.fbo-panel .wb-table {--wb-min:1000px}
+
+@media(max-width:768px) {
+  .wb-table-scroll,.wb-skeleton-table {--wb-id-col:clamp(110px,34vw,172px)}
+  /* replenishment-mobile.css owns card sizing, grid placement and the absolute checkbox. */
+  :root[data-theme] body .app-shell .main .content:where([data-view=alerts],[data-view=plans]) :is(.stock-panel,.plan-panel,.fbo-panel) > .wb-table-scroll {
+    /* Existing mobile cards have white surfaces in both themes. */
+    --ink:#192945;--muted:#526783;--accent:#245f9e;
+    max-height:none;scroll-padding:0;overflow:visible;isolation:auto;
+    & > table.wb-table {
+      min-width:0;table-layout:auto;
+      & > :is(thead,tbody) > tr > :is(td,th):nth-child(n) {
+        position:static;left:auto;top:auto;z-index:auto;width:auto;min-width:0;max-width:none;box-shadow:none;
+      }
+    }
+  }
+}
+
+/* A single moving highlight per surface, independent of the number of cells. */
+.wb-skeleton {
+  --wb-bar:color-mix(in srgb,var(--muted) 16%,transparent);
+  position:relative;isolation:isolate;overflow:hidden;min-width:0;max-width:100%;
+  background:var(--data-surface,#192335);border-radius:10px;pointer-events:none;
+}
+.wb-skeleton::after {
+  content:"";position:absolute;inset:0;transform:translateX(-100%);
+  background:linear-gradient(105deg,transparent 32%,var(--data-surface,#192335) 50%,transparent 68%);
+  opacity:.62;animation:wb-shimmer 2.1s var(--ease-apple,cubic-bezier(.22,1,.36,1)) infinite;
+}
+@keyframes wb-shimmer {to {transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce) {
+  .wb-skeleton::after {content:none;animation:none}
+}
+.wb-skeleton i {display:block;height:10px;border-radius:5px;background:var(--wb-bar)}
+.wb-skeleton-row {display:flex;height:58px;border-bottom:1px solid var(--line)}
+.wb-skeleton-row:first-child {height:38px;background:var(--surface-subtle,#202e42)}
+.wb-skeleton-row > span {display:grid;align-content:center;justify-items:end;gap:6px;padding:0 10px;flex:1 0 96px}
+.wb-skeleton-row > .wb-skeleton-check {flex:0 0 44px;justify-items:center}
+.wb-skeleton-check i {width:16px;height:16px;border-radius:4px}
+.wb-skeleton-row > .wb-skeleton-id {flex:0 0 var(--price-id,var(--wb-id-col,208px));justify-items:start}
+.wb-skeleton-id i + i {height:8px;width:42%;opacity:.7}
+.wb-skeleton-panel {display:grid;gap:15px;padding:18px}
+.wb-skeleton-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px}
+.wb-skeleton-cards > span {display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;padding:16px}
+.wb-skeleton-cards i:first-child {width:48%}
+.wb-skeleton-cards i + i {height:20px;width:74%}

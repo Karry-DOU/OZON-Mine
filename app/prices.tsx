@@ -1,4 +1,5 @@
 'use client';
+import {TableSkeleton} from './table-skeleton';
 import type {ScopeMatch} from '../lib/inventory-types';
 import {useRetryTime} from './use-clock';
 import {createPortal} from 'react-dom';
@@ -174,7 +175,7 @@ export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:Sco
         <BulkPriceActions picks={picks} onRefresh={onRefresh} onLock={setLocked} onClear={onClear}/>
       </div>
       <fieldset disabled={locked} className="price-store-group">
-        <div ref={grid} className="table-scroll price-grid" data-inline-currency={!priceUnit} tabIndex={0} role="region" aria-label="商品价格明细">
+        <div ref={grid} hidden={!ready&&!total} className="table-scroll price-grid" data-inline-currency={!priceUnit} tabIndex={0} role="region" aria-label="商品价格明细">
           <table><thead><tr>{headings.map((label,i)=><th scope="col" key={i} className={i>=3?'num':undefined}>{label}</th>)}</tr></thead>
             {enabled.map((s,index)=>{
               const start=current*40-offsets[index];
@@ -182,7 +183,8 @@ export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:Sco
             })}
           </table>
         </div>
-        {!total&&<p className="ads-empty">{!ready?'正在读取价格…':cached.length?'没有匹配的货号，请调整筛选条件':'暂无价格记录'}</p>}
+        {!total&&(!ready?<TableSkeleton columns={11} rows={8} hasCheckbox label="正在读取价格"/>:
+          <p className="ads-empty">{cached.length?'没有匹配的货号，请调整筛选条件':'暂无价格记录'}</p>)}
         <div className="table-foot"><span>共 {total} 条</span><div><button disabled={!current} onClick={()=>setPage(current-1)}>上一页</button><span>{current+1} / {last+1}</span><button disabled={current===last} onClick={()=>setPage(current+1)}>下一页</button></div></div>
         <div className="price-store-tools" ref={setTools}/>
       </fieldset>

@@ -1,4 +1,6 @@
 'use client';
+import {tableValue} from './table-value';
+import {TableSkeleton} from './table-skeleton';
 import type {ScopeMatch} from '../lib/inventory-types';
 import {IssueFold} from "./issue-fold";
 import {useEffect,useEffectEvent,useMemo,useRef,useState} from 'react';
@@ -156,10 +158,11 @@ export function OrderMonitor({stores,matches}:{matches?:ScopeMatch;stores:Shop[]
         <FilterSelect aria-label="费用偏高阈值" value={multiple} onValueChange={s=>{setMultiple(+s);drill('');try{localStorage.setItem(pref,s);}catch{}}}>
           {[1.5,2,3,5].map(n=><option value={n} key={n}>中位数 × {n}</option>)}</FilterSelect>
       </div></div>
-      {rows.length>0?<div className="table-scroll"><table><thead><tr>
+      {rows.length>0?<div className="table-scroll wb-table-scroll"><table className="wb-table wb-freeze-1"><thead><tr>
         <th>店铺 / 计费 ID</th><th>货号 / SKU / 分类</th><th className="num">收入</th><th className="num">支出</th><th className="num">净额</th><th>警报 / 主要扣项</th><th>流水</th>
       </tr></thead><tbody>{rows.slice(index*25,index*25+25).map(g=><BillRow key={JSON.stringify([g.storeId,g.id,g.currency,g.serial])} bill={g} offerFor={offerFor}/>)}</tbody></table></div>:
-        <p className="ads-empty">{loading?'正在读取账单…':!loaded?api?'点击「同步账单」读取所选店铺和日期。':'选择店铺并导入含计费 ID、计费类型、总金额的报表。':all.length?'没有符合条件的记录':'报表期内没有计费记录'}</p>}
+        loading?<TableSkeleton columns={7} rows={8} label="正在读取账单"/>:
+        <p className="ads-empty">{!loaded?api?'点击「同步账单」读取所选店铺和日期。':'选择店铺并导入含计费 ID、计费类型、总金额的报表。':all.length?'没有符合条件的记录':'报表期内没有计费记录'}</p>}
       {loaded&&<div className="table-foot"><span>共 {rows.length} 条</span><div><button disabled={!index} onClick={()=>setPage(index-1)}>上一页</button><span>{index+1} / {last+1}</span><button disabled={index>=last} onClick={()=>setPage(index+1)}>下一页</button></div></div>}
     </section>
   </div>;
@@ -176,7 +179,7 @@ function BillRow({bill:g,offerFor}:{bill:Bill;offerFor:ReturnType<typeof product
   const fees=byExpense(g);
   return <><tr>
     <td><b>{g.id||'缺少计费 ID'}</b><small>{g.store} · {g.currency}</small></td>
-    <td>{g.skus.size?Array.from(g.skus,sku=>product(sku,true)):'—'}</td>
+    <td>{g.skus.size?Array.from(g.skus,sku=>product(sku,true)):tableValue(null)}</td>
     <td className="num">{money(g.income)}</td><td className="num">{money(g.expense)}</td>
     <td className={'num '+(g.net<0?'finance-loss':'')}><b>{money(g.net)}</b></td>
     <td>{g.reasons.length>0&&<b className="finance-loss">{g.reasons.join('、')}</b>}

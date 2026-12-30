@@ -1,4 +1,6 @@
 'use client';
+import {tableValue} from './table-value';
+import {TableSkeleton} from './table-skeleton';
 import type {ScopeMatch} from '../lib/inventory-types';
 import {IssueFold} from "./issue-fold";
 import {SyncButton} from './sync-button';
@@ -177,7 +179,7 @@ function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onRepo
       setDownloadModel(n=>n+1);
     }}>翻译为中文</button>}</div>}
   {!manual&&<p className="notice neutral">缓存数据 · 同步退货可更新</p>}
-  {([['退货列表',returns],['移出及处置明细',removals]] as const).map(([label,result])=>!manual||result.rows&&!result.error?null:result.error?<IssueFold dataIssue key={label} label={label+"异常"}>{result.error}</IssueFold>:<p key={label} role={result.error?'alert':'status'} className={'notice '+(result.error?'error':'neutral')}>{label} · {result.error||'读取中，已取 '+result.pages+' 页'}</p>)}
+  {([['退货列表',returns],['移出及处置明细',removals]] as const).map(([label,result])=>!manual||result.rows&&!result.error?null:result.error?<IssueFold dataIssue key={label} label={label+"异常"}>{result.error}</IssueFold>:result.pages>0?<p key={label} role="status" className="notice neutral">{label} · 已读取 {result.pages} 页</p>:null)}
   {exclusions.length>0&&<IssueFold dataIssue label="部分店铺未计入">{exclusions.map(message=><p key={message}>{message}</p>)}</IssueFold>}
   {exportError&&<p role="alert" className="notice error">{exportError}</p>}
   <div className="table-controls">{(['returns','removals'] as const).map(kind=><button key={kind} className={'button'+(kind===tab?' primary':'')} aria-pressed={kind===tab} onClick={()=>{setTab(kind);setPage(0);}}>
@@ -186,14 +188,15 @@ function Report({matches,cache,manual,stores,from,to,resetScope,reportKey,onRepo
     <ReasonBreakdown title="退货原因占比" labels={returnReasons} unit="条"
       caption={(returns.error||returns.excluded.length?'仅含已读取记录 · ':'')+'按筛选后的全部退货记录统计，含未提供原因的记录'}
       selection={filters.reason} onSelect={s=>update('reason',s)}/>}
-  {current.rows&&<><div className="table-scroll"><table><thead><tr>
+  {!current.rows&&!current.error&&<TableSkeleton columns={tab==='returns'?13:9} rows={8} label={tab==='returns'?'正在读取退货列表':'正在读取移出及处置明细'}/>}
+  {current.rows&&<><div className="table-scroll wb-table-scroll"><table className="returns-table wb-table wb-freeze-1"><thead><tr>
     {['所属店铺','业务单号','货号 / Ozon SKU','分类','商品数量','业务时间','原始状态',...(tab==='returns'?['发货单号','退货条形码','箱号','具体退货原因','客户备注']:['箱号 / 箱状态']),'归类状态'].map(h=><th key={h} className={h==='商品数量'||h==='业务时间'?'num':undefined}>{h}</th>)}
   </tr></thead><tbody>{rows.slice(index*40,index*40+40).map((r,i)=><tr key={i}>
-    <td>{r.storeName}</td><td>{r.number||'—'}</td><td>{r.offer||'—'}<small>{r.sku||'—'}</small></td><td>{categories.label(r.storeId,r.offer,r.sku)}</td><td className="num">{r.quantity??'—'}</td>
-    <td className="num">{r.time||'—'}</td><td title={r.original}>{chineseStatus(r,translations)}</td>
-    {tab==='returns'?<><td>{r.posting||'—'}</td><td>{r.returnBarcode||'未提供'}</td><td>{r.box||'未提供'}</td>
-      <td title={r.reason}>{translateText(r.reason,translations)}</td><td title={r.customerNote}>{translateText(r.customerNote,translations)}</td></>:
-      <td>{r.box||'未提供'}<small title={r.boxStatus}>{translateText(r.boxStatus,translations)}</small></td>}
+    <td>{r.storeName}</td><td>{tableValue(r.number)}</td><td>{tableValue(r.offer)}<small>{tableValue(r.sku)}</small></td><td>{categories.label(r.storeId,r.offer,r.sku)}</td><td className="num">{tableValue(r.quantity)}</td>
+    <td className="num">{tableValue(r.time)}</td><td title={r.original}>{chineseStatus(r,translations)}</td>
+    {tab==='returns'?<><td>{tableValue(r.posting)}</td><td>{r.returnBarcode||'未提供'}</td><td>{r.box||'未提供'}</td>
+      <td title={r.reason}>{tableValue(translateText(r.reason,translations))}</td><td title={r.customerNote}>{tableValue(translateText(r.customerNote,translations))}</td></>:
+      <td>{r.box||'未提供'}<small title={r.boxStatus}>{tableValue(translateText(r.boxStatus,translations))}</small></td>}
     <td>{r.category}{r.review&&<small>{r.review}</small>}</td></tr>)}</tbody></table></div>
     {!rows.length&&<p className="ads-empty">当前筛选下没有记录</p>}
     <div className="table-foot"><span>共 {rows.length} 条</span><div><button disabled={!index} onClick={()=>setPage(index-1)}>上一页</button><span>{index+1} / {last+1}</span><button disabled={index>=last} onClick={()=>setPage(index+1)}>下一页</button></div></div></>}

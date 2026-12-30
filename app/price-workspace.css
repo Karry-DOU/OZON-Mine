@@ -58,7 +58,7 @@
   --price-hover:#f6f9fe;
   --price-ease:var(--ease-apple,cubic-bezier(.22,1,.36,1));
   --price-control:34px;
-  --price-id:202px;
+  --price-id:208px;
   --price-target:164px;
   min-width:0;
   color:var(--price-ink);
@@ -158,7 +158,7 @@
   border-radius:6px;color:var(--price-accent);background:var(--price-tint);
 }
 #price-workspace .price-grid {
-  width:100%;overflow:auto;isolation:isolate;
+  width:100%;overflow:auto;isolation:isolate;container-type:inline-size;
   max-height:max(325px,calc(100dvh - 185px));scroll-padding:40px 8px 4px calc(44px + var(--price-id));
   scrollbar-color:#b8c5d6 transparent;scrollbar-width:thin;
 }
@@ -167,9 +167,10 @@
   --promo-width:120px;
 }
 #price-workspace .price-grid>table {
-  /* Leave the spare width to the offer and store column. */
+  /* 373px = selection, category, discount, required promo and deviation. */
+  --price-fixed:calc(373px + var(--price-id) + var(--site-width,87px) + var(--promo-width,100px));
   width:100%;table-layout:fixed;
-  min-width:calc(631px + var(--price-id) + var(--site-width,87px) + var(--promo-width,100px) + var(--price-target));
+  min-width:calc(var(--price-fixed) + 2 * 129px + var(--price-target));
   border-collapse:separate;border-spacing:0;color:var(--price-ink);
 }
 #price-workspace .price-grid :is(th,td) {
@@ -183,7 +184,8 @@
 #price-workspace .price-grid :is(td,th):nth-child(-n+2) {position:sticky;left:0;z-index:2}
 #price-workspace .price-grid :is(td,th):first-child {width:44px;padding-inline:0;text-align:center}
 #price-workspace .price-grid :is(td,th):nth-child(2) {
-  left:44px;text-align:left;box-shadow:1px 0 var(--price-rule),6px 0 9px -7px #233d6230;
+  left:44px;width:var(--price-id);max-width:var(--price-id);text-align:left;
+  box-shadow:1px 0 var(--price-rule),4px 0 8px -6px rgb(15 23 42 / .14);
 }
 #price-workspace .price-grid thead th:nth-child(-n+2) {z-index:4}
 #price-workspace .price-grid th:nth-child(3) {width:82px}
@@ -191,9 +193,12 @@
 #price-workspace .price-grid th:nth-child(4) {width:var(--site-width,87px)}
 #price-workspace .price-grid th:nth-child(5) {width:var(--promo-width,100px)}
 #price-workspace .price-grid th:nth-child(9) {width:100px}
-#price-workspace .price-grid th:is(:nth-child(6),:nth-child(10)) {width:129px}
+#price-workspace .price-grid th:is(:nth-child(6),:nth-child(10)) {min-width:129px}
 #price-workspace .price-grid th:nth-child(7) {width:68px}
-#price-workspace .price-grid th:nth-child(8) {width:var(--price-target)}
+#price-workspace .price-grid th:nth-child(8) {
+  /* Share extra room with columns 6 and 10, keeping enough space to edit. */
+  width:max(var(--price-target),(100cqi - var(--price-fixed)) / 3);
+}
 #price-workspace .price-grid :is(td,th):last-child {width:79px;padding-right:12px}
 #price-workspace .price-grid :is(td,th).num {text-align:right}
 #price-workspace .price-grid tbody tr {height:60px}

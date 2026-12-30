@@ -1,4 +1,6 @@
 'use client';
+import {tableValue} from './table-value';
+import {TableSkeleton} from './table-skeleton';
 import type {ScopeMatch} from '../lib/inventory-types';
 
 import {CostEditor,type CostLine} from './cost-editor';
@@ -170,7 +172,7 @@ export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:Sc
   }
   function close(){if(!locked.current){setDialog(null);setFormError('');}}
   const dialogTitle=dialog?.kind==='taxonomy'?'管理分类':dialog?.kind==='create'?'新建分类':dialog?.kind==='rename'?'重命名分类':dialog?.kind==='delete'?'删除分类':'设置商品分类';
-  if(reading)return <section role="status" className="panel ops-connect">正在合并商品档案…</section>;
+  if(reading)return <section className="panel"><TableSkeleton columns={11} rows={8} hasCheckbox label="正在合并商品档案"/></section>;
   return <section className="panel sku-category-panel"  aria-label="商品档案">
     <div className="panel-head sku-category-heading">
       <div><h2>商品档案</h2><p>{data?format(rows.length)+' 个 SKU · '+format(rows.filter(p=>p.master).length)+' 条运营档案 · CNY':'按店铺维护商品归属'}</p></div>
@@ -203,19 +205,20 @@ export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:Sc
       <button type="button" className="button" disabled={!picked.length} onClick={()=>open({kind:'assign',items:picked})}>批量设置分类</button>
       <button className="button primary" disabled={!picked.length||!sources?.some(s=>s.rows.length)} onClick={()=>startCosts(picked)}>批量修改成本{picked.length?'（'+picked.length+'）':''}</button>
     </div>}
-    <div className="table-scroll"><table className="sku-category-table"><thead><tr>
+    {loading?<TableSkeleton columns={11} rows={8} hasCheckbox label="正在读取商品"/>:
+    <div className="table-scroll wb-table-scroll"><table className="sku-category-table wb-table wb-freeze-2"><thead><tr>
       <th scope="col"><input type="checkbox" aria-label="全选当前页 SKU" checked={visible.length>0&&checked===visible.length}
         ref={el=>{if(el)el.indeterminate=checked>0&&checked<visible.length;}} disabled={!visible.length} onChange={e=>toggle(visible,e.target.checked)}/></th>
-      {['SKU','货号','品名','所属项目','店铺','采购价','打包价','总价','分类','定价成本'].map(title=><th scope="col" key={title} className={['采购价','打包价','总价','定价成本'].includes(title)?'num':undefined}>{title}</th>)}
+      {['货号','SKU','品名','所属项目','店铺','采购价','打包价','总价','分类','定价成本'].map(title=><th scope="col" key={title} className={['采购价','打包价','总价','定价成本'].includes(title)?'num':undefined}>{title}</th>)}
     </tr></thead><tbody>
       {visible.map(row=><tr key={productKey(row)}>
         <td><input type="checkbox" aria-label={'选择 '+row.storeName+' SKU '+row.sku} checked={selected.has(productKey(row))} onChange={e=>toggle([row],e.target.checked)}/></td>
-        <td>{row.sku}</td>
-        <td className="sku-category-offer">{row.offer||'—'}{row.master?.offer&&row.offer!==row.master.offer&&<small>运营货号 {row.master.offer}</small>}</td>
-        <td className="sku-category-product-name" title={row.name}>{row.master?.name||row.name||'—'}</td>
-        <td>{row.master?.project||'—'}</td><td>{row.storeName}</td>
-        <td className="num">{cny(row.master?.purchase)}</td><td className="num">{cny(row.master?.pack)}</td>
-        <td className="num"><b>{cny(row.master?.total)}</b></td>
+        <td className="sku-category-offer">{tableValue(row.offer)}{row.master?.offer&&row.offer!==row.master.offer&&<small>运营货号 {row.master.offer}</small>}</td>
+        <td>{tableValue(row.sku)}</td>
+        <td className="sku-category-product-name" title={row.name}>{tableValue(row.master?.name||row.name)}</td>
+        <td>{tableValue(row.master?.project)}</td><td>{row.storeName}</td>
+        <td className="num">{tableValue(cny(row.master?.purchase))}</td><td className="num">{tableValue(cny(row.master?.pack))}</td>
+        <td className="num"><b>{tableValue(cny(row.master?.total))}</b></td>
         <td><button type="button" title="设置分类" onClick={()=>open({kind:'assign',items:[row]})} className="sku-category-chip" style={chipStyles.get(row.categoryId??'')}>{names.get(row.categoryId??'')??'未分类'}</button></td>
         <td className="num">{(()=>{
           const c=row.offer?costs.get(keyFor(row)):undefined;
@@ -224,8 +227,8 @@ export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:Sc
           </button>;
         })()}</td>
       </tr>)}
-      {!visible.length&&<tr><td className="sku-category-empty" colSpan={11}>{loading?'正在读取商品…':!data?'暂时无法读取商品':data.products.length?'没有符合条件的商品':'暂无已识别 SKU 的商品'}</td></tr>}
-    </tbody></table></div>
+      {!visible.length&&<tr><td className="sku-category-empty" colSpan={11}>{!data?'暂时无法读取商品':data.products.length?'没有符合条件的商品':'暂无已识别 SKU 的商品'}</td></tr>}
+    </tbody></table></div>}
     {lastPage>0&&<div className="sku-category-pagination">
       <button type="button" className="button" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>上一页</button>
       <span>第 {currentPage+1} / {lastPage+1} 页</span>
