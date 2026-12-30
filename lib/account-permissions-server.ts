@@ -90,9 +90,9 @@ export async function permissionsView(user:AccountIdentity){
   };
 }
 export async function changePermission(user:AccountIdentity,raw:unknown){
-  const governance=await permissionGovernanceFor(user),body=raw as any;
+  const governance=await permissionGovernanceFor(user),body=raw as Record<string,unknown>;
   if(!governance)throw new Error('FORBIDDEN');
-  if(['start-transfer','cancel-transfer','accept-transfer'].includes(body?.action)){
+  if(typeof body?.action==='string'&&['start-transfer','cancel-transfer','accept-transfer'].includes(body?.action)){
     if(!governance.revision)throw Error('FORBIDDEN');
     let targetId:string|null=null;
     if(body.action==='start-transfer'){
@@ -111,7 +111,7 @@ export async function changePermission(user:AccountIdentity,raw:unknown){
   if(!managementRole(governance,user))throw new Error('FORBIDDEN');
   const stored=await readState<PermissionBook>(bookKey),book=stored||emptyPermissions();
   const stores=(await getStores()).map(s=>({id:s.id,name:s.name,clientId:s.client_id,enabled:s.enabled}));
-  const next=editPriceGrant(book,raw,user,true,owners(),stores,new Date().toISOString(),()=>crypto.randomUUID());
+  const next=editPriceGrant(book,body,user,true,owners(),stores,new Date().toISOString(),()=>crypto.randomUUID());
   if(!await compareState(bookKey,next,stored))throw new PermissionConflict();
   return permissionsView(user);
 }

@@ -39,12 +39,12 @@ export async function POST(request:Request){
   try{
     await assertWorkspaceOwner(request);
     if(!request.headers.get('content-type')?.startsWith('application/json'))return reply({error:'需要 JSON 数据'},415);
-    const body=await request.json() as any;
+    const body=await request.json() as Record<string,unknown>;
     const enabled=(await getStores()).filter(s=>s.enabled);
     if(body.action==='batch'){
       if(!env.DB)throw Error('成本数据库未连接');
       if(!Array.isArray(body.records)||!body.records.length||body.records.length>1000)throw Error('每次请选择 1 至 1000 个货号');
-      const ids=new Set(body.records.map((r:any)=>r?.storeId));
+      const ids=new Set(body.records.map((r:{storeId?:string})=>r?.storeId));
       const stores=enabled.filter(s=>ids.has(s.id));
       const [sources,category]=await Promise.all([Promise.all(stores.map(cached)),
         readCategoryData(env.DB,stores.map(s=>({id:s.id,clientId:s.client_id,name:s.name})),(await ledger()).meta['/preview-products'])]);

@@ -28,20 +28,27 @@ export async function requestSync(){
 async function active(){
  return (await db().prepare('SELECT value FROM monitor_state WHERE key=?').bind(head).first<{value:string}>())?.value||null;
 }
-async function read(id:string,k:string) {
+export type LedgerMeta={
+ [path:string]:unknown;shops:import('./server').Store[];generated:string;versions:number[];filters:(string|number)[][];clusters:Record<string,import('./inventory-types').StockSnapshot>;has_inventory:boolean;
+ '/admin/stores':{stores:{name:string;skus:number;operations:boolean;inventory:boolean}[]};
+ '/preview-products':import('./sku-categories-server').MasterProduct[];'/period-rule':{today:string;latest:string};'/data':{publication:object};'/workbench-context':{ver:number;bizCalendar?:Record<string,string>};
+ '/fx'?:{rates?:Record<string,number>;calendar?:Record<string,string>;history?:unknown[]};
+};
+type LedgerReport={reportVersion:number;periods:{start:string;end:string;ad:{until:string};until?:string|null}[];unresolved:unknown[]};
+async function read<T=LedgerReport>(id:string,k:string) {
  const row=await db().prepare('SELECT value FROM monitor_state WHERE key=?').bind(root+id+':'+k).first<{value:string}>();
  if(!row)throw Error('该范围还没有同步数据');
  const bytes=Uint8Array.from(atob(row.value),c=>c.charCodeAt(0));
- return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json() as any;
+ return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json() as T;
 }
 export async function ledger(){
  const id=await active();
  if(!id)throw Error('正在等待首批账本同步');
- const meta=await read(id,'meta');
+ const meta=await read<LedgerMeta>(id,'meta');
  return {meta,id};
 }
 export async function ingest(req:Request){
- const reply=(v:any,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
+ const reply=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
  const deny=()=>reply({ok:false},403);
  const pub=bindings().SYNC_VERIFY_KEY;
  if(!pub||req.headers.has('origin')||req.headers.has('oai-authenticated-user-id')||req.headers.get('content-type')!=='application/json')return deny();
@@ -78,7 +85,7 @@ export async function ingest(req:Request){
  const size=await db().prepare('SELECT count(*) AS n FROM monitor_state WHERE key>=? AND key<?').bind(prefix,prefix+'~').first<{n:number}>();
  if(op==='activate'){
    if(!count||size?.n!==count||current!==previous)return reply({ok:false},409);
-   const meta=await read(id,'meta');
+   const meta=await read<LedgerMeta>(id,'meta');
    const week=await read(id,meta.versions[0]+'/week/0');
    if(week.reportVersion!==meta['/workbench-context'].ver||!week.periods.length)return deny();
    const changed=previous===null?
@@ -101,7 +108,7 @@ export async function ingest(req:Request){
  if(op!=='check')return deny();
  let summary={};
  if(current===id){
-   const m=await read(id,'meta');
+   const m=await read<LedgerMeta>(id,'meta');
    const w=await read(id,m.versions[0]+'/week/0');
    const mo=await read(id,m.versions[0]+'/month/0');
    summary={versions:m.versions,weeks:w.periods.length,months:mo.periods.length,skus:m['/preview-products'].length,latest:m['/period-rule'].latest};
@@ -111,16 +118,16 @@ export async function ingest(req:Request){
 export async function report(params:URLSearchParams){
  const path=params.get('path')||'';
  const {meta,id}=await ledger();
- const reply=(val:any,status=200)=>Response.json(val,{status,headers:{'Cache-Control':'private, no-store'}});
+ const reply=(val:unknown,status=200)=>Response.json(val,{status,headers:{'Cache-Control':'private, no-store'}});
  if(path==='/data'){const data=meta[path];return reply({...data,publication:{...data.publication,today:(await import('./report-jobs')).today()}})}
  if(path==='/workbench-context')return reply({...meta[path],synced:meta.generated,revision:id});
  if(['/period-rule','/settings/fees'].includes(path))return reply(meta[path]);
  const scope=['shop','project','sub','product'].map(k=>params.get(k)||'');
- const entry=meta.filters.find((row:any[])=>scope.every((v,i)=>row[i]===v));
+ const entry=meta.filters.find((row)=>scope.every((v,i)=>row[i]===v));
  if(!entry)return reply({error:'该组合暂无数据'},404);
  const idx=entry[4];
  if(path==='/inventory/view'){
-   const stock=await read(id,'stock/'+(meta.has_inventory||Object.keys(meta.clusters).length?idx:0));
+   const stock=await read<{stamp:string;stamps:string[]}>(id,'stock/'+(meta.has_inventory||Object.keys(meta.clusters).length?idx:0));
    const stamp=params.get('stamp');
    if(!stamp||stamp===stock.stamp)return reply(stock);
    const pos=stock.stamps.indexOf(stamp);
@@ -132,7 +139,7 @@ export async function report(params:URLSearchParams){
  const mode=params.get('mode')==='month'?'month':'week';
  const data=await read(id,ver+'/'+mode+'/'+idx);
  const starts=new Set(params.getAll('start'));
- data.periods=data.periods.filter((p:any)=>starts.has(p.start));
+ data.periods=data.periods.filter((p)=>starts.has(p.start));
  if(!data.periods.length)return reply({error:'所选周期暂无数据'},400);
  const page=params.get('page'),today=meta['/period-rule'].today;
  if(page!=='8')data.unresolved=[];

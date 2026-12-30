@@ -1,7 +1,8 @@
+import type {InventoryRow} from '../lib/inventory-types';
 import { reminderQueue } from '../lib/operations';
-export const fmt = (n: any, d = 0) =>
+export const fmt = (n: unknown, d = 0) =>
   n === null || n === undefined ? '—' : Number(n).toLocaleString('zh-CN', { maximumFractionDigits: d });
-export const statuses: any = {
+export const statuses: Record<string,[string,string]> = {
   out: ['缺货', 'red'],
   urgent: ['即将断货', 'red'],
   low: ['需要补货', 'amber'],
@@ -10,8 +11,8 @@ export const statuses: any = {
   unknown: ['待核实', 'gray'],
   paused: ['已停售', 'gray'],
 };
-export const isAlert = (r: any) => reminderQueue(r) === 'pending';
-export const humanTime = (s: string) =>
+export const isAlert = (r: InventoryRow) => reminderQueue(r) === 'pending';
+export const humanTime = (s?: string|null) =>
   s
     ? new Date(s).toLocaleString('zh-CN', {
         timeZone: 'Asia/Shanghai',
@@ -30,7 +31,7 @@ export function Badge({ status }: { status: string }) {
     </span>
   );
 }
-export function StockStatus({ row }: { row: any }) {
+export function StockStatus({ row }: { row: InventoryRow }) {
   return (
     <>
       <Badge status={row.status} />

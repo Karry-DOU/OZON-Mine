@@ -1,4 +1,5 @@
 'use client';
+import type {ScopeMatch} from '../lib/inventory-types';
 import {IssueFold} from "./issue-fold";
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ChevronDown,FileSpreadsheet,RefreshCw,TriangleAlert} from 'lucide-react';
@@ -17,14 +18,17 @@ const pref='kroom:finance-multiple';
 const byExpense=(g:Bill)=>[...g.fees].sort(([a,x],[b,y])=>Number(g.spikes.has(b))-Number(g.spikes.has(a))||y-x);
 const modes=['全部记录','仅看警报','净额为负','费用偏高','待核实'];
 type Sheet={shop:string;file:string;statement:Statement};
-export function OrderMonitor({stores,matches}:{matches?:(r:any)=>boolean;stores:Shop[]}){
+export function OrderMonitor({stores,matches}:{matches?:ScopeMatch;stores:Shop[]}){
   const enabled=stores.filter(s=>s.enabled);
   const [shop,pick]=useState(''),[from,setFrom]=useState(()=>ago(7)),[to,setTo]=useState(()=>ago(1));
   const [source,setSource]=useState('api'),[unit,setUnit]=useState('RUB'),[sheet,setSheet]=useState<Sheet>();
   const [loading,setLoading]=useState(false),[progress,setProgress]=useState(0),[error,setError]=useState('');
   const [state,setState]=useState({scope:'',result:empty});
   const [query,setQuery]=useState(''),[mode,setMode]=useState(0),[page,setPage]=useState(0);
-  const [multiple,setMultiple]=useState(defaultPolicy.multiple);
+  const [multiple,setMultiple]=useState(()=>{
+    try{const n=Number(localStorage.getItem(pref));if([1.5,2,3,5].includes(n))return n;}catch{}
+    return defaultPolicy.multiple;
+  });
   const [category,setCategory]=useState('');
   const [byFee,setByFee]=useState(false),[reason,setReason]=useState('');
   const [request,setRequest]=useState({scope:'',revision:0});
@@ -39,10 +43,6 @@ export function OrderMonitor({stores,matches}:{matches?:(r:any)=>boolean;stores:
   const imported=sheet?.shop===identity?sheet:undefined;
   const categories=useSkuCategories();
   function reset(){setMode(0);setPage(0);setQuery('');setCategory('');setReason('');setError('');}
-  useEffect(()=>{try{
-    const n=Number(localStorage.getItem(pref));
-    if([1.5,2,3,5].includes(n))setMultiple(n);
-  }catch{}},[]);
   useEffect(()=>{
     if(!api||!shops.length)return;
     const manual=request.scope===scope&&request.revision>0;

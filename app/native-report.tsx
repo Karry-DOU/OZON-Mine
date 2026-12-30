@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useLayoutEffect,useEffect,useRef,useState} from 'react';
 import type {Choice,Context} from './workbench-scope';
 import {operations,monitorViews} from './operations-merge';
 type Manifest=Record<string,string>;
@@ -30,12 +30,14 @@ function stylesheet(root:ShadowRoot,href:string){
    link.onload=()=>resolve();link.onerror=()=>reject(Error('图表样式加载失败'));root.append(link)
  });
 }
+type ReportEngine={update(index:number,monitor:boolean,choice:Choice,ctx:Context):void};
+declare global {interface Window {createReportView(root:ShadowRoot,ctx:Context,request:(path:string,opts:RequestInit)=>Promise<unknown>,navigate:(index:number,period?:string|{start:string;end:string})=>void,reload:()=>void,registry:()=>void,signal:AbortSignal,upload:unknown,excel:()=>Promise<unknown>):ReportEngine}}
 type Props={ctx:Context;choice:Choice;tab:string;reload:()=>void;go:(tab:string)=>void;registry:()=>void};
 export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
  const host=useRef<HTMLDivElement>(null);
  const latest=useRef({ctx,go,reload,registry,tab});
- latest.current={ctx,go,reload,registry,tab};
- const [engine,setEngine]=useState<any>(),[error,setError]=useState('');
+ useLayoutEffect(()=>{latest.current={ctx,go,reload,registry,tab}},[ctx,go,reload,registry,tab]);
+ const [engine,setEngine]=useState<ReportEngine>(),[error,setError]=useState('');
  useEffect(()=>{
   const node=host.current!,root=node.shadowRoot||node.attachShadow({mode:'open'});
   const ac=new AbortController();
@@ -57,9 +59,9 @@ export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
    if(ac.signal.aborted)return;
    const upload=tab==='dataCenter'?sessionStorage.getItem('report-import'):null;
    if(upload)sessionStorage.removeItem('report-import');
-   const runtime=(window as any).createReportView(root,ctx,request,(index:number,period:any)=>{
-    if(index===-2&&monitorViews.includes(period)){latest.current.go(period);return}
-    if(index===3)sessionStorage.setItem('report-import',JSON.stringify(period?{start:period.start,end:period.end}:{}));
+   const runtime=window.createReportView(root,ctx,request,(index,period)=>{
+    if(index===-2&&typeof period==="string"&&monitorViews.includes(period)){latest.current.go(period);return}
+    if(index===3)sessionStorage.setItem('report-import',JSON.stringify(period&&typeof period!=="string"?{start:period.start,end:period.end}:{}));
     const dest=Object.keys(operations).find(name=>operations[name]===(index===3?2:index));
     if(dest)latest.current.go(dest)
    },()=>latest.current.reload(),()=>latest.current.registry(),ac.signal,upload?JSON.parse(upload):null,()=>import('./fx-excel'));

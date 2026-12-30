@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import type {DashboardData,InventoryRow} from '../lib/inventory-types';
+import { useRef, useState } from 'react';
 import { ExternalLink, X, ChevronRight } from 'lucide-react';
 import { LiquidButton } from './liquid-controls';
 import { clusterLabel } from '../lib/cluster-label';
@@ -7,11 +8,11 @@ import { ForecastDetail } from './replenishment';
 import { StockRecordDialog, RecordConfidence } from './record-confidence';
 import { fmt, humanTime, StockStatus } from './inventory-display';
 
-export function useStockDetail(data: any) {
-  const [detail, setDetail] = useState<any>(null);
+export function useStockDetail(data:DashboardData|null) {
+  const [detail, setDetail] = useState<InventoryRow|null>(null);
   const detailTrigger = useRef<HTMLElement | null>(null);
   function openDetail(
-    row: any,
+    row: InventoryRow,
     trigger: HTMLElement | null = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null,
@@ -34,17 +35,15 @@ export function useStockDetail(data: any) {
       }
     });
   }
-  useEffect(() => {
-    setDetail((old: any) =>
-      old
-        ? ([...(data?.rows || []), ...(data?.aggregatedRows || [])].find((r: any) => r.id === old.id) ?? null)
-        : null,
-    );
-  }, [data]);
+  const [previousData,setPreviousData]=useState(data);
+  if(previousData!==data){
+    setPreviousData(data);
+    if(detail)setDetail([...(data?.rows??[]),...(data?.aggregatedRows??[])].find(r=>r.id===detail.id)??null);
+  }
   return { detail, setDetail, openDetail, closeDetail };
 }
 
-type StoreDraft = {
+export type StoreDraft = {
   id?: string;
   timezone?: string;
   name?: string;
@@ -206,7 +205,7 @@ export function InventoryDetail({
   onStop,
   onArrange,
 }: {
-  detail: any;
+  detail: InventoryRow;
   closeDetail: () => void;
   onStop: () => void;
   onArrange: () => void;

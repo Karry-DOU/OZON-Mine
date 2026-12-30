@@ -1,4 +1,5 @@
 'use client';
+import {useClock} from './use-clock';
 import {useState,useEffect} from 'react';
 import {CalendarClock,ChevronDown,Plus,Trash2,Clock3,Pause,Play,History} from 'lucide-react';
 import {FilterSelect} from './filter-select';
@@ -10,9 +11,9 @@ type View=Omit<Book,'rules'>&{rules:(Rule&{disconnected:boolean})[];heartbeat?:{
 const weekdays=[1,2,3,4,5],weekend=[6,7],every=[...weekdays,...weekend];
 const blank=():Slot=>({days:every,start:9,end:22});
 const date=(at:number)=>new Date(at).toLocaleString('zh-CN',{timeZone:beijing,hourCycle:'h23',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-async function send(store:string,action:string,fields={}){
+async function send<T=View>(store:string,action:string,fields={}){
  const response=await fetch('/api/ad-schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({store,action,...fields})});
- const data:any=await response.json();
+ const data=await response.json() as T & {error?:string};
  if(!response.ok)throw Error(data.error||'读取失败，请刷新');
  return data;
 }
@@ -37,13 +38,17 @@ function Schedule({shop}:{shop:Shop}){
  const [confirm,setConfirm]=useState<Rule>();
  async function task(fn:()=>Promise<void>){
   setBusy(true);fail('');note('');
-  try{await fn();}catch(e:any){fail(e.message);}finally{setBusy(false);}
+  try{await fn();}catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));fail(e.message);}finally{setBusy(false);}
  }
  function refresh(){return task(async()=>{setView(await send(shop.id,'view'));setConfirm(undefined);setChoices(undefined);});}
- useEffect(()=>{void refresh();},[shop.id]);
+ useEffect(()=>{
+   let active=true;
+   send(shop.id,'view').then(v=>{if(active)setView(v)}).catch(e=>{if(active)fail(e.message)}).finally(()=>{if(active)setBusy(false)});
+   return ()=>{active=false};
+ },[shop.id]);
  function start(r?:Rule){
   void task(async()=>{
-   const data=await send(shop.id,'choices');
+   const data=await send<NonNullable<typeof choices>>(shop.id,'choices');
    edit(r?.id??'');select(r?.ads.map(a=>a.id)??[]);search('');update(r?.slots??[blank()]);setChoices(data);
   });
  }
@@ -65,7 +70,7 @@ function Schedule({shop}:{shop:Shop}){
  const hourSelect=(s:Slot,i:number,field:'start'|'end')=><FilterSelect aria-label={field==='start'?'开启时间':'关闭时间'} value={s[field]} onValueChange={h=>patch(i,{[field]:Number(h),fullDay:undefined})}>{Array.from({length:field==='start'?24:25},(_,j)=><option key={j} value={j}>{hh(j)}</option>)}</FilterSelect>;
  const connected=shop.enabled&&shop.configured;
  const heartbeat=view?.heartbeat?.at;
- const now=Date.now();
+ const now=useClock(true,30000);
  const stale=!heartbeat||now-heartbeat>90*60000;
  const target=confirm&&windowAt(confirm,(Math.floor(now/hour)+1)*hour);
  return <div className="at-block">

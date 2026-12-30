@@ -4,15 +4,13 @@ import {useEffect,useState} from 'react';
 import {Sun,Moon} from 'lucide-react';
 
 export function AppearanceSwitch(){
-  const [theme,setTheme]=useState<'light'|'dark'>('light');
+  const [theme,setTheme]=useState<'light'|'dark'>(()=>{
+    try{return localStorage.getItem('kroom:theme')==='dark'?'dark':'light'}catch{return 'light'}
+  });
   useEffect(()=>{
-    let saved='light';
-    try{saved=localStorage.getItem('kroom:theme')||'light';}catch{}
-    const value=saved==='dark'?'dark':'light';
-    setTheme(value);
-    document.documentElement.dataset.theme=value;
+    document.documentElement.dataset.theme=theme;
     document.documentElement.dataset.material='solid';
-  },[]);
+  },[theme]);
   return <div className="appearance-controls">
     <button className="theme-switch" type="button" aria-label={theme==='light'?'切换为夜间模式':'切换为日间模式'} title={theme==='light'?'切换为夜间模式':'切换为日间模式'} onClick={()=>{
       const next=theme==='light'?'dark':'light';

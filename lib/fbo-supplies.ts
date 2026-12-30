@@ -8,7 +8,13 @@ export const supplyStatus=(value:string)=>Object.hasOwn(supplyStates,value)?supp
 export type Supply={id:string;state:string;bundle:string;clusterId:string;warehouse:string};
 export type SupplyOrder={id:string;number:string;state:string;created:string;updated:string;slot:string;supplies:Supply[]};
 export type SupplyItem={sku:string;offer:string;quantity:number};
-type Request=(path:string,body:object)=>Promise<any>;
+export type SupplyPage={
+ order_ids:unknown[];last_id?:string;has_next:boolean;total_count?:number;
+ orders:{order_id:unknown;order_number:unknown;state:string;created_date?:string;state_updated_date?:string;timeslot?:{timeslot?:{from:string}};
+ supplies:{supply_id:unknown;state:string;bundle_id?:unknown;macrolocal_cluster_id?:unknown;storage_warehouse?:{name:string}}[]}[];
+ items:{sku:string;quantity:number;offer_id:string;sources?:{sku:string}[]}[];
+};
+type Request=(path:string,body:object)=>Promise<SupplyPage>;
 function identifier(v:unknown){
   if(typeof v==='number'&&!Number.isSafeInteger(v))throw Error('供货编号超过安全精度');
   if((typeof v!=='string'&&typeof v!=='number')||!String(v).trim())throw Error('供货数据缺少有效编号');
@@ -25,9 +31,9 @@ export async function supplyPage(request:Request,after:string,lookup?:(ids:strin
   const active=ids.filter(id=>!archived.has(id));
   const details=active.length?await request('/v3/supply-order/get',{order_ids:active}):{orders:[]};
   if(!Array.isArray(details.orders))throw Error('供货详情缺少 orders');
-  const orders:SupplyOrder[]=details.orders.map((o:any)=>{
+  const orders:SupplyOrder[]=details.orders.map((o)=>{
     if(!Array.isArray(o.supplies)||!o.state)throw Error('供货单缺少分仓明细或状态');
-    return {id:identifier(o.order_id),number:identifier(o.order_number),state:String(o.state),created:String(o.created_date??''),updated:String(o.state_updated_date??''),slot:String(o.timeslot?.timeslot?.from??''),supplies:o.supplies.map((s:any)=>({
+    return {id:identifier(o.order_id),number:identifier(o.order_number),state:String(o.state),created:String(o.created_date??''),updated:String(o.state_updated_date??''),slot:String(o.timeslot?.timeslot?.from??''),supplies:o.supplies.map((s)=>({
       id:identifier(s.supply_id),state:String(s.state||o.state),bundle:String(s.bundle_id??''),clusterId:String(s.macrolocal_cluster_id??''),warehouse:String(s.storage_warehouse?.name??''),
     }))};
   });
@@ -65,7 +71,7 @@ export async function supplyBundle(request:Request,bundle:string,verified=new Ma
     for(const product of result.items){
       const offer=String(product.offer_id??'').trim();
       if(!offer)continue;
-      for(const sku of [product.sku,...(product.sources??[]).map((source:any)=>source.sku)]){
+      for(const sku of [product.sku,...(product.sources??[]).map((source)=>source.sku)]){
         const row=bySku.get(String(sku));
         if(row)verified.set(row.sku,offer);
       }

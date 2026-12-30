@@ -9,7 +9,7 @@ const endpoint='/api/sku-categories';
 async function request(body?:object){
   const response=body?await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     :await fetch(endpoint+'?delivery=1',{cache:'no-store'});
-  const result=await response.json() as any;
+  const result=await response.json() as Product[] & {error?:string};
   if(!response.ok)throw Error(result.error||'读取补货规则失败');
   return result;
 }

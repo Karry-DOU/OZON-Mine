@@ -6,7 +6,7 @@ import {isWorkspaceOwner} from './account-permissions-server';
 const prefix='shop-vault:v1:';
 const secrets=()=>env as unknown as {STORE_KEY_V1?:string;STORE_KEY_V2?:string};
 type SecretBox={version?:2;iv:string;ciphertext:string};
-type RecordRow={name:string;deleted?:boolean;seller?:SecretBox;performance?:SecretBox};
+export type RecordRow={name:string;deleted?:boolean;seller?:SecretBox;performance?:SecretBox};
 const normalize=(name:string)=>name.normalize('NFKC').trim().toLowerCase();
 export const shopName=(name:string)=>normalize(name)==='hydrolab'?'Hydrolab':name;
 const rowKey=(name:string)=>prefix+encodeURIComponent(normalize(name));
@@ -26,7 +26,7 @@ async function seal(name:string,kind:'seller'|'performance',client:string,secret
 }
 
 type ShopInfo={name:string;skus:number;operations:boolean;inventory:boolean;configured:boolean;performance:boolean};
-function directory(meta:any,rows:RecordRow[]){
+function directory(meta:import('./sites-reports').LedgerMeta,rows:RecordRow[]){
  const result=new Map<string,ShopInfo>();
  for(const s of meta['/admin/stores'].stores){
    result.set(normalize(s.name),{name:shopName(s.name),skus:(result.get(normalize(s.name))?.skus??0)+s.skus,operations:!!s.operations,inventory:!!s.inventory,configured:false,performance:false});
@@ -40,7 +40,7 @@ function directory(meta:any,rows:RecordRow[]){
  return Array.from(result.values());
 }
 
-export async function workspaceShops(meta:any):Promise<Store[]>{
+export async function workspaceShops(meta:import('./sites-reports').LedgerMeta):Promise<Store[]>{
  const rows=await stateRange<RecordRow>(prefix);
  const list=directory(meta,rows);
  const existing=new Map<string,Store>();
@@ -78,7 +78,7 @@ export async function manageShops(req:Request){
    const requested=field('name'),op=field('op');
    if(!normalize(requested)||requested.length>80||/[\x00-\x1f\x7f]/.test(requested))return reply({error:'请输入有效的店铺名称'},400);
    const key=rowKey(requested),previous=await readState<RecordRow>(key);
-   const source=meta['/admin/stores'].stores.find((r:ShopInfo)=>normalize(r.name)===normalize(requested));
+   const source=meta['/admin/stores'].stores.find((r)=>normalize(r.name)===normalize(requested));
    const exists=previous?!previous.deleted:!!source;
    if(op==='create'&&exists)return reply({error:'店铺已存在，请使用配置按钮'},409);
    if(op!=='create'&&!exists)return reply({error:'店铺已移除，请刷新'},404);

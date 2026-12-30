@@ -25,7 +25,7 @@ async function readRefs(prefix:string,offers?:string[]):Promise<StatusRef[]>{
   return rows.results.map(row=>JSON.parse(row.value) as StatusRef);
 }
 export type PriceUpdateStatus={offer:string;jobId:string;state:PriceState;reason:string;target:number|null;submittedTarget?:number;confirmationTarget?:number;refreshedAt?:string;checkedBase?:number|null;checkedInteger?:number|null;checkError?:string;confirmationExpiredAt?:string};
-const errorMessage=(e:any)=>typeof e?.message==='string'?e.message.slice(0,1000):'平台未提供具体原因';
+const errorMessage=(e:unknown)=>e&&typeof e==='object'&&'message' in e&&typeof e.message==='string'?e.message.slice(0,1000):'平台未提供具体原因';
 export const priceOperator=accountIdentity;
 export async function credentialTag(store:Store){
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(store.client_id+'\n'+store.api_key));
@@ -109,7 +109,7 @@ async function send(shop:ShopContext,items:PriceUpdateItem[],dispatch?:PriceWrit
     if(err.status===429)return {kind:'uncertain',reason:err.message};
     return {kind:'uncertain',reason:'网络失败或超时，等待核实平台销售价'};
   }
-  let body:any;try{body=await response.json();}catch{}
+  let body:unknown;try{body=await response.json();}catch{}
   if(response.ok)return {kind:'result',data:body};
   const reason='HTTP '+response.status+' · '+errorMessage(body);
   return {kind:response.status>=400&&response.status<500&&response.status!==408&&response.status!==429?'rejected':'uncertain',reason};

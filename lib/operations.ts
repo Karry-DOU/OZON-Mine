@@ -7,7 +7,7 @@ export function reminderQueue(row:{status:string;plannedInbound?:number}){
 }
 export const stopKey = (storeId:string, offer:string) => 'stop:'+JSON.stringify([storeId,offer]);
 export const applyStop = <T extends {quantity:number|null;status:string}>(projection:T, policy?:StopPolicy|null) => policy?.stopped ? {...projection, quantity:0, status:'paused', stop:policy} : {...projection,stop:null};
-export const canOrder = (r:any) => !r.stop?.stopped && r.status!=='unknown' && r.hasStock && !r.unmapped && Number.isInteger(r.quantity) && r.quantity>0;
+export const canOrder = (r:Pick<import('./inventory-types').InventoryRow,'stop'|'status'|'hasStock'|'unmapped'|'quantity'>) => !r.stop?.stopped && r.status!=='unknown' && r.hasStock && !r.unmapped && r.quantity!==null && Number.isInteger(r.quantity) && r.quantity>0;
 export const importColumns = ['批次号','店铺ID','货号','集群','数量','预计到货日','状态','备注'];
 export type ImportRow = {batch:string;storeId:string;offer:string;cluster:string;quantity:number;eta:string;status:string;note:string};
 export const identity = (r:ImportRow) => JSON.stringify([r.batch,r.storeId,r.offer,r.cluster]);
@@ -23,7 +23,7 @@ export function normalizeImport(cells:unknown[]):ImportRow {
   if(!['已安排','运输中'].includes(status)) throw new Error('导入状态只能为“已安排”或“运输中”');
   return {batch,storeId,offer,cluster,quantity:Number(qty),eta,status:status==='已安排'?'arranged':'shipped',note};
 }
-export function importPlan(row:ImportRow, id:string, stores:{id:string;name:string;enabled:boolean}[], inventory:any[], policies:StopPolicy[], now=new Date()):Plan {
+export function importPlan(row:ImportRow, id:string, stores:{id:string;name:string;enabled:boolean}[], inventory:{storeId:string;offer:string;cluster:string}[], policies:StopPolicy[], now=new Date()):Plan {
   const store=stores.find(s=>s.id===row.storeId&&s.enabled);
   if(!store) throw new Error('店铺 ID 不存在或未启用');
   if(policies.some(p=>p.storeId===row.storeId&&p.offer===row.offer&&p.stopped)) throw new Error('该货号已停售，请先恢复补货');

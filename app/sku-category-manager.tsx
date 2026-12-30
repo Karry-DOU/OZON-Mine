@@ -1,4 +1,5 @@
 'use client';
+import type {ScopeMatch} from '../lib/inventory-types';
 
 import {CostEditor,type CostLine} from './cost-editor';
 import {CostImport} from './cost-import';
@@ -21,7 +22,13 @@ const productKey=(p:SkuCategoryProduct)=>skuCategoryProductKey(p.storeId,p.clien
 const format=(n:number)=>n.toLocaleString('zh-CN');
 
 const cny=(value:number|null|undefined)=>value==null?'—':value.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
-export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:(r:any)=>boolean;initialStore?:string;onPick?:(name:string)=>void}={}){
+async function readCosts(signal:AbortSignal){
+  const res=await fetch('/api/sku-costs',{cache:'no-store',signal});
+  const json=await res.json() as CostSource[] & {error?:string};
+  if(!res.ok)throw Error(json.error||'成本读取失败');
+  return json;
+}
+export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:ScopeMatch;initialStore?:string;onPick?:(name:string)=>void}={}){
   const [reading,readPending]=useState(true);
   const [project,setProject]=useState(''),[source,setSource]=useState('');
   const {data,loading,error,refresh,mutate}=useSkuCategories();
@@ -34,16 +41,12 @@ export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:(r
   const [reference,setReference]=useState<SkuCategoryProduct|null>(null);
   const [lines,setLines]=useState<CostLine[]|null>(null),[importing,setImporting]=useState(false);
   const costRequest=useRef<AbortController|null>(null);
-  async function loadCosts(){
+  function loadCosts(){
     costRequest.current?.abort();
     const ctrl=new AbortController();costRequest.current=ctrl;
-    setCostError('');
-    try{
-      const res=await fetch('/api/sku-costs',{cache:'no-store',signal:ctrl.signal});
-      const json=await res.json() as CostSource[] & {error?:string};
-      if(!res.ok)throw Error(json.error||'成本读取失败');
-      if(!ctrl.signal.aborted)setSources(json);
-    }catch(e){if(!ctrl.signal.aborted){setSources(null);setCostError((e as Error).message);}}
+    return readCosts(ctrl.signal).then(json=>{
+      if(!ctrl.signal.aborted){setCostError('');setSources(json)}
+    }).catch(e=>{if(!ctrl.signal.aborted){setSources(null);setCostError(e.message)}});
   }
   useEffect(()=>{void loadCosts();return ()=>costRequest.current?.abort();},[]);
   const costs=useMemo(()=>indexCosts(sources??[]),[sources]);
@@ -103,7 +106,8 @@ export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:(r
   const currentPage=Math.min(page,lastPage);
   const visible=rows.slice(currentPage*pageSize,(currentPage+1)*pageSize);
   const picked=useMemo(()=>rows.filter(row=>selected.has(productKey(row))),[rows,selected]);
-  useEffect(()=>{if(matches)resetSelection()},[matches]);
+  const [filter,setFilter]=useState({matches});
+  if(filter.matches!==matches){setFilter({matches});if(matches){setPage(0);setSelected(new Set())}}
   const checked=visible.filter(row=>selected.has(productKey(row))).length;
 
   function resetSelection(){setPage(0);setSelected(new Set());}

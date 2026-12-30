@@ -15,8 +15,9 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
  const [stockDone,setStockDone]=useState(false);
  const [job,set]=useState<Job>(),[busy,b]=useState(false),[message,note]=useState(''),[open,toggle]=useState(false);
  const [today,day]=useState(''),[start,a]=useState(''),[end,z]=useState(''),[kind,select]=useState(kinds[tab]);
- const current=useRef<Job|undefined>(undefined),latest=useRef(refresh);latest.current=refresh;
- useEffect(()=>{toggle(false);select(kinds[tab]);note('')},[tab]);
+ const current=useRef<Job|undefined>(undefined),latest=useRef(refresh);useEffect(()=>{latest.current=refresh},[refresh]);
+ const [previousTab,setPreviousTab]=useState(tab);
+ if(previousTab!==tab){setPreviousTab(tab);toggle(false);select(kinds[tab]);note('')}
  useEffect(()=>{
   let stopped=false,timer:ReturnType<typeof setTimeout>;
   async function poll(){
@@ -65,7 +66,7 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
    if(!r.ok||data.error)throw Error(data.error||'同步失败');
    if(data.job){current.current=data.job;set(data.job)}else{note(labels[mode]+'已更新');latest.current()}
    toggle(false)
-  }catch(err:any){note(err.message)}finally{b(false);setStep(undefined)}
+  }catch(cause){const err=cause instanceof Error?cause:new Error(String(cause));note(err.message)}finally{b(false);setStep(undefined)}
  }
  useEffect(()=>{
   const startJob=(e:Event)=>{const x=(e as CustomEvent).detail;void submit(x.kind,x.start,x.end,true)};

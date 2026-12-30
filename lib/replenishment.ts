@@ -14,7 +14,7 @@ export const pending = (p: Plan) => !p.sourceUnavailable&&(p.status === 'arrange
 
 // Aggregate warehouse rows before taking the minimum across observations.
 // A missing/unknown warehouse value poisons that day's observation rather than becoming zero.
-export function mergeSnapshot(previous: DailySnapshot | null, snapshot: { at: string; items: any[] }): DailySnapshot {
+export function mergeSnapshot(previous: DailySnapshot | null, snapshot: { at: string; items: {offer:string;cluster:string;available:number|null}[] }): DailySnapshot {
   const date = moscowDay(new Date(snapshot.at));
   const current = new Map<string, Observation>();
   for (const r of snapshot.items) {
@@ -88,7 +88,7 @@ export function projectInventory(stock: number | null, daily: number | null, rul
   return { daily, coverage, position, quantity, status, datedInbound, overdue, firstShortage, leadBalance, beforeLeadGap, timeline };
 }
 
-export function validatePlan(input: any, previous: Plan | null, now = new Date()): Plan {
+export function validatePlan(input: Pick<Plan,'id'|'offer'|'cluster'|'quantity'|'received'|'eta'|'note'|'storeName'|'storeId'> & {status:string;version?:number}, previous: Plan | null, now = new Date()): Plan {
   const text = (v: unknown, max: number) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= max;
   if (!text(input.id, 80) || !/^[a-zA-Z0-9-]+$/.test(input.id) || !text(input.storeId, 100) || !text(input.offer, 200) || !text(input.cluster, 200) || input.cluster === '未映射集群') throw new Error('请选择店铺、已映射集群和货号');
   if (![input.quantity, input.received].every(n => Number.isInteger(n) && n >= 0 && n <= 1000000) || input.quantity < 1 || input.received > input.quantity) throw new Error('计划数量须为 1–1000000 的整数，已入库数量不能超过计划数量');
@@ -100,5 +100,5 @@ export function validatePlan(input: any, previous: Plan | null, now = new Date()
   if (previous && (previous.storeId !== input.storeId || previous.offer !== input.offer || previous.cluster !== input.cluster)) throw new Error('已保存计划的店铺、集群和货号不能更换，请取消后新建');
   if (previous && ['received','cancelled'].includes(previous.status)) throw new Error('已结束的计划不可修改，请新建计划');
   if (previous && input.received < previous.received) throw new Error('累计已入库数量不能减少');
-  return { id: input.id, version: (previous?.version || 0) + 1, storeId: input.storeId, storeName: input.storeName, offer: input.offer.trim(), cluster: input.cluster.trim(), quantity: input.quantity, received: input.received, eta: input.eta, status: input.status, note: input.note.trim(), ...(previous?.externalBatch?{externalBatch:previous.externalBatch}:{}), createdAt: previous?.createdAt || now.toISOString(), updatedAt: now.toISOString() };
+  return { id: input.id, version: (previous?.version || 0) + 1, storeId: input.storeId, storeName: input.storeName, offer: input.offer.trim(), cluster: input.cluster.trim(), quantity: input.quantity, received: input.received, eta: input.eta, status: input.status as PlanState, note: input.note.trim(), ...(previous?.externalBatch?{externalBatch:previous.externalBatch}:{}), createdAt: previous?.createdAt || now.toISOString(), updatedAt: now.toISOString() };
 }

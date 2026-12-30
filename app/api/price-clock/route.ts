@@ -14,7 +14,7 @@ export async function POST(request:Request){
  }
  const token=(request.headers.get('X-Price-Clock-Ticket')??request.headers.get('Authorization'))?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
  if(!token||!await db.prepare("SELECT 1 FROM price_clock_ticket WHERE scope='clock' AND ticket=? AND expires>?").bind(token,now).first())return reply({error:'未获授权'},403);
- const body=await request.json() as any;
+ const body=await request.json() as Record<string,unknown>;
  if(body.action==='status')return reply({last:await readState(priceClockStatus),outstanding:(await duePricePlans()).length});
  if(body.action==='check'){
   const ids=await duePricePlans(),last={at:Date.now(),due:ids.length};

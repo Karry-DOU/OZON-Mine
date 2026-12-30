@@ -1,18 +1,18 @@
 import {importColumns,parseCsv} from './operations.ts';
 import {matrixRows,type MatrixContext} from './inbound-matrix.ts';
-export async function workbook(){const module=await import('exceljs');return new module.default.Workbook();}
-export function addSheet(book:any,name:string,headers:string[],rows:unknown[][]){
+export async function workbook(){const excel=await import('exceljs');return new excel.default.Workbook();}
+export function addSheet(book:import('exceljs').Workbook,name:string,headers:string[],rows:unknown[][]){
   const sheet=book.addWorksheet(name,{views:[{state:'frozen',ySplit:1}]});
   sheet.columns=headers.map(header=>({header,width:header==='备注'||header==='商品名称'?40:header==='货号'||header==='集群'?28:20}));
   sheet.addRows(rows);
   sheet.getRow(1).height=30;
-  sheet.getRow(1).eachCell((c:any)=>{c.font={bold:true,color:{argb:'FFFFFFFF'},size:12};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF2563EB'}};});
-  sheet.eachRow((row:any,i:number)=>{if(i>1){row.height=26;row.eachCell((c:any)=>{c.font={size:12};if(typeof c.value==='string')c.numFmt='@';});}});
+  sheet.getRow(1).eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'},size:12};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF2563EB'}};});
+  sheet.eachRow((row,i)=>{if(i>1){row.height=26;row.eachCell(c=>{c.font={size:12};if(typeof c.value==='string')c.numFmt='@';});}});
   sheet.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,rows.length+1),column:headers.length}};
   return sheet;
 }
-export async function downloadBook(book:any,name:string){
-  const bytes=await book.xlsx.writeBuffer();const url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+export async function downloadBook(book:import('exceljs').Workbook,name:string){
+  const bytes=await book.xlsx.writeBuffer();const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   const a=document.createElement('a');a.href=url;a.download=name+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 export async function readImport(file:File,context?:MatrixContext):Promise<unknown[][]>{

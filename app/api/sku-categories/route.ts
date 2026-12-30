@@ -40,7 +40,7 @@ export async function POST(request:Request) {
     if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'来源不正确'},403);
     const master=await readMaster(request);
     if(!master)return reply({error:'请先登录运营副本'},403);
-    const body=await request.json() as any;
+    const body=await request.json() as Record<string,unknown>;
     const stores=await categoryStores();
     if(body?.action==='delivery-minimum'){
       if(!validMinimum(body.minimum))return reply({error:'请输入 1 至 1000000 的整数或留空'},400);

@@ -34,15 +34,9 @@ div.merged .report-body #bodyContent :is(input[type=search],select,.select-trigg
  border:1px solid #c8daef;color:var(--k-text);background:#f9fcff;font-size:14px;
  padding:8px 13px;min-height:39px;border-radius:12px;
 }
-:root body .merge-shell .merge-tabs,div.merged .report-body #bodyContent .seg{
- background:var(--k-tab);border:1px solid #b4cde487;border-radius:15px;
- padding:4px;box-shadow:inset 0 1px 2px #39587f10;
-}
-div.merged .report-body #bodyContent .seg button{font-size:14px;color:var(--k-muted);border-radius:11px}
-div.merged .report-body #bodyContent .seg button:is(.active,[aria-pressed=true]){color:var(--k-blue)}
+div.merged .report-body #bodyContent .seg button{color:var(--k-muted)}
 div.merged .report-body #bodyContent :is(.seg,.traceTabs) button:focus-visible,
 :root body .merge-shell .merge-tabs button:focus-visible{outline:2px solid #2369e7;outline-offset:-1px}
-div.merged .report-body #bodyContent .seg:before{border-radius:11px}
 div.merged .report-body #bodyContent .metricBand .metric strong,
 :root body .merge-shell .metrics .metric-face strong{font-size:clamp(19px,1.6vw,26px);letter-spacing:-.03em}
 div.merged .report-body .traffic-note{font-size:14px;color:var(--k-muted);padding:0 20px 15px}
@@ -96,7 +90,7 @@ div.merged .report-body #bodyContent .dc-history>.row{gap:8px;flex-wrap:wrap}
 div.merged .report-body #bodyContent .dc-history:first-of-type{margin-top:15px}
 div.merged .report-body #bodyContent .dc-history:last-child{padding-bottom:0}
 div.merged .report-body #bodyContent .dataCenter .scroll{border-radius:12px}
-div.merged .report-body #bodyContent .dataCenter :is(button:not(.orderBy),input[type=date]),
+div.merged .report-body #bodyContent .dataCenter :is(button:not(.orderBy,:where(#subtabs button)),input[type=date]),
 div.merged .report-body #credentials :is(button,input){min-height:38px;padding:8px 14px;border-radius:11px;line-height:1.45;max-width:100%}
 div.merged .report-body #bodyContent .dc-title{padding-bottom:17px;border-bottom:var(--k-rule);margin-bottom:18px}
 div.merged .report-body #bodyContent .coverage-tools{gap:9px;margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:center}
@@ -107,8 +101,7 @@ div.merged .report-body #bodyContent .dateRange input{background:#fff;width:100%
 div.merged .report-body #bodyContent #dc-status{color:var(--k-muted);margin:14px 0;font-size:14px}
 div.merged .report-body #bodyContent .dc-import #dc-more{margin-top:20px;background:#f8fbff}
 div.merged .report-body #bodyContent .dataCenter button:disabled{opacity:1;color:#5d7088;background:#edf1f6;border:1px solid #dce5ee;box-shadow:none}
-div.merged .report-body #bodyContent #subtabs{margin-bottom:18px;border-radius:15px}
-div.merged .report-body #bodyContent #subtabs:before{border-radius:11px}
+div.merged .report-body #bodyContent #subtabs{margin-bottom:18px}
 div.merged .report-body #bodyContent .registry .scroll{max-height:none;min-height:0;overflow:auto}
 div.merged .report-body #bodyContent .registry>.row{padding:20px var(--pad);gap:14px}
 div.merged .report-body #bodyContent .registry h2 small{margin-left:9px;color:#49607e;font-size:14px;font-weight:500}
@@ -175,16 +168,6 @@ div.merged .report-body #credentials :is(label,input,small){margin:0}
 div.merged .report-body #credentials small{line-height:1.65;color:var(--k-muted)}
 div.merged .report-body #credentials #storeError:empty{display:none}
 
-/* Use the same selected state in the shell and embedded analytics. */
-:root body .merge-shell .merge-tabs,
-div.merged .report-body #bodyContent :is(.seg,.focusPeriods){
-  background:var(--k-tab);padding:4px;gap:3px;border-radius:13px;
-  border:1px solid #97b1cc42;box-shadow:inset 0 1px 2px #233f6610;
-}
-:root body .merge-shell .merge-tabs button[aria-pressed=true],
-div.merged .report-body #bodyContent .seg button:is(.active,.on,[aria-pressed=true],[aria-selected=true]){
-  color:#104fbc;font-weight:560;border-radius:6px;background:transparent;box-shadow:none;
-}
 div.merged .report-body #bodyContent .focusPeriods button:is(.active,.on,[aria-pressed=true]){
   color:#104fbc;font-weight:560;border-radius:6px;background:white;
   box-shadow:0 1px 4px #1d44671a,0 0 0 1px #9cb8d32b;
@@ -243,8 +226,6 @@ div.merged .report-body #bodyContent #compare .chart .axis{stroke:#e6ebf2}
 div.merged .report-body #bodyContent #compare .chartHit[aria-pressed=true]{background:#337ef50b;color:#1557bd;font-weight:560}
 div.merged .report-body #bodyContent #compare .chartHit[aria-pressed=true]::before{content:"";position:absolute;left:50%;bottom:24px;height:5px;width:5px;border-radius:50%;background:#337ef5}
 div.merged .report-body #bodyContent #compare .chartHit:is(:hover,:focus-visible){background:#337ef519;box-shadow:none}
-div.merged .report-body #bodyContent :is(.seg,.focusPeriods){border:0;box-shadow:none;background:#edf1f6;border-radius:8px;padding:3px}
-div.merged .report-body #bodyContent :is(.seg,.focusPeriods) button{font-size:13px;padding:6px 10px;border-radius:6px}
 div.merged .report-body #bodyContent #compare .focusPeriods .periodKey[aria-pressed=true]{background:white;color:#193659;box-shadow:0 1px 4px #23304220;border-radius:6px}
 div.merged .report-body #bodyContent .seg button:is(.active,.on,[aria-pressed=true],[aria-selected=true]){background:transparent;color:#104fbc;box-shadow:none;border-radius:6px}
 div.merged .report-body #bodyContent :is(.select-trigger,input[type=search],select,.action,.chipAction){border-radius:8px;min-height:34px;font-size:13px;border-color:#dce3ed}
@@ -312,19 +293,21 @@ div.merged .report-body #bodyContent #compare .chart .rateAxis{fill:#476899}
 :root body .app-shell.merge-shell .finance-lines,div.merged .report-body #bodyContent .dc-metrics>div{border-left:0}
 
 /* Shared dimensions for the workspace and the embedded reports. */
-:root{--control-size:34px;--segment-size:calc(var(--control-size) - 6px);--control-radius:9px}
-:root body .app-shell.merge-shell .main :is(.merge-tabs,.scope-switch),
-div.merged .report-body #bodyContent :is(.seg,.focusPeriods,.traceTabs){
- box-sizing:border-box;padding:3px!important;gap:2px;border:0!important;background:#eff3f8;border-radius:var(--control-radius)!important;min-height:var(--control-size);align-items:center
+:root,:host{--control-size:34px;--segment-size:calc(var(--control-size) - 6px);--control-radius:9px;--field-fill:#f8fafd;--field-edge:#d6e0ec;--field-ink:#354c69}
+:root body .app-shell.merge-shell[data-compact-nav] .main .content :is(.merge-tabs,.scope-switch),
+div.merged .report-body #bodyContent :is(.seg,.focusPeriods,.traceTabs),
+div.merged .report-body #bodyContent #compare :is(.seg,.focusPeriods,.traceTabs){
+ box-sizing:border-box;box-shadow:none;padding:3px;gap:2px;border:0;background:#eff3f8;border-radius:var(--control-radius);min-height:var(--control-size);align-items:center
 }
-:root body .app-shell.merge-shell .main :is(.merge-tabs,.scope-switch)>button,
-div.merged .report-body #bodyContent :is(.seg,.focusPeriods,.traceTabs)>button{
- box-sizing:border-box;height:var(--segment-size)!important;min-height:var(--segment-size)!important;padding:0 11px!important;font-size:13px!important;font-weight:560!important;letter-spacing:0;line-height:1.3;border-radius:6px!important;white-space:nowrap;
+:root[data-theme] body .app-shell.merge-shell[data-compact-nav] .main .content :is(.merge-tabs,.scope-switch)>button,
+div.merged .report-body #bodyContent :is(.seg,.focusPeriods,.traceTabs)>button,
+div.merged .report-body #bodyContent #compare :is(.seg,.focusPeriods,.traceTabs)>button{
+ box-sizing:border-box;height:var(--segment-size);min-height:var(--segment-size);padding:0 11px;font-size:13px;font-weight:560;letter-spacing:0;line-height:1.3;border-radius:6px;white-space:nowrap;
  transition:color 180ms cubic-bezier(.22,1,.36,1),background-color 180ms cubic-bezier(.22,1,.36,1),box-shadow 180ms cubic-bezier(.22,1,.36,1)
 }
-:root body .app-shell.merge-shell .main .merge-tabs>button[aria-pressed=true],
+:root body .app-shell.merge-shell[data-compact-nav] .main .content .merge-tabs>button[aria-pressed=true],
 :root[data-theme=light] body .app-shell.merge-shell .main .scope-switch.moving-lens>button[aria-checked=true]{
- background:transparent!important;box-shadow:none!important;color:#0f172a!important
+ background:transparent;box-shadow:none;color:#0f172a
 }
 div.merged .report-body #bodyContent :is(.seg,#subtabs)::before{
  inset:3px auto 3px 3px;width:calc((100% - 6px - (var(--count,2) - 1)*2px)/var(--count,2));
@@ -340,84 +323,83 @@ div.merged .report-body #bodyContent .traceTabs[data-pill-ready="1"]::before{
  pointer-events:none;transform:translate3d(var(--trace-x,0px),0,0);
  transition:transform 340ms cubic-bezier(.32,.72,0,1),width 340ms cubic-bezier(.32,.72,0,1)
 }
-div.merged .report-body #bodyContent .traceTabs[data-pill-ready="1"]>button{
- position:relative;z-index:1;background:transparent!important;box-shadow:none!important
+div.merged .report-body #bodyContent #compare .trace .traceTabs[data-pill-ready="1"]>button{
+ position:relative;z-index:1;background:transparent;box-shadow:none
 }
 div.merged .report-body #bodyContent #compare .rangeChip{box-sizing:border-box;min-height:var(--control-size);border-radius:var(--control-radius);background:#f7f9fc;border-color:#d9e2ed;overflow:hidden}
 div.merged .report-body #bodyContent #compare .rangeChip:has([aria-pressed=true]){background:#e7eff8;border-color:#a5bdd8}
 div.merged .report-body #bodyContent #compare .rangeChip button{font-size:13px;color:#38577e}
-:root body .app-shell.merge-shell .main :is(.heading-actions,.stock-section,.dashboard-filters) :is(.button,.filter-select,.work-filter-trigger),
-div.merged .report-body #bodyContent #compare .toolbar>button{box-sizing:border-box;min-height:var(--control-size)!important;height:var(--control-size)!important;padding-block:0!important;border-radius:var(--control-radius)!important;font-size:13px}
+:root body .app-shell.merge-shell .main :is(.heading-actions,.stock-section,.dashboard-filters) .filter-select,
+div.merged .report-body #bodyContent #compare .toolbar>button{box-sizing:border-box;min-height:var(--control-size);height:var(--control-size);padding-block:0;border-radius:var(--control-radius);font-size:13px}
 
 div.merged .report-body #bodyContent #compare #stockMode{margin:2px 0 12px}
 div.merged .report-body #bodyContent #compare .emptyLive{padding:24px 6px}
 @media(max-width:530px){
- :root body .app-shell.merge-shell .main .merge-tabs:has(button:nth-child(5)){flex-wrap:wrap;height:auto!important;max-height:none}
+ :root body .app-shell.merge-shell .main .merge-tabs:has(button:nth-child(5)){flex-wrap:wrap;height:auto;max-height:none}
  :root body .app-shell.merge-shell .main .merge-tabs:has(button:nth-child(5)) button{flex:1 0 auto}
 }
 
 /* One control size for the light workbench, including local management surfaces. */
-:root,:host{--field-fill:#f8fafd;--field-edge:#d6e0ec;--field-ink:#354c69;--control-size:34px;--control-radius:9px}
 :root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface{
- display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0!important;
- background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important
+ display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;
+ background:transparent;border:0;box-shadow:none;border-radius:0
 }
 :root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface:before,
-:root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface:after{content:none!important}
-:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.work-filter-trigger,.filter-period,.button,.search,.sku-category-search,.table-controls>input,.workspace-login input),
+:root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface:after{content:none}
+:root[data-theme=light] body .app-shell.merge-shell[data-compact-nav] .main .content :is(.work-filter-trigger,.filter-period,.button,.search,.sku-category-search,.table-controls>input,.workspace-login input),
 div.merged .report-body #bodyContent :is(.registry,.admin-head,main[data-page="2"],main[data-page="3"],main[data-page="4"],main[data-page="12"]) :is(select,button:not(.orderBy),input:not([type=checkbox],[type=radio],[type=file])),
 div.merged .report-body dialog :is(.credential input,.credential button,.row button){
- box-sizing:border-box!important;height:var(--control-size)!important;min-height:var(--control-size)!important;
- border-radius:var(--control-radius)!important;font-size:13px!important;line-height:1.35!important;font-weight:520;
- padding:0 12px!important;box-shadow:none!important;white-space:nowrap
+ box-sizing:border-box;height:var(--control-size);min-height:var(--control-size);
+ border-radius:var(--control-radius);font-size:13px;line-height:1.35;font-weight:var(--field-weight,520);
+ padding:0 12px;box-shadow:none;white-space:nowrap
 }
-:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.work-filter-trigger,.filter-period,.button:not(.primary,.danger,.sync-button[data-sync=done]),.search,.sku-category-search,.table-controls>input,.workspace-login input),
-div.merged .report-body #bodyContent :is(.registry,.admin-head,main[data-page="2"],main[data-page="3"],main[data-page="4"],main[data-page="12"]) :is(select,button:not(.orderBy,.primary,.danger,.remove,[role=tab]),input:not([type=checkbox],[type=radio],[type=file])){
- background:var(--field-fill)!important;border:1px solid var(--field-edge)!important;color:var(--field-ink)!important
+:root[data-theme=light] body .app-shell.merge-shell[data-compact-nav] .main .content :is(.work-filter-trigger,.filter-period,.button:not(.primary,.danger,.sync-button[data-sync=done],.sync-button[aria-busy=true]),.search,.sku-category-search,.table-controls>input,.workspace-login input),
+div.merged .report-body #bodyContent :is(.registry,.admin-head,main[data-page="2"],main[data-page="3"],main[data-page="4"],main[data-page="12"]) :is(select,button:not(.orderBy,.primary,.danger,.remove,[role=tab],:where(#subtabs button)),input:not([type=checkbox],[type=radio],[type=file])){
+ background:var(--field-fill);border:1px solid var(--field-edge);color:var(--field-ink)
 }
 :root[data-theme=light] body .app-shell.merge-shell .main .content .button.primary:not(.sync-button[aria-busy=true],.sync-button[data-sync=done]),div.merged .report-body #bodyContent .registry .primary,div.merged .report-body dialog .credential .primary{
- background:#41689c!important;color:white!important;border:1px solid transparent!important
+ background:#41689c;color:white;border:1px solid transparent
 }
-:root[data-theme=light] body .app-shell.merge-shell .main .content .button.primary:enabled:hover{background:#345882!important}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .button.primary:not(.sync-button[aria-busy=true],.sync-button[data-sync=done]):enabled:hover{background:#345882}
 :root[data-theme=light] body .app-shell.merge-shell .main .content :is(.button,.filter-period):disabled{opacity:.58}
 :root[data-theme=light] body .app-shell.merge-shell .main .content :is(.search,.sku-category-search){
- position:relative;display:flex!important;align-items:center;gap:9px;min-width:0;max-width:100%;flex:0 1 305px
+ position:relative;display:flex;align-items:center;gap:9px;min-width:0;max-width:100%;flex:0 1 305px
 }
 :root[data-theme=light] body .app-shell.merge-shell .main .content :is(.search,.sku-category-search)>svg{
- position:static!important;flex:none;transform:none!important;margin:0!important;color:#687e99
+ position:static;flex:none;transform:none;margin:0;color:#687e99
 }
 :root[data-theme=light] body .app-shell.merge-shell .main .content :is(.search,.sku-category-search)>input{
- padding:0!important;margin:0!important;background:transparent!important;border:none!important;box-shadow:none!important;
- height:100%!important;min-height:0!important;min-width:0;flex:1;font-size:13px!important;color:#263d5b
+ padding:0;margin:0;background:transparent;border:none;box-shadow:none;
+ height:100%;min-height:0;min-width:0;flex:1;font-size:13px;color:#263d5b
 }
-:root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface input::placeholder{color:#687b95!important;opacity:1!important}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface input::placeholder{color:#687b95;opacity:1}
 /* The search field and its wrapper share one neutral focus treatment. */
-.merge-shell .content :is(.sku-category-search>input,.search>input,input[type=search]):focus{
+:root body .merge-shell .content :is(.sku-category-search>input,.search>input,input[type=search]):focus{
  outline:none!important;box-shadow:none!important
 }
 :root[data-theme=light] .merge-shell .content :is(.sku-category-search,.search):focus-within,
 :root[data-theme=light] .merge-shell .content input[type=search]:focus{
  --field-fill:#fff;--field-edge:#929aa4
 }
-:root[data-theme=light] .merge-shell .content :is(.sku-category-search,.search):focus-within>svg{color:#343b44}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.sku-category-search,.search):focus-within>svg{color:#343b44}
 @media (forced-colors:active){
- .merge-shell .content :is(.sku-category-search>input,.search>input,input[type=search]):focus{outline:2px solid Highlight!important}
+ :root body .merge-shell .content :is(.sku-category-search>input,.search>input,input[type=search]):focus{outline:2px solid Highlight!important}
 }
 :root[data-theme=light] body .app-shell.merge-shell .main .content :is(.price-bulk-actions,.sku-category-actions,.selection-toolbar,.target-toolbar){gap:8px;align-items:center;flex-wrap:wrap}
-:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.price-bulk-bar,.price-panel,.sku-category-panel,.stock-panel){box-shadow:none!important;border:1px solid #e0e7f0!important;border-radius:12px!important}
-:root[data-theme=light] body .app-shell.merge-shell .main .content .price-bulk-bar{padding:14px 18px!important;margin:4px 0 20px}
+:root[data-theme=light] body .app-shell.merge-shell[data-compact-nav] .main .content :is(.price-bulk-bar,.price-panel,.sku-category-panel,.stock-panel){box-shadow:none;border:1px solid #e0e7f0;border-radius:12px}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .price-bulk-bar{padding:14px 18px;margin:4px 0 20px}
 :root[data-theme=light] body .app-shell.merge-shell .main .content :is(.price-bulk-bar h3,.price-shop-heading,.sku-category-heading h2){font-size:16px;font-weight:620}
-.merge-shell .workspace-login{display:grid;gap:18px;width:min(390px,100%);margin:6vh auto;padding:26px!important}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .workspace-login{display:grid;gap:18px;width:min(390px,100%);margin:6vh auto;padding:26px}
 .workspace-login label{display:grid;gap:8px}.workspace-login [role=alert]{color:#ac3b27}
 .cost-reference{display:grid;grid-template-columns:max-content 1fr;gap:14px 30px;font-size:14px;line-height:1.6;margin:18px 0 6px}
 .cost-reference dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .cost-reference dt{color:#516684}
 
-:root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary{box-shadow:none!important;border-radius:12px!important;padding:16px 18px!important;border:1px solid #e0e7f0}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary{box-shadow:none;border-radius:12px;padding:16px 18px;border:1px solid #e0e7f0}
 :root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary :is(input,button[type=submit]){
- height:var(--control-size)!important;min-height:var(--control-size)!important;padding:0 12px!important;font-size:13px!important;border-radius:var(--control-radius)!important;box-shadow:none!important
+ height:var(--control-size);min-height:var(--control-size);padding:0 12px;font-size:13px;border-radius:var(--control-radius);box-shadow:none
 }
 :root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary input{background:var(--field-fill);border:1px solid var(--field-edge)}
-:root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary button[type=submit]{background:#41689c!important;color:white}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary button[type=submit]{background:#41689c;color:white}
 :root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary button:disabled{opacity:.58}
 :root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary h3{font-size:16px;font-weight:620}

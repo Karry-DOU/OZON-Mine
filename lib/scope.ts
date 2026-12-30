@@ -1,10 +1,11 @@
+import type {InventorySource} from './inventory-types';
 export type ViewScope='cluster'|'store';
 export const ALL_CLUSTERS='全部集群';
-const sumKnown=(rows:any[],key:string):number|null=>!rows.length||rows.some(r=>r[key]===null||!Number.isFinite(r[key]))?null:rows.reduce((n,r)=>n+r[key],0);
+const sumKnown=(rows:InventorySource[],key:'available'|'transit'|'recent'|'comparison'):number|null=>!rows.length||rows.some(r=>r[key]===null||!Number.isFinite(r[key]))?null:rows.reduce((n,r)=>n+(r[key]??0),0);
 
 // Aggregate source measurements, never derived daily rates, coverage, shortages or alerts.
-export function aggregateOffers(rows:any[]):any[]{
-  const grouped=new Map<string,any[]>();
+export function aggregateOffers(rows:InventorySource[]):(InventorySource&{scope:'store'})[]{
+  const grouped=new Map<string,InventorySource[]>();
   for(const row of rows){const key=JSON.stringify([row.storeId,row.offer]);grouped.set(key,[...(grouped.get(key)||[]),row]);}
   return [...grouped.values()].map(group=>{
     const first=group[0],stock=group.filter(r=>r.hasStock);

@@ -6,7 +6,7 @@ export async function GET(request:Request){try{const user=await authorize(reques
  if(manage)for(const s of await getStores())if((await readBook(s)).rules.some(r=>r.enabled&&r.ads.some(a=>a.last&&!a.last.ok)))scheduleAlerts.push(s.id);
  return reply({...await adsData(Number(new URL(request.url).searchParams.get('days')||14)),canSchedule:manage,scheduleAlerts});}catch(e){return failure(e);}}
 export async function POST(request:Request){try{
- await authorize(request);const body=await request.json() as any;
+ await authorize(request);const body=await request.json() as {action:string;id:string;rules:Record<string,unknown>;days:number;force?:boolean;retryFailed?:boolean;source?:string;continuation?:boolean};
  if(body.action==='rules'){const rules=adRules(body.rules);await writeState('ads-rules',rules);return reply({ok:true});}
  const store=(await getStores()).find(s=>s.id===body.id);if(!store)throw new Error('店铺不存在');
  if(['connect','disconnect'].includes(body.action))return reply({error:'请在统一 API 配置中管理凭据'},409);

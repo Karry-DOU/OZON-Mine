@@ -29,18 +29,25 @@ const labels:Record<number,string>={
   147:'预付余额',148:'账户间抵销',149:'B2C 平台上门揽收',150:'B2C 揽收转收',151:'服务折扣调整',
   152:'安全标签核验',153:'自动订单处理',154:'服务折扣结算调整'
 };
-export function decodeAccrual(a:any,day:string):Entry{
+type Money={currency:string;amount:unknown};
+type Fee={type_id:number;accrued:Money};
+type FeeGroup=Fee&{sku:unknown;fees?:Fee[]};
+type Accrual={accrual_id:string|number;unit_number?:string;total_amount:Money;non_item_fee?:Fee;
+ posting?:{products:{sku:unknown;commission?:Partial<Record<'sale_amount'|'seller_price'|'commission'|'sale_commission',Money>>;delivery?:{services?:Fee[]}}[]};
+ item_fees?:{fees:FeeGroup[]};container_fees?:{fees:FeeGroup[]}};
+export type AccrualPage={accruals:Accrual[];last_id?:string};
+export function decodeAccrual(a:Accrual,day:string):Entry{
   const currency=String(a.total_amount?.currency||'').toUpperCase();
   if(!/^[A-Z]{3}$/.test(currency)||!a.accrual_id||typeof a.accrual_id==='number'&&!Number.isSafeInteger(a.accrual_id))
     throw new Error('Ozon 未提供可靠的流水编号或币种');
   const total=cents(a.total_amount.amount),charges:Charge[]=[];
-  function add(name:string,value:any,sku:unknown){
+  function add(name:string,value:Money|undefined,sku:unknown){
     if(!value)return;
     if(value.currency!==currency)throw new Error('费用与计费币种不一致');
     const amount=cents(value.amount);
     if(amount)charges.push({name,amount,sku:String(sku??'')});
   }
-  function fee(f:any,sku?:unknown){
+  function fee(f:Fee,sku?:unknown){
     add(labels[f.type_id]||('Ozon 费用 #'+(f.type_id??'未知')),f.accrued,sku);
   }
   for(const product of a.posting?.products??[]){
@@ -70,7 +77,7 @@ export function decodeAccrual(a:any,day:string):Entry{
   return {serial:String(a.accrual_id),id:String(a.unit_number??'').trim(),currency,total,day,charges,unresolved};
 }
 
-export async function readAccrualDay(day:string,fetchPage:(cursor:string)=>Promise<any>){
+export async function readAccrualDay(day:string,fetchPage:(cursor:string)=>Promise<AccrualPage>){
   const seen=new Set<string>(),rows=new Map<string,Entry>();
   let cursor='';
   do{

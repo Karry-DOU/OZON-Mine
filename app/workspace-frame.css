@@ -207,7 +207,8 @@
     & .content .price-sync-list > div > :last-child { grid-column: 1/-1; }
   }
   & .content .metric-face { background: #f6f9fd; }
-  & .content .page-heading .global-scope :is(.work-filter-trigger, .scope-reset) {
+  & .content .page-heading .global-scope .work-filter-trigger { --field-weight: 500; }
+  & .content .page-heading .global-scope .scope-reset {
     background: #f4f7fb; border: 0; color: #324b70; font-weight: 500;
   }
   & .scope-reset:disabled { opacity: .65; cursor: default; }
@@ -218,8 +219,8 @@
     translate: 0 1px; opacity: .82; transform: scale(.98);
   }
   & :is(.button, .work-filter-trigger, .page-heading button, .metric-face)::before { box-shadow: none; }
-  & .main .page-heading .merge-tabs button[aria-pressed=true] { color: #0f172a; background: transparent; font-weight: 560; box-shadow: none; }
-  & .main .page-heading .merge-tabs button[aria-pressed=false] { font-weight: 560; }
+  & .main .page-heading .merge-tabs button[aria-pressed=true] { color: #0f172a; background: transparent; box-shadow: none; }
+  & .main .page-heading .merge-tabs button { font-weight: 560; }
   & .main .content small { font-size: max(12px, .86em); }
   & :is(.fee-dialog, .modal, .work-filter-panel) { box-shadow: 0 12px 42px #20375921; }
 }

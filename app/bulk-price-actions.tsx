@@ -1,4 +1,5 @@
 'use client';
+import {useClock} from './use-clock';
 import {CalendarClock,History} from 'lucide-react';
 import {FilterSelect} from './filter-select';
 import {PRICE_HOUR,PRICE_CLOCK_GRACE,beijingDateTime,scheduledTime,type PriceClockRow} from '../lib/price-clock';
@@ -141,7 +142,8 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
   const counts=plan?priceCounts(plan.items):null;
   const reviewing=plan?.status==='preview';
   const timed=reviewing&&!!plan?.timedPreview,waiting=plan?.status==='scheduled';
-  const invalidTime=!at||at<=Date.now();
+  const now=useClock(open||listOpen);
+  const invalidTime=!at||at<=now;
   const clockName=(status:string)=>({scheduled:'待执行',running:'执行中',done:'执行结束',stale:'未执行',cancelled:'已取消'}[status]||'待核对');
   return <section className="price-bulk-bar panel" aria-label="按目标价批量改价">
     <div><h3>批量改价</h3></div>
@@ -164,7 +166,7 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
       <div className="price-review">
         <div className="pc-line"><span>{last?'最近云端检查 '+beijingDateTime(last):'暂无云端检查记录'}</span>
           <LiquidButton className="button small" disabled={busy} onClick={listClock}>刷新记录</LiquidButton></div>
-        {(!last||Date.now()-last>90*60000)&&<p className="notice error">检查延迟，暂不能新建任务</p>}
+        {(!last||now-last>90*60000)&&<p className="notice error">检查延迟，暂不能新建任务</p>}
         {error&&<p role="alert" className="notice error">{error}</p>}
         {!records.length&&<p className="fee-caption">暂无计划</p>}
         <div className="pc-log">{records.map(r=><div key={r.id} className="pc-row">
@@ -183,10 +185,10 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
           <div className="pc-line">
             <div className="pc-frequency" aria-label="改价频率">{[true,false].map(v=><button type="button" key={String(v)} aria-pressed={daily===v} disabled={busy||daily===v} onClick={()=>run('preview',true,v)}>{v?'每天重复':'仅一次'}</button>)}</div>
             <b>{daily?'首次执行':'执行时间'} · 北京时间</b>
-            <input type="date" aria-label="改价日期" disabled={busy} min={beijingDateTime(Date.now()).slice(0,10)} value={day} onChange={e=>setDay(e.target.value)}/>
+            <input type="date" aria-label="改价日期" disabled={busy} min={beijingDateTime(now).slice(0,10)} value={day} onChange={e=>setDay(e.target.value)}/>
             <FilterSelect aria-label="改价整点" disabled={busy} value={hour} onValueChange={setHour}>{Array.from({length:24},(_,i)=>{
               const h=String(i).padStart(2,'0');
-              return <option value={h} key={h} disabled={(scheduledTime(day,h)??0)<=Date.now()}>{h+':00'}</option>;
+              return <option value={h} key={h} disabled={(scheduledTime(day,h)??0)<=now}>{h+':00'}</option>;
             })}</FilterSelect>
           </div>
           {daily?<><p>{invalidTime?'请选择未来的首次执行整点。':'从 '+beijingDateTime(at!)+' 起，每天 '+hour+':00 执行。'}按当日折扣反推售价，取整后超限、持平或数据不全则跳过。</p>
@@ -200,7 +202,7 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
         {!!plan.scheduledAt&&<div className="pc-setup"><b>{plan.daily?'每天重复 · ':plan.dailyParent?'每日执行记录 · ':''}{plan.daily&&waiting?'下次执行 · ':''}北京时间 {beijingDateTime(plan.scheduledAt)}{!dailyView?' · 仅一次':''}</b>
           {waiting&&<p>{plan.daily?'已启用。每天根据最新折扣重新计算，仅在允许范围内提交。可在「定时记录」停用。':'已保存计划，尚未提交 Ozon。可在「定时记录」查看进度。'}</p>}
           {plan.scheduleError&&<p role="alert">{plan.scheduleError} · 请重新预览</p>}</div>}
-        {reviewing&&picks.some(p=>!p.websiteAt||Date.now()-Date.parse(p.websiteAt)>=7200000)&&<p role="alert" className="notice amber-notice">部分网站价已超过 2 小时或缺少时间。折扣率可能已变化，建议先刷新网站价。</p>}
+        {reviewing&&picks.some(p=>!p.websiteAt||now-Date.parse(p.websiteAt)>=7200000)&&<p role="alert" className="notice amber-notice">部分网站价已超过 2 小时或缺少时间。折扣率可能已变化，建议先刷新网站价。</p>}
         <div className="price-result-counts" aria-live="polite">
           {reviewing||waiting?<><span>{dailyView?'已纳入':'将提交'} <b>{counts.ready}</b> 件</span><span>跳过 <b>{counts.skipped}</b> 件</span></>
           :<><span>已同步 <b>{plan.items.filter(r=>r.state==='success').length}</b> 件</span><span>失败 <b>{counts.failed}</b> 件</span><span>跳过 <b>{counts.skipped}</b> 件</span><span>待核实 <b>{counts.pending}</b> 件</span>{counts.expired>0&&<span>超时未确认 <b>{counts.expired}</b> 件</span>}</>}
@@ -223,12 +225,12 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
         </table></div>
         {error&&<p className="notice error" role="alert">{error}</p>}
         <details className="operation-details"><summary>改价与核实规则</summary><p>{dailyView?'当日售价 = 固定目标网站价 × 最新促销价 ÷ 最新网站价。仅最终结果四舍五入，超出范围不提交。':'本次提交价取自所需促销价，最终金额四舍五入到整数。'}工作台用平台销售价的整数值核实，待核实项仅查询。</p></details>
-        {reviewing&&Date.now()>plan.expiresAt&&<p className="notice error">预览已过期，请关闭后重新预览。</p>}
+        {reviewing&&now>plan.expiresAt&&<p className="notice error">预览已过期，请关闭后重新预览。</p>}
         {(stale||selectionChanged||(plan.status==='stale'&&!plan.scheduleError))&&<p className="notice error" role="alert">预览已失效，请关闭后重新预览。</p>}
         {plan.status==='running'&&<p className="notice neutral" role="status">提交中 · 稍后刷新结果</p>}
         <div className="modal-actions">
           <LiquidButton className="button" disabled={busy} onClick={()=>void close()}>{reviewing?'取消':'关闭'}</LiquidButton>
-          {reviewing?<LiquidButton className="button primary" disabled={busy||stale||selectionChanged||!counts.ready||Date.now()>plan.expiresAt||(timed&&invalidTime)||boundsNeeded>0} onClick={()=>run(timed?'schedule':'confirm')}>{busy?'处理中…':(daily?'确认每天自动改价 ':timed?'确认定时改价 ':'统一确认改价 ')+counts.ready+' 件'}</LiquidButton>
+          {reviewing?<LiquidButton className="button primary" disabled={busy||stale||selectionChanged||!counts.ready||now>plan.expiresAt||(timed&&invalidTime)||boundsNeeded>0} onClick={()=>run(timed?'schedule':'confirm')}>{busy?'处理中…':(daily?'确认每天自动改价 ':timed?'确认定时改价 ':'统一确认改价 ')+counts.ready+' 件'}</LiquidButton>
           :waiting?<LiquidButton className="button" disabled={busy} onClick={()=>{if(window.confirm(plan.daily?'停用这条每日规则？已执行的售价不会恢复。':'取消北京时间 '+beijingDateTime(plan.scheduledAt!)+' 的整批改价计划？'))void run('cancelSchedule');}}>{plan.daily?'停用每日规则':'取消定时计划'}</LiquidButton>
           :<>
             {!plan.dailyParent&&counts.failed>0&&plan.status==='done'&&<LiquidButton className="button" disabled={busy} onClick={()=>run('retry')}>仅重试失败项（重新预览）</LiquidButton>}

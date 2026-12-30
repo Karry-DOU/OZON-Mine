@@ -148,10 +148,10 @@ async function request(store:Store,path:string,body:unknown,source:string,mode:'
       });
       if(path==='/v5/product/info/prices')markPriceObservation(response,Date.now());
       if(identity&&response.ok){
-        const data=await response.json() as any;
+        const data=await response.json() as import('./seller-types').SellerPage;
         if(Array.isArray(data.items)&&data.items.length){
-          const items=data.items.map((p:any)=>({id:p.id,sku:p.sku,offer_id:p.offer_id,name:p.name,
-            sources:p.sources?.map((s:any)=>({sku:s.sku}))}));
+          const items=data.items.map((p)=>({id:p.id,sku:p.sku,offer_id:p.offer_id,name:p.name,
+            sources:p.sources?.map((s)=>({sku:s.sku}))}));
           await database().prepare('INSERT OR REPLACE INTO monitor_state(key,value,updated_at) VALUES(?,?,?)')
             .bind(cacheKey,JSON.stringify({tag,at:Date.now(),items}),new Date().toISOString()).run().catch(()=>{});
         }
@@ -164,7 +164,7 @@ async function request(store:Store,path:string,body:unknown,source:string,mode:'
 export function sellerWrite(store:Store,path:string,body:unknown,source:string){
   return request(store,path,body,source,'once');
 }
-export async function sellerJson(store:Store,path:string,body:unknown,source:string){
+export async function sellerJson<T=import('./seller-types').SellerPage>(store:Store,path:string,body:unknown,source:string){
   const once=path==='/v1/product/import/prices'||path.endsWith('/create');
   const response=await request(store,path,body,source,once?'once':'read');
   if(!response.ok){
@@ -173,7 +173,7 @@ export async function sellerJson(store:Store,path:string,body:unknown,source:str
     await response.body?.cancel();
     throw new Error(path+'：HTTP '+status+' · '+reason);
   }
-  const data:any=await response.json();
+  const data=await response.json() as T;
   if(path==='/v5/product/info/prices'&&data&&typeof data==='object')markPriceObservation(data,priceObservationAt(response));
   return data;
 }

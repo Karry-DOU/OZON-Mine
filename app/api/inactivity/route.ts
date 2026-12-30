@@ -6,7 +6,7 @@ import {moscowDay} from '../../../lib/replenishment';
 export async function POST(request:Request){
   let lock='';
   try{
-    await authorize(request);const body=await request.json() as any;
+    await authorize(request);const body=await request.json() as {action:string;id:string;rules:Parameters<typeof validateIdleRules>[0];offset:number;today:string;source:string};
     if(body.action==='rules'){const rules=validateIdleRules(body.rules);await writeState('idle-rules',rules);return reply({rules});}
     if(body.action!=='sync'||![0,30,60].includes(body.offset)||body.today!==moscowDay())throw new Error('同步日期或区间已改变，请刷新页面后重试');
     const store=(await getStores()).find(s=>s.enabled&&s.id===body.id);if(!store)throw new Error('店铺不存在或已停用');
