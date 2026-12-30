@@ -6,10 +6,10 @@ import {drivers,moneyLines,sheetDefaults,sheetEstimate,groupedSheetFees,tier,che
 import type {PriceRow} from '../lib/pricing';
 
 const fmt=(n:number)=>Number.isFinite(n)?n.toLocaleString('zh-CN',{maximumFractionDigits:2}):'—';
-export function SheetProfitValue({price,model}:{price:number|null;model:SheetModel}){
+export function SheetProfitValue({price,model,hideUnit}:{hideUnit?:boolean;price:number|null;model:SheetModel}){
   const r=sheetEstimate(price,model.inputs);
   if(!price)return <span className="fee-muted">待核对价格</span>;
-  return <span className={r.profit<0?'fee-loss':'fee-value'}><strong>{Number.isFinite(r.profit)?fmt(r.profit)+' CNY':'待补参数'}</strong><small>{Number.isFinite(r.margin)?fmt(r.margin)+'%':'—'}</small></span>;
+  return <span className={r.profit<0?'fee-loss':'fee-value'}><strong>{Number.isFinite(r.profit)?fmt(r.profit)+(hideUnit?'':' CNY'):'待补参数'}</strong><small>{Number.isFinite(r.margin)?fmt(r.margin)+'%':'—'}</small></span>;
 }
 function initial(row:PriceRow):Inputs{
   const values={...sheetDefaults};

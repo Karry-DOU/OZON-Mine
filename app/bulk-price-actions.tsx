@@ -1,6 +1,6 @@
 'use client';
 import {useClock} from './use-clock';
-import {CalendarClock,History} from 'lucide-react';
+import {CalendarClock,ChevronRight,History} from 'lucide-react';
 import {FilterSelect} from './filter-select';
 import {PRICE_HOUR,PRICE_CLOCK_GRACE,beijingDateTime,scheduledTime,type PriceClockRow} from '../lib/price-clock';
 import {inRange,validRange} from '../lib/daily-price';
@@ -145,17 +145,16 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
   const now=useClock(open||listOpen);
   const invalidTime=!at||at<=now;
   const clockName=(status:string)=>({scheduled:'待执行',running:'执行中',done:'执行结束',stale:'未执行',cancelled:'已取消'}[status]||'待核对');
-  return <section className="price-bulk-bar panel" aria-label="按目标价批量改价">
-    <div><h3>批量改价</h3></div>
+  return <section className="price-bulk-bar" aria-label="按目标价批量改价">
     <div className="price-bulk-actions">
-      <LiquidButton className="button primary" disabled={busy||!permission||!picks.length||picks.length>PRICE_SELECTION_LIMIT} onClick={()=>run('preview')}>按目标价改价（已选 {picks.length} 件）</LiquidButton>
-      <LiquidButton className="button" disabled={busy||!permission||!picks.length||picks.length>PRICE_SELECTION_LIMIT} onClick={()=>run('preview',true)}><CalendarClock size={17}/>定时改价</LiquidButton>
-      <LiquidButton className="button" disabled={busy} onClick={listClock}><History size={17}/>定时记录</LiquidButton>
-      <LiquidButton className="button" disabled={busy||!picks.length} onClick={onClear}>清空选择</LiquidButton>
+      {picks.length>0&&<LiquidButton className="button clear-picks" disabled={busy} onClick={onClear}>清空选择</LiquidButton>}
       {plan&&<LiquidButton className="button" disabled={busy} onClick={()=>{setOpen(true);setError('');}}>查看{waiting?'定时计划':plan.status==='preview'?'上次预览':'改价结果'}</LiquidButton>}
       {recent.length>1&&<select aria-label="历史改价结果" value="" disabled={busy} onChange={e=>{const p=recent.find(p=>p.id===e.target.value);if(p){setPlan(p);setOpen(true);setStale(false);setError('');}}}>
         <option value="">历史改价结果</option>{recent.map(p=><option key={p.id} value={p.id}>{new Date(p.createdAt).toLocaleString('zh-CN')} · {p.items.length} 件</option>)}
       </select>}
+      <LiquidButton className="button" disabled={busy} onClick={listClock}><History size={15}/>定时记录</LiquidButton>
+      <LiquidButton className="button" disabled={busy||!permission||!picks.length||picks.length>PRICE_SELECTION_LIMIT} onClick={()=>run('preview',true)}><CalendarClock size={15}/>定时改价</LiquidButton>
+      <LiquidButton className="button primary" title="先预览改价，确认后才提交到 Ozon" disabled={busy||!permission||!picks.length||picks.length>PRICE_SELECTION_LIMIT} onClick={()=>run('preview')}>按目标价改价<ChevronRight size={15} aria-hidden="true"/></LiquidButton>
     </div>
     {permission===false&&<p className="fee-caption">{isOwner?'管理员已识别。请在店铺 API 配置中重新保存 Seller 凭据，再同步价格。':'暂无改价权限，请联系改价授权管理员。'} <SyncButton className="text-button" running={permissionLoading} success={!error} busyLabel="刷新中" disabled={busy} onClick={refreshPermission}>刷新权限</SyncButton></p>}
     {permission&&!isOwner&&<p className="fee-caption">可操作 {allowedStores.length} 家店铺{picks.some(p=>!allowedStores.includes(p.storeId))?' · 未授权店铺将跳过':''}</p>}

@@ -6,11 +6,11 @@ import {SyncButton} from './sync-button';
 import {FilterSelect} from './filter-select';
 import {SkuCategoryFilter,useSkuCategories} from './sku-category-context';
 import {LiquidButton} from './liquid-controls';
-import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {BulkPriceActions} from './bulk-price-actions';
 import type {PricePick} from '../lib/price-update';
 import {PromoPrice} from './promo-price';
-import {RefreshCw} from 'lucide-react';
+import {ChevronDown,RefreshCw,Save,Search} from 'lucide-react';
 import {runPriceSync} from './price-sync-client';
 import {PriceRequestStats} from './price-request-stats';
 import {projection,type PriceRow} from '../lib/pricing';
@@ -21,7 +21,6 @@ import {discountRatio,type SheetModel} from '../lib/sheet-profit';
 import {TargetPriceEditor} from './target-price-editor';
 import {ManufacturerPriceEditor} from './manufacturer-price-editor';
 import {dirtyTargets,saveTargetDrafts,targetSettingWriter,type TargetDraft,type ManufacturerPrice,type ManufacturerChange} from '../lib/price-editing';
-import {Save} from 'lucide-react';
 type PageWriter={count:number;blocked:boolean;run:()=>Promise<boolean>};
 type TargetBatch={count:number;blocked:boolean;running:boolean;submit:()=>void;register:(id:string,writer:PageWriter|null)=>void};
 import {roundSalePrice} from '../lib/price-rounding';
@@ -33,17 +32,28 @@ type View={priceUpdates?:PriceStatus[];pendingPrices?:string[];syncError?:string
 type ChangedProduct=Pick<PricePick,'storeId'|'offer'>;
 const localTime=(value:string)=>new Date(value).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const num=(v:number|null)=>v===null?'—':v.toLocaleString('zh-CN',{maximumFractionDigits:2});
-const money=(v:number|null,unit:string)=>v===null?'—':num(v)+' '+(unit||'币种待核对');
+const money=(v:number|null,unit:string,headerUnit:string)=>v===null?'—':num(v)+(unit===headerUnit&&unit?'':' '+(unit||'币种待核对'));
+const currencySymbols:Record<string,string>={RUB:'₽',USD:'$',CNY:'¥',EUR:'€',KZT:'₸'};
+function commonUnit(units:string[]){
+  return units.length&&units.every(unit=>unit===units[0])?units[0]:'';
+}
+function heading(name:string,unit:string){
+  return unit?name+' ('+(currencySymbols[unit]??unit)+')':name;
+}
+function Placeholder({reason}:{reason:string}){
+  return <span className="price-placeholder" title={reason} aria-label={reason}>—</span>;
+}
 
-type Summary={offers:string[];total:number;at?:string;status:string;issue:string;loaded:boolean;busy:boolean;selected:number;all:boolean};
+type Summary={priceUnit:string;profitUnit:string;offers:string[];total:number;at?:string;status:string;issue:string;loaded:boolean;busy:boolean;selected:number;all:boolean};
 type Controls={sync:()=>Promise<void>;select:(checked:boolean)=>void};
-type Shared={query:string;product:string;start:number;end:number;tools:HTMLElement|null;scopeKey:string;publish:(id:string,info:Summary,actions:Controls)=>void};
+type Shared={priceUnit:string;profitUnit:string;query:string;product:string;start:number;end:number;tools:HTMLElement|null;scopeKey:string;publish:(id:string,info:Summary,actions:Controls)=>void};
 export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:ScopeMatch;stores:StoreChoice[];shop:string;setShop:(name:string)=>void;scopeKey:string}){
   const [category,setCategory]=useState('');
   const enabled=stores.filter(s=>s.enabled);
   const [query,setQuery]=useState(''),[product,setProduct]=useState(''),[page,setPage]=useState(0);
   const [tools,setTools]=useState<HTMLDivElement|null>(null);
   const controls=useRef(new Map<string,Controls>());
+  const grid=useRef<HTMLDivElement>(null);
   const [info,setInfo]=useState<Record<string,Summary>>({});
   const publish=useCallback((id:string,value:Summary,actions:Controls)=>{
     controls.current.set(id,actions);
@@ -97,9 +107,19 @@ export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:Sco
   const syncing=progress!==null;
   const total=included.reduce((n,s)=>n+(info[s.id]?.total??0),0);
   const last=Math.max(0,Math.ceil(total/40)-1),current=Math.min(page,last);
+  useLayoutEffect(()=>{
+    if(grid.current)grid.current.scrollTop=0;
+  },[current,scopeKey,shop,category,product,query]);
   const offers=[...new Set(included.flatMap(s=>info[s.id]?.offers??[]))].sort((a,b)=>a.localeCompare(b,'zh'));
   const cached=enabled.filter(s=>info[s.id]?.at);
   const ready=enabled.every(s=>info[s.id]?.loaded);
+  const visible=included.map(s=>info[s.id]).filter(summary=>summary?.selected);
+  const priceUnit=commonUnit(visible.map(s=>s.priceUnit));
+  // Spreadsheet profit is calculated in CNY even for a RUB offer.
+  const profitUnit=priceUnit?commonUnit(visible.map(s=>s.profitUnit)):'';
+  const headings=['选择','店铺 / 货号','分类',heading('网站价格',priceUnit),heading('当前促销价',priceUnit),
+    heading('当前毛利 / 毛利率',profitUnit),'折扣率',heading('固定目标网站价',priceUnit),
+    heading('所需促销价',priceUnit),heading('目标毛利 / 毛利率',profitUnit),'偏差'];
   const allChecked=enabled.some(s=>info[s.id]?.selected)&&enabled.every(s=>!info[s.id]?.selected||info[s.id]?.all);
   const blocked=locked||running||syncing||enabled.some(s=>info[s.id]?.busy);
   const issues=enabled.filter(s=>info[s.id]?.issue);
@@ -118,46 +138,65 @@ export function PricesPanel({stores,matches,shop,setShop,scopeKey}:{matches?:Sco
   if(!enabled.length)return <p className="notice neutral">请先启用一家店铺。</p>;
   const offsets=[0];
   for(const store of enabled)offsets.push(offsets[offsets.length-1]+(info[store.id]?.total??0));
-  return <>
-    <section className="panel prices-unified">
-      <div className="price-unified-head">
-        <div><h2>全部店铺价格</h2><span role="status">{syncing?'同步进度 '+progress+' / '+available.length:!ready?'正在读取已保存的价格…':'已有 '+cached.length+' / '+enabled.length+' 家店铺的价格记录'}{ready&&available.length<enabled.length?' · '+(enabled.length-available.length)+' 家未配置 Seller API':''}</span></div>
-        <SyncButton className="button primary" running={syncing} progress={syncing?progress/Math.max(1,available.length):undefined} success={finished&&!issues.length&&available.every(s=>info[s.id]?.status==='已同步')} busyLabel="同步中" disabled={!ready||blocked||!available.length} onClick={syncAll}><RefreshCw size={16}/>同步全部店铺</SyncButton>
-      </div>
-      <details className="price-sync-list"><summary>同步详情{issues.length?' · '+issues.length+' 家需处理':''}</summary>
-        {enabled.map(s=><div key={s.id}><b>{s.name}</b><span>{info[s.id]?.at?localTime(info[s.id].at!):'暂无记录'}</span><span>{info[s.id]?.issue||(!s.keyConfigured?'未配置 Seller API':info[s.id]?.status)}</span></div>)}
-      </details>
+  const syncStatus=syncing?'同步进度 '+progress+' / '+available.length:!ready?'正在读取已保存的价格…':
+    '已有 '+cached.length+' / '+enabled.length+' 家店铺的价格记录'+(available.length<enabled.length?' · '+(enabled.length-available.length)+' 家未配置 Seller API':'');
+  return <div id="price-workspace">
+    <section className="prices-unified" aria-label="全部店铺价格">
       <fieldset className="price-category-toolbar work-filter-surface" disabled={locked}>
+        <label className="price-search"><Search size={15} aria-hidden="true"/><input type="search" aria-label="搜索货号或 SKU" placeholder="搜索货号或 SKU" value={query} onChange={e=>{setQuery(e.target.value);setProduct('')}}/></label>
         <FilterSelect aria-label="价格监控店铺" value={shop} onValueChange={setShop}><option value="">全部店铺</option>{enabled.map(s=><option key={s.id} value={s.name}>{s.name}</option>)}</FilterSelect>
         <SkuCategoryFilter value={category} onChange={v=>{setCategory(v);setProduct('')}}/>
-        <input type="search" aria-label="搜索货号或 SKU" placeholder="搜索货号或 SKU" value={query} onChange={e=>{setQuery(e.target.value);setProduct('')}}/>
         <FilterSelect aria-label="具体产品" value={product} onValueChange={setProduct}><option value="">全部产品</option>{offers.map(o=><option key={o} value={o}>{o}</option>)}</FilterSelect>
       </fieldset>
+      <details className="price-sync-list">
+        <summary title={syncStatus}>同步详情
+          <span className="sync-coverage" data-issue={!!issues.length} role="status">
+            {issues.length?issues.length+' 家需处理':syncing?progress+' / '+available.length:ready?cached.length+' / '+enabled.length:'读取中'}
+          </span><ChevronDown size={14} aria-hidden="true"/>
+        </summary>
+        <div className="price-sync-breakdown"><p>{syncStatus}</p>
+          {enabled.map(s=><div key={s.id}><b>{s.name}</b><span>{info[s.id]?.at?localTime(info[s.id].at!):'暂无记录'}</span><span>{info[s.id]?.issue||(!s.keyConfigured?'未配置 Seller API':info[s.id]?.status)}</span></div>)}
+        </div>
+      </details>
+      <SyncButton className="button" running={syncing} progress={syncing?progress/Math.max(1,available.length):undefined} success={finished&&!issues.length&&available.every(s=>info[s.id]?.status==='已同步')} busyLabel="同步中" disabled={!ready||blocked||!available.length} onClick={syncAll}><RefreshCw size={16}/>同步全部店铺</SyncButton>
     </section>
-    <BulkPriceActions picks={picks} onRefresh={onRefresh} onLock={setLocked} onClear={onClear}/>
-    <fieldset disabled={locked} className="price-store-group">
     <section className="panel price-panel">
-      <div className="ops-toolbar selection-toolbar">
-        <label><input type="checkbox" checked={allChecked} disabled={!total||syncing} onChange={e=>enabled.forEach(s=>controls.current.get(s.id)?.select(e.target.checked))}/> 全选当前页</label>
-        <span>{total} 条价格 · 已选 {picks.length} 条</span>
-        <div className="target-toolbar"><LiquidButton className="button primary" disabled={!totals.count||totals.blocked||blocked} title="仅保存当前页目标价，不提交改价" onClick={submit}><Save size={17}/>{running?'保存中…':'保存目标价'+(totals.count?'（'+totals.count+'）':'')}</LiquidButton></div>
+      <div className="price-actions">
+        <fieldset className="selection-toolbar" disabled={locked}>
+          <label><input type="checkbox" checked={allChecked} disabled={!total||syncing} onChange={e=>enabled.forEach(s=>controls.current.get(s.id)?.select(e.target.checked))}/> 全选当前页</label>
+          <span className="price-count" aria-live="polite">共 {total} 条{picks.length>0&&<b>已选 {picks.length} 条</b>}</span>
+          <LiquidButton className="button save-targets" data-dirty={totals.count>0} disabled={!totals.count||totals.blocked||blocked}
+            title="仅保存当前页目标价，不提交改价" onClick={submit}>
+            <Save size={15} aria-hidden="true"/>{running?'保存中…':'保存目标价'}
+            {totals.count>0&&<span className="draft-count">{totals.count}</span>}
+          </LiquidButton>
+        </fieldset>
+        <BulkPriceActions picks={picks} onRefresh={onRefresh} onLock={setLocked} onClear={onClear}/>
       </div>
-      <div className="table-scroll"><table><thead><tr>{['选择','店铺 / 货号','分类','网站价格','当前促销价','当前毛利 / 毛利率','折扣率','固定目标网站价','所需促销价','目标毛利 / 毛利率','偏差'].map((t,i)=><th key={t} className={i>=3?'num':undefined}>{t}</th>)}</tr></thead>
-      {enabled.map((s,index)=>{
-        const start=current*40-offsets[index];
-        return <StorePrices key={s.id} shared={{query,product,start,end:start+40,tools,scopeKey,publish}} matches={matches} batch={{...totals,running,submit,register}} category={category} id={s.id} name={s.name} onSelection={onSelection} refreshOffers={refreshOffers.get(s.id)} clearVersion={clearVersion}/>
-      })}
-      </table></div>
-      {!total&&<p className="ads-empty">{!ready?'正在读取价格…':cached.length?'没有匹配的货号，请调整筛选条件':'暂无价格记录'}</p>}
-      <div className="table-foot"><span>共 {total} 条</span><div><button disabled={!current} onClick={()=>setPage(current-1)}>上一页</button><span>{current+1} / {last+1}</span><button disabled={current===last} onClick={()=>setPage(current+1)}>下一页</button></div></div>
-      <div ref={setTools}/>
-    </section></fieldset>
-  </>;
+      <fieldset disabled={locked} className="price-store-group">
+        <div ref={grid} className="table-scroll price-grid" data-inline-currency={!priceUnit} tabIndex={0} role="region" aria-label="商品价格明细">
+          <table><thead><tr>{headings.map((label,i)=><th scope="col" key={i} className={i>=3?'num':undefined}>{label}</th>)}</tr></thead>
+            {enabled.map((s,index)=>{
+              const start=current*40-offsets[index];
+              return <StorePrices key={s.id} shared={{priceUnit,profitUnit,query,product,start,end:start+40,tools,scopeKey,publish}} matches={matches} batch={{...totals,running,submit,register}} category={category} id={s.id} name={s.name} onSelection={onSelection} refreshOffers={refreshOffers.get(s.id)} clearVersion={clearVersion}/>
+            })}
+          </table>
+        </div>
+        {!total&&<p className="ads-empty">{!ready?'正在读取价格…':cached.length?'没有匹配的货号，请调整筛选条件':'暂无价格记录'}</p>}
+        <div className="table-foot"><span>共 {total} 条</span><div><button disabled={!current} onClick={()=>setPage(current-1)}>上一页</button><span>{current+1} / {last+1}</span><button disabled={current===last} onClick={()=>setPage(current+1)}>下一页</button></div></div>
+        <div className="price-store-tools" ref={setTools}/>
+      </fieldset>
+    </section>
+  </div>;
 }
 
 function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshOffers,clearVersion}:{matches?:ScopeMatch;shared:Shared;batch:TargetBatch;category:string;id:string;name:string;onSelection:(id:string,picks:PricePick[])=>void;refreshOffers?:string[];clearVersion:number}){
-  const {query,product,start,end,tools,scopeKey,publish}=shared;
+  const {priceUnit,profitUnit,query,product,start,end,tools,scopeKey,publish}=shared;
   const categories=useSkuCategories();
+  const categoryStyles=useMemo(()=>{
+    const categoriesById=[...(categories.data?.categories??[])].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+    return new Map(categoriesById.map(({name},i)=>[name,{'--category-tone':'0.125 '+((255+i*137.508)%360)} as CSSProperties]));
+  },[categories.data]);
   const skusByOffer=useMemo(()=>{
     const result=new Map<string,string[]>();
     for(const item of categories.data?.products??[]){
@@ -337,7 +376,10 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
   const detail=wasLimited&&!cooling?'上次同步受限，保留最近成功数据。':syncProblem?.detail||data?.syncError;
   const pendingCount=(data?.priceUpdates??[]).filter(item=>['pending','sending','expired'].includes(item.state)).length;
   useLayoutEffect(()=>{
-    publish(id,{offers:choices.map(r=>r.offer),total:filtered.length,at:data?.siteAt||data?.snapshot?.at,status:syncLabel,issue:error||detail||'',loaded:!!data||!!error,busy:busy||saving||rechecking,selected:pageRows.length,all:pageRows.every(r=>picked.has(r.offer))},{
+    publish(id,{
+      priceUnit:commonUnit(pageRows.flatMap(row=>[row.siteCurrency,row.promoCurrency])),
+      profitUnit:commonUnit(pageRows.map(row=>row.promoCurrency==='RUB'&&models.has(row.offer)?'CNY':row.promoCurrency)),
+      offers:choices.map(r=>r.offer),total:filtered.length,at:data?.siteAt||data?.snapshot?.at,status:syncLabel,issue:error||detail||'',loaded:!!data||!!error,busy:busy||saving||rechecking,selected:pageRows.length,all:pageRows.every(r=>picked.has(r.offer))},{
       sync:()=>sync(true),
       select:checked=>setPicked(old=>{
         const next=new Set(old);
@@ -356,18 +398,31 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
       const calc=projection(row,value?Number(value):null);
       const values=amountsFor(row,costs.get(row.offer));
       const model=row.promoCurrency==='RUB'?models.get(row.offer):undefined;
+      const label=categories.label(id,row.offer);
+      const skuText=skusByOffer.has(row.offer)?'SKU '+skusByOffer.get(row.offer)!.join('、'):'';
+      const profit=(price:number|null,empty:string)=>model
+        ?<SheetProfitValue price={price} model={model} hideUnit={profitUnit==='CNY'}/>
+        :<ProfitValue price={price} values={values} unit={row.promoCurrency} hideUnit={!!profitUnit&&profitUnit===row.promoCurrency} empty={empty}/>;
       return <tr key={row.offer}>
       <td><input type="checkbox" aria-label={'选择 '+name+' '+row.offer} checked={picked.has(row.offer)} onChange={e=>{
         const next=new Set(picked);
         if(e.target.checked)next.add(row.offer);else next.delete(row.offer);
         setPicked(next);
       }}/></td>
-      <td><small className="price-store-name">{name}</small><button className="fee-offer" title="查看扣费与折扣历史" onClick={()=>{setMessage('');setDetailOffer(row.offer);}}>{row.offer}</button>
-        {skusByOffer.has(row.offer)&&<small className="price-sku-list">SKU {skusByOffer.get(row.offer)!.join('、')}</small>}
-        {model&&<small>原表测算</small>}</td>
-      <td>{categories.label(id,row.offer)}</td>
-      <td className="num">{money(row.site,row.siteCurrency)}</td><td className="num">{money(roundSalePrice(row.promo),row.promoCurrency)}
-        {row.base!=null&&num(row.base)!==num(roundSalePrice(row.promo))&&<small>销售价 {money(row.base,row.promoCurrency)}</small>}
+      <td>
+        <div className="price-identity">
+          <button className="fee-offer" title={row.offer+' · 查看扣费与折扣历史'} onClick={()=>{setMessage('');setDetailOffer(row.offer);}}>{row.offer}</button>
+          <span className="price-store-name" title={name}>{name}</span>
+        </div>
+        <div className="price-identifiers">
+          {skuText&&<small className="price-sku-list" title={skuText}>{skuText}</small>}
+          {model&&<small>原表测算</small>}
+        </div>
+      </td>
+      <td><span className="sku-category-chip" title={label} style={categoryStyles.get(label)}>{label}</span></td>
+      <td className="num">{money(row.site,row.siteCurrency,priceUnit)}</td>
+      <td className="num">{money(roundSalePrice(row.promo),row.promoCurrency,priceUnit)}
+        {row.base!=null&&num(row.base)!==num(roundSalePrice(row.promo))&&<small>销售价 {money(row.base,row.promoCurrency,priceUnit)}</small>}
         {pending&&<small className="price-state state-pending">改价待核实</small>}
         {status?.state==='success'&&<small className="price-state state-success">改价已同步</small>}
         {status?.state==='failed'&&<><small className="price-state state-failed">改价失败 · 可重新预览</small>{status.reason&&<details className="operation-details"><summary>查看原因</summary><p>{status.reason}</p></details>}</>}
@@ -378,10 +433,22 @@ function StorePrices({matches,shared,batch,category,id,name,onSelection,refreshO
           <SyncButton className="text-button" type="button" running={rechecking&&checkingOffer===row.offer} success={checkDone&&checkingOffer===row.offer} busyLabel="核实中" disabled={busy||rechecking||promoBlocked} onClick={()=>void recheck(row.offer)}>重新核实</SyncButton>
           {(status?.reason||status?.checkError)&&<details className="operation-details"><summary>查看详情</summary><p>{status.reason||status.checkError}</p></details>}
         </div>}</td>
-      <td className="num">{model?<SheetProfitValue price={row.promo} model={model}/>:<ProfitValue price={row.promo} values={values} unit={row.promoCurrency} empty="待同步价格"/>}</td>
-      <td className="num">{calc.discount===null?'—':num(discountRatio(row.site!,row.promo!))+'%'}</td><td className="num"><TargetPriceEditor key={id+':'+row.offer} offer={row.offer} currency={row.siteCurrency} value={value} dirty={dirty.has(row.offer)} error={targetErrors.get(row.offer)}
-        disabled={editingLocked} manufacturer={manufacturerPrices.get(row.offer)} onChange={value=>edit(row.offer,value,saved)} onSave={()=>save(pendingTargets.filter(t=>t.offer===row.offer))}/></td>
-      <td className="num required-sale"><PromoPrice current={row.promo} required={calc.required} currency={row.promoCurrency}/></td><td className="num">{model?<SheetProfitValue price={calc.required} model={model}/>:<ProfitValue price={calc.required} values={values} unit={row.promoCurrency} empty={value?'待核对价格':'待设目标价'}/>}</td><td className="num">{calc.deviation===null?'—':(calc.deviation>0?'+':'')+num(calc.deviation)+'%'}{calc.flag&&<small>超出 3%</small>}</td></tr>;
+      <td className="num">{profit(row.promo,'待同步价格')}</td>
+      <td className="num">{calc.discount===null?<Placeholder reason="折扣率待核对"/>:num(discountRatio(row.site!,row.promo!))+'%'}</td>
+      <td className="num">
+        <TargetPriceEditor key={id+':'+row.offer} offer={row.offer} currency={row.siteCurrency} hideUnit={!!priceUnit&&row.siteCurrency===priceUnit}
+          value={value} dirty={dirty.has(row.offer)} error={targetErrors.get(row.offer)} disabled={editingLocked}
+          manufacturer={manufacturerPrices.get(row.offer)} onChange={value=>edit(row.offer,value,saved)}
+          onSave={()=>save(pendingTargets.filter(t=>t.offer===row.offer))}/>
+      </td>
+      <td className="num required-sale">{calc.required===null?<Placeholder reason={value?'暂无法判断':'待设目标价'}/>:
+        <PromoPrice current={row.promo} required={calc.required} currency={row.promoCurrency} hideUnit={!!priceUnit&&row.promoCurrency===priceUnit}/>}</td>
+      <td className="num">{calc.required===null?<Placeholder reason={value?'待核对价格':'待设目标价'}/>:profit(calc.required,'待核对价格')}</td>
+      <td className="num">{calc.deviation===null?<Placeholder reason="暂无偏差"/>:
+        <span className={calc.flag?'price-deviation alert-deviation':'price-deviation'} title={calc.flag?'超出 3%':undefined}>
+          {(calc.deviation>0?'+':'')+num(calc.deviation)+'%'}
+        </span>}</td>
+      </tr>;
     })}</tbody>
     {tools&&createPortal(<>
       {receipt&&<p role="status">{name} · {receipt}</p>}
