@@ -18,7 +18,18 @@
 .sku-category-table .sku-category-product-name {min-width:150px;max-width:400px;white-space:normal;overflow-wrap:anywhere}
 .sku-category-offer {font-weight:600;color:var(--ink)}
 .sku-category-muted {color:var(--muted)}
-.sku-category-chip {display:inline-block;max-width:200px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent);white-space:normal;overflow-wrap:anywhere}
+.sku-category-chip {
+  display:inline-block;max-width:200px;padding:2px 9px;border-radius:999px;
+  white-space:normal;overflow-wrap:anywhere;font-weight:550;
+  color:oklch(43% var(--category-tone,0 0));
+  background:color-mix(in srgb,currentColor 10%,white);
+  border:1px solid color-mix(in srgb,currentColor 21%,transparent);
+}
+:root[data-theme=dark] .sku-category-chip {
+  color:oklch(85% var(--category-tone,0 0));
+  background:color-mix(in srgb,currentColor 14%,transparent);
+}
+button.sku-category-chip:hover {border-color:currentColor}
 .sku-category-table .sku-category-empty {padding:42px 20px;text-align:center;color:var(--muted)}
 .sku-category-pagination {justify-content:flex-end;padding:14px 24px;color:var(--muted);font-size:14px}
 .sku-category-taxonomy {max-height:50vh;overflow-y:auto}

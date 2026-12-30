@@ -391,7 +391,18 @@ div.merged .report-body #bodyContent :is(.registry,.admin-head,main[data-page="2
  height:100%!important;min-height:0!important;min-width:0;flex:1;font-size:13px!important;color:#263d5b
 }
 :root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface input::placeholder{color:#687b95!important;opacity:1!important}
-:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.sku-category-search,.search):focus-within{outline:2px solid #87add9;outline-offset:1px}
+/* The search field and its wrapper share one neutral focus treatment. */
+.merge-shell .content :is(.sku-category-search>input,.search>input,input[type=search]):focus{
+ outline:none!important;box-shadow:none!important
+}
+:root[data-theme=light] .merge-shell .content :is(.sku-category-search,.search):focus-within,
+:root[data-theme=light] .merge-shell .content input[type=search]:focus{
+ --field-fill:#fff;--field-edge:#929aa4
+}
+:root[data-theme=light] .merge-shell .content :is(.sku-category-search,.search):focus-within>svg{color:#343b44}
+@media (forced-colors:active){
+ .merge-shell .content :is(.sku-category-search>input,.search>input,input[type=search]):focus{outline:2px solid Highlight!important}
+}
 :root[data-theme=light] body .app-shell.merge-shell .main .content :is(.price-bulk-actions,.sku-category-actions,.selection-toolbar,.target-toolbar){gap:8px;align-items:center;flex-wrap:wrap}
 :root[data-theme=light] body .app-shell.merge-shell .main .content :is(.price-bulk-bar,.price-panel,.sku-category-panel,.stock-panel){box-shadow:none!important;border:1px solid #e0e7f0!important;border-radius:12px!important}
 :root[data-theme=light] body .app-shell.merge-shell .main .content .price-bulk-bar{padding:14px 18px!important;margin:4px 0 20px}
