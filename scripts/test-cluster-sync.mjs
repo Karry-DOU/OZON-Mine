@@ -102,5 +102,44 @@ try{
   assert.equal((await refresh()).pending,old);
   await db.prepare("DELETE FROM monitor_state WHERE key='python:manual-sync'").run();
   assert.equal((await json(endpoint)).pending,null);
+  // The ledger's calendar may end yesterday and even belong to a previous year.
+  const fxDay=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  const oldDay='2020-12-31';
+  meta['/fx']={calendar:{[oldDay]:'W1205'},rates:{[oldDay]:11.1},today:oldDay,end:oldDay,history:[]};
+  await put('ledger:v1:test:meta',gzipSync(JSON.stringify(meta)).toString('base64'));
+  const fxPath='/api/report?path=%2Ffx',apply=fxPath+'%2Fapply';
+  const initial=await json(fxPath);
+  assert.equal(initial.today,fxDay);
+  assert.ok(initial.canEdit&&Object.hasOwn(initial.calendar,fxDay));
+  const entry=(rate,day=fxDay,revision=initial.revision)=>new URLSearchParams({day,rate,revision});
+  for(const bad of ['0','-1','12.123456789','NaN','']){
+    assert.equal((await call(apply,entry(bad))).status,400);
+  }
+  assert.equal((await call(apply,entry('12',oldDay))).status,400);
+  assert.equal((await call(apply,entry('12','2099-01-01'))).status,400);
+  assert.equal((await call(apply,entry('12'),{origin:'https://other.invalid'})).status,403);
+  assert.equal((await call(fxPath,entry('12'))).status,403);
+  const formRate=new FormData();
+  for(const [key,val] of entry('12.12345678'))formRate.set(key,val);
+  const requestRate=new Request(origin,{method:'POST',body:formRate});
+  await json(apply,new Uint8Array(await requestRate.arrayBuffer()),{'Content-Type':requestRate.headers.get('Content-Type')});
+  const saved=await json(fxPath);
+  assert.equal(saved.rates[fxDay],12.12345678);
+  assert.equal((await call(apply,entry('13'))).status,409);
+  await json(apply,entry('12.5',fxDay,saved.revision));
+  await put('ledger:v1:next:meta',gzipSync(JSON.stringify(meta)).toString('base64'));
+  await put('ledger:v1:active','next');
+  const refreshed=await json(fxPath);
+  assert.equal(refreshed.rates[fxDay],12.5);
+  assert.equal(refreshed.rates[oldDay],11.1);
+  assert.deepEqual(refreshed.history[0].slice(1),[fxDay,12.12345678,12.5]);
+  const staff='reader@example.invalid';
+  assert.equal((await call('/auth/create',new URLSearchParams({email:staff,password}))).status,303);
+  const staffLogin=await call('/auth/login',new URLSearchParams({email:staff,password}));
+  cookie=staffLogin.headers.get('set-cookie').split(';')[0];
+  assert.equal((await json(fxPath)).canEdit,false);
+  assert.equal((await call(apply,entry('13',fxDay,refreshed.revision))).status,403);
+  assert.equal((await json(fxPath)).rates[fxDay],12.5);
+  console.log('Daily FX calendar, persistence, edits, stale writes and permissions passed');
   console.log('Cluster sales, ad metrics and ledger queue checks passed');
 }finally{await mf.dispose()}

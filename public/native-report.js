@@ -984,56 +984,51 @@ const Compare=(()=>{
    let data;
    try{data=await api('/fx')}catch(e){box.textContent=e.message;return}
    if(page!==11||seq!==requestId)return;
-   const days=Object.keys(data.calendar).filter(d=>d<=data.today).sort().reverse();
+   const day=data.today;
+   const days=Object.keys(data.calendar).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d<=day).sort().reverse();
    const months=[...new Set(days.map(d=>d.slice(0,7)))];
    const years=[...new Set(days.map(d=>d.slice(0,4)))];
-   if(!days.length){box.textContent='请先绑定带有汇率日历的母版';return}
-   if(!months.includes(fxMonth)&&!years.includes(fxMonth))fxMonth=years.includes(data.end.slice(0,4))?data.end.slice(0,4):years[0];
-   const year=fxMonth.slice(0,4),annual=fxMonth===year;
+   if(!months.includes(fxMonth)&&!years.includes(fxMonth))fxMonth=day.slice(0,4);
+   const annual=fxMonth.length===4;
    const ds=days.filter(d=>d.startsWith(fxMonth)),filled=ds.filter(d=>data.rates[d]!=null);
-   const avg=filled.length?filled.reduce((n,d)=>n+data.rates[d],0)/filled.length:null;
+   const avg=filled.length?filled.reduce((n,d)=>n+Number(data.rates[d]),0)/filled.length:null;
    const rateText=v=>v==null?'—':Number(v).toLocaleString('zh-CN',{minimumFractionDigits:4,maximumFractionDigits:8});
-   const last=ds.find(d=>data.rates[d]!=null);
-   box.innerHTML='<div class="row spread"><h2>母版汇率</h2><div class="row"><select id=fxMonth aria-label="汇率范围">'+years.map(y=>'<option value="'+y+'" '+(y===fxMonth?'selected':'')+'>'+y+' 全年</option>'+months.filter(m=>m.startsWith(y)).map(m=>'<option '+(m===fxMonth?'selected':'')+'>'+m+'</option>').join('')).join('')+'</select><button id=quoteFx>补充 '+year+' 全年汇率</button></div></div>'+
-   '<div class="fxStats">'+[['最近公布日',last||'暂无数据'],['最新汇率',rateText(data.rates[last])],[annual?'全年均值':'所选月均值',rateText(avg)],['已录入天数',filled.length]].map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('')+'</div>'+
-   '<form class="row fxEntry" id=fxEntry><label>日期<input type=date id=fxDate min="'+ds.at(-1)+'" max="'+ds[0]+'" required value="'+ds[0]+'"></label><label>汇率（RUB/CNY）<input type=number min="0.00000001" step="0.00000001" id=fxValue required placeholder="输入汇率"></label><button type=submit class=primary>保存并重算</button></form>'+
-   '<div id=fxNote role=status>'+esc(fxBusy?'母版重算中…':fxNotice)+'</div><div id=fxReview></div><div class=scroll><table><thead><tr><th><button type=button class=orderBy>日期</button></th><th><button type=button class=orderBy>业务周</button></th><th class=num><button type=button class=orderBy>汇率</button></th><th>操作</th></tr></thead><tbody>'+
-   ds.map(d=>'<tr><td>'+d+'</td><td>'+esc(data.calendar[d])+'</td><td class=num>'+rateText(data.rates[d])+'</td><td><button type=button data-day="'+d+'">'+(data.rates[d]==null?'录入':'修改')+'</button></td></tr>').join('')+'</tbody></table></div>'+
+   const last=filled[0],manual=new Set(data.manual);
+   const options=years.map(y=>'<option value="'+y+'">'+y+' 全年</option>'+months.filter(m=>m.startsWith(y)).map(m=>'<option>'+m+'</option>').join('')).join('');
+   const entry=data.canEdit?
+     '<form class="row fxEntry" id=fxEntry><label>今日汇率 · '+esc(day)+'（北京时间）<input type=number inputmode=decimal min="0.00000001" step="0.00000001" id=fxValue required placeholder="1 CNY 折合多少 RUB" value="'+esc(data.rates[day]??'')+'"></label><button type=submit class=primary>保存今日汇率</button></form>':
+     '<p>今日汇率 · '+esc(day)+'（北京时间）　'+rateText(data.rates[day])+'　仅工作台管理员可录入</p>';
+   box.innerHTML='<div class="row spread"><h2>汇率（RUB/CNY）</h2><select id=fxMonth aria-label="汇率范围">'+options+'</select></div>'+
+   '<div class="fxStats">'+[['最近录入日',last||'暂无数据'],['最新汇率',rateText(data.rates[last])],[annual?'全年均值':'所选月均值',rateText(avg)],['已录入天数',filled.length]].map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('')+'</div>'+
+   entry+'<div id=fxNote role=status>'+esc(fxBusy?'正在保存…':fxNotice)+'</div>'+
+   '<p>手动汇率保存在云端汇率表。Excel 母版和历史毛利润需在本机重算后同步。</p>'+
+   table('日期 业务周 汇率 来源',ds.map(d=>[d,data.calendar[d],rateText(data.rates[d]),manual.has(d)?'手动录入':data.rates[d]==null?'—':'母版']))+
    '<details class=dc-fold><summary>汇率变更记录</summary>'+table('操作时间 日期 原值 新值',data.history.map(([t,d,a,b])=>[stampText(t),d,rateText(a),rateText(b)]))+'</details>';
-   const dateInput=el('fxDate'),value=el('fxValue'),note=el('fxNote'),review=el('fxReview');
-   function fill(){value.value=data.rates[dateInput.value]??''}
-   fill();dateInput.onchange=fill;
-   el('fxMonth').onchange=e=>{fxMonth=e.target.value;fxNotice='';ratesPage()};
-   box.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{dateInput.value=b.dataset.day;dateInput.dispatchEvent(new Event('change',{bubbles:true}));value.focus();value.select()});
-   const disable=busy=>box.querySelectorAll('button:not(.choice),select,input').forEach(b=>b.disabled=busy);
+   const month=el('fxMonth'),note=el('fxNote');
+   month.value=fxMonth;
+   month.onchange=e=>{fxMonth=e.target.value;fxNotice='';ratesPage()};
+   if(!data.canEdit)return;
+   const value=el('fxValue'),form=el('fxEntry');
+   const disable=busy=>{month.disabled=value.disabled=form.querySelector('button').disabled=busy};
    disable(fxBusy);
-   async function saveFx(values){
+   form.onsubmit=async e=>{
+     e.preventDefault();
      if(fxBusy)return;
-     const changes=Object.entries(values).filter(([d,v])=>data.rates[d]!==v);
-     if(!changes.length){note.textContent='请勾选需要更新的报价';return}
-     if(!confirm(changes.map(([d,v])=>d+'　'+rateText(data.rates[d])+' → '+rateText(v)).join('\n')+'\n保存并重算母版及对应毛利润？'))return;
-     fxBusy=true;disable(true);note.textContent='正在重算并校验 Excel 母版…';
+     const rate=value.valueAsNumber;
+     if(!Number.isFinite(rate)||rate<=0){note.textContent='请输入大于 0 的汇率';return}
+     if(rate===data.rates[day]){note.textContent='今日汇率未变化';return}
+     if(data.rates[day]!=null&&!confirm('将 '+day+' 汇率由 '+rateText(data.rates[day])+' 修改为 '+rateText(rate)+'？'))return;
+     fxBusy=true;disable(true);note.textContent='正在保存…';
      try{
-       const res=await api('/fx/apply',{ver:data.ver,values:JSON.stringify(Object.fromEntries(changes))});
-       fxNotice='已保存至批次 #'+res.ver;
-       fxBusy=false;await loadData()
-     }catch(e){fxBusy=false;fxNotice=e.message;if(box.isConnected){note.textContent=e.message;disable(false)}else if(page===11)ratesPage()}
-   }
-   el('fxEntry').onsubmit=e=>{e.preventDefault();if(ds.includes(dateInput.value))saveFx({[dateInput.value]:Number(value.value)})};
-   el('quoteFx').onclick=async()=>{
-     disable(true);note.textContent='正在逐月读取全年报价…';review.innerHTML='';
-     try{
-       const q=await api('/fx/quotes',{year});
-       if(!box.isConnected)return;
-       const entries=Object.entries(q.rates).filter(([d,v])=>days.includes(d)&&v!==data.rates[d]).sort();
-       const retained=days.filter(d=>d.startsWith(year)&&data.rates[d]!=null&&q.rates[d]==null&&!q.failed.includes(d.slice(0,7)));
-       note.textContent=[year+' 年已读取 '+Object.keys(q.rates).length+' 天报价',entries.length?'仅默认勾选缺失值':'暂无新增报价',q.failed.length?'未取到报价月份 '+q.failed.join('、'):'',retained.length?'未返回报价，保留母版 '+retained.join('、'):''].filter(Boolean).join(' · ');
-       if(entries.length){
-         review.innerHTML=entries.map(([d,v])=>'<label><input type=checkbox value="'+d+'" '+(data.rates[d]==null?'checked':'')+'>'+d+'　'+rateText(data.rates[d])+' → '+rateText(v)+'</label>').join('')+'<button class=primary>保存选中报价</button>';
-         review.querySelector('button').onclick=()=>saveFx(Object.fromEntries([...review.querySelectorAll(':checked')].map(b=>[b.value,q.rates[b.value]])))
-       }
-     }catch(e){note.textContent=e.message}finally{disable(fxBusy)}
-   }
+       const result=await api('/fx/apply',{day,rate:rate.toFixed(8),revision:data.revision});
+       fxNotice=result.day+' 汇率已保存 · 1 CNY = '+rateText(result.rate)+' RUB';
+       fxBusy=false;
+       if(page===11)await ratesPage();
+     }catch(e){
+       fxBusy=false;fxNotice=e.message;
+       if(box.isConnected){note.textContent=e.message;disable(false)}else if(page===11)ratesPage()
+     }
+   };
  }
  // The public sample supplies synthetic rows only. It never reads a ledger.
  function sample(periods,unit){
