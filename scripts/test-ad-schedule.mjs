@@ -58,11 +58,13 @@ try{
   assert.equal((await schedule('view',{}, {'Content-Type':'text/plain'})).status,403);
   assert.equal((await post('/api/report?path=/update',{origin,cookie,...json},'{}')).status,403);
 
+  let shopVersion='';
   for(const op of ['save','perf-save']){
-    const form=new FormData();
+    const form=new FormData();form.set('expectedUpdatedAt',shopVersion);
     for(const [key,value] of Object.entries({name:'a',op,client_id:'123',api_key:randomUUID()}))form.set(key,value);
     const request=new Request(origin,{method:'POST',body:form});
-    await ok(await post('/api/report?path=/admin/stores',{origin,cookie,'Content-Type':request.headers.get('content-type')},new Uint8Array(await request.arrayBuffer())));
+    const savedShop=await ok(await post('/api/report?path=/admin/stores',{origin,cookie,'Content-Type':request.headers.get('content-type')},new Uint8Array(await request.arrayBuffer())));
+    shopVersion=savedShop.stores[0].updatedAt;
   }
   const options=await ok(await schedule('choices'));
   const saved=await ok(await schedule('save',{version:view.version,ids:['42'],zone:'Asia/Shanghai',

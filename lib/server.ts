@@ -17,6 +17,35 @@ export async function readState<T>(key: string): Promise<T | null> {
   const row = await runtime().DB.prepare('SELECT value FROM monitor_state WHERE key = ?').bind(key).first<{ value: string }>();
   return row ? JSON.parse(row.value) : null;
 }
+export class StateConflictError extends Error {
+  constructor(readonly latest:unknown,readonly updatedAt:string|null){
+    super('数据已被他人或后台更新，请核对最新版本后重新保存');
+  }
+}
+export async function versionedState<T>(key:string){
+  const row=await runtime().DB.prepare('SELECT value,updated_at FROM monitor_state WHERE key=?').bind(key).first<{value:string;updated_at:string}>();
+  return {value:row?JSON.parse(row.value) as T:null,updatedAt:row?.updated_at??null};
+}
+export async function versionedRange<T>(prefix:string){
+  const rows=await runtime().DB.prepare('SELECT key,value,updated_at FROM monitor_state WHERE key>=? AND key<? ORDER BY key')
+    .bind(prefix,prefix+'\uffff').all<{key:string;value:string;updated_at:string}>();
+  return rows.results.map(r=>({key:r.key,value:JSON.parse(r.value) as T,updatedAt:r.updated_at}));
+}
+function nextVersion(previous:string|null){
+  return new Date(Math.max(Date.now(),(Date.parse(previous??'')||0)+1)).toISOString();
+}
+export async function writeStateIfUnchanged(key:string,value:unknown,expected:unknown){
+  if(expected!==null&&typeof expected!=='string')throw Error('缺少版本，请刷新后重试');
+  const updatedAt=nextVersion(expected),db=runtime().DB;
+  const result=expected===null
+    ? await db.prepare('INSERT INTO monitor_state(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO NOTHING').bind(key,JSON.stringify(value),updatedAt).run()
+    : await db.prepare('UPDATE monitor_state SET value=?,updated_at=? WHERE key=? AND updated_at=?').bind(JSON.stringify(value),updatedAt,key,expected).run();
+  if(!result.meta.changes){
+    const latest=await versionedState(key);
+    throw new StateConflictError(latest.value,latest.updatedAt);
+  }
+  return updatedAt;
+}
 export async function writeState(key: string, value: unknown) {
   await runtime().DB.prepare('INSERT INTO monitor_state(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').bind(key, JSON.stringify(value), new Date().toISOString()).run();
 }
@@ -114,6 +143,42 @@ export async function discountRecords(client:string,offer:string,from:string,bef
   return result.results.map(r=>JSON.parse(r.value) as import('./sheet-profit').Observation);
 }
 // Merge only submitted fields so partial imports and edits of unrelated fees compose.
+// All three statements see the same guard inside one D1 transaction.
+// A stale key suppresses BOTH the archive and the write for the entire set.
+export async function mergeVersionedFees(entries:{key:string;value:{offer:string}}[],versions:unknown,replace=false){
+  if(!versions||typeof versions!=='object')throw Error('缺少成本版本，请刷新后重试');
+  const edits=entries.map(({key,value})=>{
+    const expected=(versions as Record<string,unknown>)[key];
+    if(expected!==null&&typeof expected!=='string')throw Error('缺少成本版本，请刷新后重试');
+    return {key,value,expected,at:nextVersion(expected)};
+  });
+  const input=JSON.stringify(edits),db=runtime().DB;
+  const guard=`WITH edits AS MATERIALIZED (
+    SELECT value->>'$.key' AS k,value->>'$.expected' AS expected,value->>'$.at' AS at,value->'$.value' AS patch FROM json_each(?)
+  ), conflicts AS MATERIALIZED (
+    SELECT e.k,m.value,m.updated_at FROM edits e LEFT JOIN monitor_state m ON m.key=e.k
+    WHERE m.updated_at IS NOT e.expected OR (m.key IS NOT NULL AND e.expected IS NULL)
+  ) `;
+  const merge=replace?`CASE WHEN json_type(e.patch,'$.inputs.packing') IS NULL AND json_type(m.value,'$.inputs.packing') IS NOT NULL
+    THEN json_set(e.patch,'$.inputs.packing',json_extract(m.value,'$.inputs.packing')) ELSE e.patch END`
+    :`json_patch(CASE WHEN m.value IS NOT NULL AND json_extract(m.value,'$.currency') IS json_extract(e.patch,'$.currency')
+      THEN m.value ELSE '{}' END,e.patch)`;
+  const [result]=await db.batch<{k:string;value:string|null;updated_at:string|null}>([
+    db.prepare(guard+'SELECT * FROM conflicts').bind(input),
+    db.prepare(guard+`INSERT INTO monitor_state(key,value,updated_at)
+      SELECT 'cost-archive:'||m.key||':'||e.at||':'||hex(randomblob(8)),
+        json_object('at',m.updated_at,'record',json(m.value)),e.at
+      FROM edits e JOIN monitor_state m ON m.key=e.k WHERE NOT EXISTS(SELECT 1 FROM conflicts)`).bind(input),
+    db.prepare(guard+`INSERT INTO monitor_state(key,value,updated_at)
+      SELECT e.k,${merge},e.at FROM edits e LEFT JOIN monitor_state m ON m.key=e.k
+      WHERE NOT EXISTS(SELECT 1 FROM conflicts)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`).bind(input)
+  ]);
+  if(result.results.length){
+    const offers=new Map(entries.map(e=>[e.key,e.value.offer]));
+    throw new StateConflictError(result.results.map(r=>({offer:offers.get(r.k),value:r.value?JSON.parse(r.value):null,updatedAt:r.updated_at})),result.results[0].updated_at);
+  }
+}
 export async function mergeFeeStates(entries:{key:string;value:{currency:string}|{offer:string;inputs:object}}[],replaceModels=false) {
   if(!entries.length)return;
   // Archive the previous saved value with its original timestamp in the same transaction.
@@ -153,7 +218,11 @@ export async function getStores(): Promise<Store[]> {
   return (await import('./shop-vault')).workspaceShops((await ledger()).meta);
 }
 export const safeStore = (s: Store) => ({id:s.id,name:s.name,client_id:s.client_id,enabled:s.enabled,timezone:s.timezone||"Europe/Moscow",keyConfigured:!!s.sellerConfigured});
-export async function getSettings(): Promise<Settings> { return { ...defaults, ...await readState<Settings>('settings'), refresh:1800 }; }
+export async function settingsSnapshot(){
+  const {value,updatedAt}=await versionedState<Settings>('settings');
+  return {settings:{...defaults,...value,refresh:1800},settingsUpdatedAt:updatedAt};
+}
+export async function getSettings(): Promise<Settings> {return (await settingsSnapshot()).settings}
 export async function stateRange<T>(prefix:string, from='', to='\uffff'):Promise<T[]> {
   const result=await runtime().DB.prepare('SELECT value FROM monitor_state WHERE key >= ? AND key < ? ORDER BY key').bind(prefix+from,prefix+to).all<{value:string}>();
   return result.results.map(r=>JSON.parse(r.value));
@@ -170,6 +239,7 @@ export async function compareState(key:string, value:unknown, previous:unknown) 
 export function reply(data: unknown, status = 200) { return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}}); }
 export function failure(e: unknown) {
   const message = e instanceof Error ? e.message : '操作失败';
+  if(e instanceof StateConflictError)return reply({error:e.message,code:'STATE_CONFLICT',latest:e.latest,updatedAt:e.updatedAt},409);
   if(e instanceof OzonRateLimitError){
     const response=reply({error:message,rateLimited:true,retryAt:new Date(e.retryAt).toISOString()},429);
     response.headers.set('Retry-After',String(Math.max(1,Math.ceil((e.retryAt-Date.now())/1000))));

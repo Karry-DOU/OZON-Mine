@@ -36,7 +36,7 @@ import {PageVisit} from './page-visit';
 import {syncSettingsAddress} from '../lib/visit-navigation';
 import {AdvertisingPanel} from './advertising';
 import type {ViewScope} from '../lib/scope';
-async function api<T={busy?:boolean;cooldown?:boolean;ok?:boolean;message?:string}>(path:string,body?:unknown):Promise<T> {const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json() as T & {error?:string;retryAt?:string};if(!r.ok)throw Object.assign(new Error(data.error||'请求失败'),{retryAt:data.retryAt});return data;}
+async function api<T={busy?:boolean;cooldown?:boolean;ok?:boolean;message?:string}>(path:string,body?:unknown):Promise<T> {const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json() as T & {error?:string;retryAt?:string};if(!r.ok)throw Object.assign(new Error(data.error||'请求失败'),{status:r.status,retryAt:data.retryAt});return data;}
 import {DailySales} from './daily-sales';
 import {NativeReport} from './native-report';
 import {useWorkbench,scopedData,routeId,empty,type Choice} from './workbench-scope';
@@ -238,11 +238,14 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
   async function saveSettings(draft:Settings){
     try{
       const previous=dataRef.current?.range;
-      await api('settings',draft);
+      await api('settings',{...draft,expectedUpdatedAt:data?.settingsUpdatedAt});
       const updated=await load();setMessage('补货策略已保存');
       const changed=(['recent','comparison'] as const).filter(p=>JSON.stringify(previous?.[p])!==JSON.stringify(updated?.range?.[p]));
       if(updated&&changed.length)void sync(undefined,false,changed);
-    }catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));setError(e.message);}
+    }catch(cause){const e=cause instanceof Error?cause:new Error(String(cause));if('status' in e&&e.status===409){
+        const fresh=await load();
+        setError(fresh?'补货策略已被他人或后台更新，已刷新为最新版本，请核对后重新保存':'补货策略已更新，刷新失败，请重新加载');
+      }else setError(e.message);}
   }
   async function storeAction(action:string,s:StoreDraft){
     try{
@@ -308,7 +311,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
         {group.items.filter(([id])=>id!=='fees').map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>selectView(id)}>{label}</button>)}
       </nav>}
       {tab==='strategy'&&(data?.settings
-        ? <StrategyPage settings={settings} rows={data.rows||[]} loggedIn={loggedIn} reload={load} save={saveSettings}/>
+        ? <StrategyPage key={data.settingsUpdatedAt??'new'} settings={settings} rows={data.rows||[]} loggedIn={loggedIn} reload={load} save={saveSettings}/>
         : !error&&<p role="status">正在读取补货策略…</p>)}
       {tab==='accounts'&&<AccountPermissionsPanel/>}
       {(!merged||loggedIn&&tool)&&tab==='advertising'&&<AdvertisingPanel matches={business.matches} onManage={()=>selectView('opsStores')} inventoryVersion={data?.generatedAt}/>}

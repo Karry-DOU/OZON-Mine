@@ -3,7 +3,7 @@ import {sheetEstimate,type SheetModel} from './sheet-profit.ts';
 import type {PriceRow} from './pricing';
 import type {SkuCategoryProduct,SkuCategoryStore} from './sku-categories';
 
-export type CostSource=SkuCategoryStore & {rows:PriceRow[];costs:FeeRecord[];models:SheetModel[]};
+export type CostSource=SkuCategoryStore & {versions?:Record<string,string>;rows:PriceRow[];costs:FeeRecord[];models:SheetModel[]};
 export type CostItem=ReturnType<typeof unitCost>;
 export type CostEdit=CostChange & {storeId:string;clientId:string;skus:string[]};
 export type PastCost={at:string;record:FeeRecord|SheetModel};

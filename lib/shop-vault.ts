@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers';
 import {ledger} from './sites-reports';
-import {authorize,compareState,readState,reply,stateRange,type Store} from './server';
+import {authorize,StateConflictError,versionedRange,versionedState,writeStateIfUnchanged,readState,reply,stateRange,type Store} from './server';
 import {isWorkspaceOwner} from './account-permissions-server';
 
 const prefix='shop-vault:v1:';
@@ -69,7 +69,14 @@ export async function manageShops(req:Request){
    const user=await authorize(req);
    if(!await isWorkspaceOwner(user))return reply({error:'仅工作台管理员可操作店铺凭据'},403);
    const {meta}=await ledger();
-   const list=async()=>reply({stores:directory(meta,await stateRange<RecordRow>(prefix))});
+   const list=async(conflictKey?:string)=>{
+     const records=await versionedRange<RecordRow>(prefix);
+     const versions=new Map(records.map(r=>[r.key,r.updatedAt]));
+     const stores=directory(meta,records.map(r=>r.value)).map(s=>({...s,updatedAt:versions.get(rowKey(s.name))??null}));
+     // Never expose raw vault rows, including ciphertext, in conflict responses.
+     return conflictKey?reply({code:'STATE_CONFLICT',error:'店铺配置已更新，已自动刷新，请核对后重新保存',
+       latest:stores,updatedAt:versions.get(conflictKey)??null},409):reply({stores});
+   };
    if(req.method==='GET')return await list();
    if(req.method!=='POST'||req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'来源校验失败，请从工作台重新打开'},403);
    if(!req.headers.get('content-type')?.startsWith('multipart/form-data;')||Number(req.headers.get('content-length')||0)>16384)return reply({error:'请求格式不正确'},400);
@@ -77,10 +84,11 @@ export async function manageShops(req:Request){
    const field=(k:string)=>{const v=form.get(k);return typeof v==='string'?v.trim():''};
    const requested=field('name'),op=field('op');
    if(!normalize(requested)||requested.length>80||/[\x00-\x1f\x7f]/.test(requested))return reply({error:'请输入有效的店铺名称'},400);
-   const key=rowKey(requested),previous=await readState<RecordRow>(key);
+   const key=rowKey(requested),{value:previous,updatedAt}=await versionedState<RecordRow>(key);
    const source=meta['/admin/stores'].stores.find((r)=>normalize(r.name)===normalize(requested));
    const exists=previous?!previous.deleted:!!source;
-   if(op==='create'&&exists)return reply({error:'店铺已存在，请使用配置按钮'},409);
+   if(op==='create'&&exists)return await list(key);
+   if(op!=='create'&&(!form.has('expectedUpdatedAt')||(field('expectedUpdatedAt')||null)!==updatedAt))return await list(key);
    if(op!=='create'&&!exists)return reply({error:'店铺已移除，请刷新'},404);
    const name=shopName(source?.name||previous?.name||requested);
    const next:RecordRow=previous&&!previous.deleted?{...previous}:{name};
@@ -100,7 +108,8 @@ export async function manageShops(req:Request){
      else if(op==='remove')delete next.seller;
      else delete next.performance;
    }else return reply({error:'此操作未开放，保存凭据不会自动请求 Ozon'},400);
-   if(!await compareState(key,next,previous))return reply({error:'店铺配置已变化，请刷新后再试'},409);
+   try{await writeStateIfUnchanged(key,next,updatedAt)}
+   catch(error){if(error instanceof StateConflictError)return await list(key);throw error}
    return await list();
  }catch(e){
    const code=e instanceof Error?e.message:'';

@@ -39,6 +39,7 @@ export type InventoryRow=InventorySource&ReturnType<typeof projectInventory>&{
 export type Daily={storeId:string;cluster:string;offer:string;date:string;quantity:number;period:string};
 export type IdleTask={storeId:string;store:string;offset:number;needsSync:boolean;at?:string|null;error:string|null};
 export type DashboardData={
+  settingsUpdatedAt?:string|null;
   stores:StoreStatus[];settings:Settings;rows:InventoryRow[];aggregatedRows:InventoryRow[];daily:Daily[];
   plans:Plan[];localPlans:Plan[];stopped:StopPolicy[];generatedAt:string;
   range:Record<'recent'|'comparison',SalesSnapshot['window']>;
