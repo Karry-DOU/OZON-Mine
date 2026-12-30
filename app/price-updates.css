@@ -1,0 +1,67 @@
+.price-bulk-bar{padding:22px 26px;margin-bottom:22px;display:flex;flex-wrap:wrap;align-items:center;gap:16px;justify-content:space-between}
+.price-bulk-bar h3{margin:0 0 6px;font-size:19px}.price-bulk-bar p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+.price-bulk-bar>.notice,.price-bulk-bar>.fee-caption{flex-basis:100%}
+.price-bulk-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.price-store-group{border:0;margin:0;padding:0;min-width:0}
+.price-store-group[hidden]{display:none}
+.price-shop-heading{margin:26px 0 16px;font-size:22px}
+.price-review{min-width:0}.price-review>p{line-height:1.65}
+.price-review-scroll{max-height:48vh;border-radius:16px;border:1px solid var(--border)}
+.price-review-scroll th{position:sticky;top:0;z-index:1;background:var(--panel-solid,#f4f7fc)}
+.price-result-counts{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
+.price-result-counts span{background:var(--surface-soft,rgba(120,150,190,.1));border:1px solid var(--border);border-radius:12px;padding:10px 16px;font-size:14px}
+.price-result-counts b{font-size:21px;margin-left:5px;font-variant-numeric:tabular-nums}
+.price-review td{font-variant-numeric:tabular-nums;vertical-align:top}.price-review td small{display:block;font-size:14px;margin-top:6px}
+.price-result-reason{min-width:220px;max-width:340px;white-space:normal;line-height:1.5}
+.price-state{font-size:14px}.price-state.state-failed,.price-change.target-down{color:var(--negative)}
+.price-state.state-success,.price-change.target-up{color:var(--positive)}
+.price-state.state-pending,.price-state.state-sending{color:var(--warning,#b8751d)}
+.price-state.state-skipped{color:var(--muted)}
+html[data-theme="dark"] .price-review-scroll th{background:#1b2037}
+@media(max-width:700px){.price-bulk-bar{padding:18px}.price-bulk-actions{width:100%}.price-bulk-actions>.primary{width:100%}.price-result-counts{gap:8px}.price-result-counts span{padding:8px 10px}.price-review-scroll{max-height:45vh}}
+
+.price-bulk-bar{position:sticky;top:16px;z-index:4}
+.fee-dialog:has(.price-review){width:min(1200px,calc(100vw - 40px));max-width:1200px}
+@media(max-width:700px){.price-bulk-bar{position:relative;top:auto}.fee-dialog:has(.price-review){width:calc(100vw - 20px)}}
+
+@media(max-width:700px){
+  .price-review-scroll table,.price-review-scroll tbody,.price-review-scroll tr,.price-review-scroll td{display:block;min-width:0;width:100%;max-width:none}
+  .price-review-scroll thead{display:none}.price-review-scroll tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;border-bottom:1px solid var(--border)}
+  .price-review-scroll td{white-space:normal;overflow-wrap:anywhere;padding:7px 4px;border:0}
+  .price-review-scroll td:nth-child(3){grid-row:2;grid-column:1}
+  .price-review-scroll td:nth-child(5){grid-row:2;grid-column:2}
+  .price-review-scroll td::before{content:attr(data-label);display:block;font-size:14px;color:var(--muted);margin-bottom:3px}
+  .price-review-scroll{overflow-x:hidden;max-height:42vh}
+}
+
+.price-confirmation-note{min-width:160px;max-width:230px;white-space:normal;line-height:1.5}.price-confirmation-note small{display:block;margin-top:5px}.price-confirmation-note .error{color:var(--danger,#b42318)}.state-expired{color:#a15c00;background:rgba(225,155,45,.12)}
+
+.price-sync-heading,.stats-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sync-pill{display:inline-block;border:1px solid var(--line);border-radius:100px;padding:3px 10px;background:var(--surface-soft,rgba(105,140,190,.10));font-size:14px;font-weight:600}
+.sync-pill.attention{color:var(--warning,#9c5700);border-color:currentColor}
+.operation-details{margin-block:12px;color:var(--muted);font-size:14px;line-height:1.55}
+.operation-details summary{cursor:pointer;width:fit-content;font-weight:600;color:var(--ink)}
+.operation-details p,.operation-details .stats-toolbar{margin:8px 0;line-height:1.6;white-space:normal;overflow-wrap:anywhere}
+.price-panel>.operation-details{margin-inline:24px}
+.price-result-reason .operation-details,.price-confirmation-note .operation-details{margin-block:4px}
+.price-result-reason{min-width:124px}
+.stats-toolbar{justify-content:space-between}
+.request-stats .table-scroll{max-height:340px}
+.request-stats table{width:100%}
+
+.pc-setup{padding:16px 18px;background:#639eff12;border:1px solid #72a3d947;border-radius:18px;line-height:1.65}
+.pc-line,.pc-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;font-variant-numeric:tabular-nums}
+.pc-line input[type=date]{font:inherit;color:inherit;background:transparent;padding:7px 12px;border:1px solid #869fc46b;border-radius:12px;min-height:40px}
+.pc-setup p,.pc-row div div{margin:6px 0 0;color:var(--muted);font-size:14px}
+.pc-log{max-height:55vh;overflow:auto;margin:15px 0}
+.pc-row{padding:14px 4px;border-bottom:1px solid #8aa2bd42}
+.pc-row>div{flex:1;min-width:190px;overflow-wrap:anywhere}
+
+.pc-frequency,.pc-range{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pc-frequency{padding:4px;border-radius:14px;background:#7297d422}
+.pc-frequency button{font:inherit;font-weight:600;padding:7px 13px;border:0;background:transparent;color:inherit;cursor:pointer;border-radius:10px}
+.pc-frequency button[aria-pressed=true]{background:#2364cf;color:white;opacity:1;cursor:default}
+.pc-fill{margin-top:12px}
+.price-review input.pc-money{width:100px;min-width:0;text-align:right;background:transparent;color:inherit;font:inherit;font-variant-numeric:tabular-nums;border:1px solid #7896be80;border-radius:10px;padding:7px 9px}
+.price-review input.pc-money:focus-visible{outline:2px solid #3877e2;outline-offset:1px}
+.price-review td:has(.pc-range){min-width:245px}

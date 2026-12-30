@@ -1,0 +1,137 @@
+:root{
+  --filter-panel-radius:16px;
+  --filter-panel-pad:6px;
+  --filter-popup-surface:#fafbfd;
+  --filter-field-surface:#f5f7fa;
+  --filter-popup-edge:#cad2de;
+  --filter-option-hover:#e5edf7;
+  --filter-option-active:#dce8f6;
+  --filter-panel-shadow:0 14px 36px rgb(34 53 78 / 15%),0 2px 7px rgb(34 53 78 / 8%);
+}
+:root[data-theme=dark]{
+  --filter-popup-surface:#202830;
+  --filter-field-surface:#212a35;
+  --filter-popup-edge:#42505d;
+  --filter-option-hover:#303e4f;
+  --filter-option-active:#354962;
+  --filter-panel-shadow:0 14px 36px rgb(0 0 0 / 35%),0 2px 7px rgb(0 0 0 / 22%);
+}
+
+/* A toolbar is one pane of glass. Controls inside it use solid, quiet faces.
+   Popups live in their own portal, above the toolbar and its adjacent table. */
+:root body .work-filter-surface{
+  --toolbar-radius:17px;
+  position:relative;box-sizing:border-box;min-width:0;max-width:100%;
+  padding:12px 16px;margin:0 0 18px;column-gap:14px;row-gap:10px;
+  border:1px solid var(--filter-popup-edge);border-radius:var(--toolbar-radius);
+  background:var(--filter-field-surface);overflow:visible;
+}
+:root body .panel .work-filter-surface,
+:root body .discount-history .work-filter-surface{
+  margin:4px clamp(12px,1.55vw,24px) 18px;
+}
+:root body .panel>.work-filter-surface:first-child{margin-top:clamp(12px,1.55vw,24px)}
+:root[data-theme=light] body .work-filter-surface{
+  background:#edf4f8;border-color:rgb(142 170 190 / .52);border-radius:var(--toolbar-radius);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .94),0 3px 9px -5px rgb(52 80 105 / .18);
+}
+:root[data-theme=light] .work-filter-surface :is(.work-filter-trigger,input:not([type=checkbox]):not([type=radio])){
+  background-color:#f9fbfc;
+}
+@media(max-width:640px){
+  :root body .work-filter-surface{--toolbar-radius:15px;padding:10px 12px;column-gap:10px;margin-bottom:14px}
+  :root body .panel .work-filter-surface,:root body .discount-history .work-filter-surface{margin:3px 10px 14px}
+}
+@media(forced-colors:active){
+  :root[data-theme] body .work-filter-surface{background:Canvas;border:1px solid CanvasText;box-shadow:none}
+}
+button.work-filter-trigger{
+  display:inline-flex;align-items:center;justify-content:space-between;gap:.65rem;
+  min-width:0;max-width:100%;min-height:2.5rem;padding:.47rem .75rem;
+  border:1px solid var(--filter-popup-edge);border-radius:10px;background:var(--filter-field-surface);
+  box-shadow:none;color:var(--ink);font:inherit;font-size:.9375rem;line-height:1.35;text-align:start;cursor:pointer;
+}
+.work-filter-trigger>span{min-width:0;max-width:30ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.work-filter-trigger>svg{flex:none;color:var(--muted)}
+.work-filter-trigger[data-popup-open],.work-filter-trigger:focus-visible,.work-date-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.work-filter-trigger:disabled,.work-filter-trigger[data-disabled]{opacity:.6;cursor:default}
+.work-filter-positioner{z-index:2000;isolation:isolate}
+.work-filter-panel{
+  box-sizing:border-box;width:max-content;min-width:min(var(--anchor-width,8rem),var(--available-width,92vw));max-width:min(32rem,var(--available-width,92vw));
+  border:1px solid var(--filter-popup-edge);border-radius:var(--filter-panel-radius);overflow:hidden;
+  background:var(--filter-popup-surface);color:var(--ink);box-shadow:var(--filter-panel-shadow);
+  font:inherit;font-size:.9375rem;line-height:1.4;
+}
+.work-filter-options,.work-date-scroll{
+  box-sizing:border-box;max-height:min(22rem,calc(var(--available-height,75dvh) - 2px));
+  overflow:auto;overscroll-behavior:contain;scroll-padding:var(--filter-panel-pad);padding:var(--filter-panel-pad);
+}
+.work-filter-options{scrollbar-width:thin;outline:none}
+.work-filter-option{
+  display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:2.35rem;padding:.45rem .65rem;
+  border-radius:calc(var(--filter-panel-radius) - var(--filter-panel-pad));overflow-wrap:anywhere;cursor:pointer;outline:none;
+}
+.work-filter-option[data-selected]{background:var(--filter-option-active);font-weight:600}
+.work-filter-option[data-highlighted]{background:var(--filter-option-hover);box-shadow:inset 0 0 0 1px var(--filter-popup-edge)}
+.work-filter-option[data-disabled]{color:var(--muted);cursor:default}
+.work-filter-option svg{display:block;color:var(--accent)}
+.work-filter-date{position:relative;display:inline-flex;align-items:center;min-width:0;max-width:100%}
+.work-filter-date input[type=date]{min-width:0;width:100%;min-height:2.5rem;padding-inline-end:2.3rem;font-variant-numeric:tabular-nums}
+.work-filter-date input::-webkit-calendar-picker-indicator{display:none}
+.work-filter-date .work-date-button{
+  position:absolute;inset-inline-end:.3rem;display:grid;place-items:center;width:2rem;height:2rem;
+  padding:0;border:0;border-radius:7px;color:var(--accent);background:transparent;cursor:pointer
+}
+.work-date-panel .rdp-root{
+  --rdp-accent-color:var(--accent);--rdp-accent-background-color:var(--filter-option-active);
+  --rdp-day-height:2.4rem;--rdp-day-width:2.4rem;
+  --rdp-day_button-height:2.25rem;--rdp-day_button-width:2.25rem;
+  --rdp-day_button-border-radius:9px;--rdp-nav-height:2.6rem;
+}
+.work-filter-panel.work-date-panel{
+  width:min(18.5rem,calc(100vw - 1rem),var(--available-width,100vw));min-width:0;
+}
+.work-date-panel .work-date-scroll{overflow-x:hidden}
+.work-date-panel .rdp-months,.work-date-panel .rdp-month{width:100%;min-width:0;max-width:none}
+/* The month grid shares table semantics with the reports, but its cells are
+   seven equal date targets, including the first and last columns. */
+.work-filter-panel.work-date-panel table.rdp-month_grid{
+  width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;border-spacing:0;
+  margin:0;border:0;white-space:normal;text-align:center;letter-spacing:normal;font:inherit;color:inherit;
+}
+.work-date-panel .rdp-month_grid :is(th,td){
+  box-sizing:border-box;width:calc(100% / 7);min-width:0;max-width:none;
+  padding:0;border:0;background:transparent;box-shadow:none;
+  position:static;text-align:center;vertical-align:middle;letter-spacing:normal;
+}
+.work-filter-panel.work-date-panel .rdp-month_grid tr,
+.work-filter-panel.work-date-panel .rdp-month_grid tr:hover{background:transparent;cursor:default}
+.work-date-panel .rdp-month_grid th.rdp-weekday{height:1.75rem;text-transform:none}
+.work-date-panel .rdp-month_grid td.rdp-day{height:var(--rdp-day-height);line-height:1}
+.work-date-panel .rdp-day .rdp-day_button{
+  width:min(var(--rdp-day_button-width),100%);min-width:0;height:var(--rdp-day_button-height);
+  margin-inline:auto;padding:0;justify-content:center;font-size:.9375rem;line-height:1;
+}
+.work-date-panel .rdp-month_caption{font-size:1rem;padding-inline-start:.45rem}
+.work-date-panel .rdp-weekday{color:var(--muted);font-size:.8rem;opacity:1}
+.work-date-panel .rdp-day_button,.work-date-panel .rdp-button_next,.work-date-panel .rdp-button_previous{font-family:inherit;font-variant-numeric:tabular-nums}
+.work-date-panel .rdp-day_button:focus-visible,.work-date-panel .rdp-day_button:hover{background:var(--filter-option-hover)}
+.work-date-panel .rdp-selected .rdp-day_button{background:var(--filter-option-active);color:var(--ink)}
+.work-date-clear{border:0;border-radius:8px;background:transparent;color:var(--accent);padding:.4rem .5rem;cursor:pointer;font:inherit}
+.work-date-clear:hover,.work-date-button:hover{background:var(--filter-option-hover)}
+/* Remaining native form selects retain their form validation and platforms'
+   accessibility behavior. Browsers with customizable pickers expose the menu. */
+@supports (appearance:base-select){
+  .modal select,.modal select::picker(select){appearance:base-select}
+  .modal select::picker(select){
+    padding:var(--filter-panel-pad);border-radius:var(--filter-panel-radius);border:1px solid var(--filter-popup-edge);
+    background:var(--filter-popup-surface);color:var(--ink);box-shadow:var(--filter-panel-shadow);
+    max-block-size:min(22rem,65dvh);overflow-y:auto;overscroll-behavior:contain
+  }
+  .modal select option{border-radius:calc(var(--filter-panel-radius) - var(--filter-panel-pad));padding:.45rem .65rem}
+  .modal select option:checked{background:var(--filter-option-active)}
+  .modal select option:is(:hover,:focus){background:var(--filter-option-hover)}
+}
+@media(pointer:coarse){.work-filter-option{min-height:2.75rem}.work-filter-trigger,.work-filter-date input[type=date]{min-height:2.75rem}}
+@media(max-width:360px){.work-date-panel .rdp-root{--rdp-day-width:2.1rem;--rdp-day_button-width:2rem}}
+@media(forced-colors:active){.work-filter-option[data-highlighted],.work-filter-option[data-selected]{outline:1px solid Highlight;outline-offset:-2px}}

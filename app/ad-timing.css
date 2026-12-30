@@ -1,0 +1,21 @@
+.ad-timing.panel{margin:16px 0;padding:17px 21px;font-size:15px;line-height:1.55}
+.ad-timing .at-line,.ad-timing .at-toggle,.ad-timing .at-meta,.ad-timing summary,.ad-timing .at-choices label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ad-timing .at-toggle,.ad-timing summary{padding:0;background:none;color:inherit;border:0;cursor:pointer;font-weight:650;font-size:17px}
+.ad-timing .at-toggle svg:first-child,.ad-timing summary svg{color:#4384db}
+.ad-timing .at-right{margin-left:auto}
+.ad-timing .at-meta,.ad-timing time{color:var(--muted);font-size:14px}
+.ad-timing .at-block,.ad-timing .at-form,.ad-timing .at-slot,.ad-timing .at-card{display:grid;min-width:0;gap:14px}
+.ad-timing .at-block{margin-top:16px;border-top:1px solid #8aa6c638;padding-top:16px}
+.ad-timing .at-form{margin:0;padding:0;border:0}
+.ad-timing .at-form input[type=search]{width:240px;max-width:100%;padding:9px 12px;border-radius:12px;border:1px solid #94aaca66;color:inherit;background:transparent}
+.ad-timing .at-slot,.ad-timing .at-card,.ad-timing .at-choices{border-radius:16px;padding:16px;background:#79aeff0c;border:1px solid #90a9cb55;overflow-wrap:anywhere}
+.ad-timing .at-choices,.ad-timing .at-history{overflow:auto;max-height:260px;padding:4px 12px}
+.ad-timing .at-choices label,.ad-timing .at-history .at-line{padding:10px 4px;border-bottom:1px solid #94aaca32;cursor:pointer}
+.ad-timing .at-choices input{width:17px;height:17px;accent-color:#276ad5}
+.ad-timing .at-days{display:flex;gap:4px;margin-right:12px}
+.ad-timing .at-days button,.ad-timing .at-chip{border:0;border-radius:11px;background:#86a9d425;color:inherit;font-weight:550;cursor:pointer;font-size:14px;height:34px;min-width:34px;padding:0 8px}
+.ad-timing .at-days button[aria-pressed=true],.ad-timing .at-chip[aria-pressed=true]{background:#2564c5;color:white}
+.ad-timing .badge{white-space:normal;height:auto;max-width:100%;overflow-wrap:anywhere}
+.ad-timing [role=alert]{color:#cc5234}
+.ad-timing summary{font-size:15px}
+@media(max-width:600px){.ad-timing.panel{padding:13px}.ad-timing .at-slot{padding:9px}.ad-timing .at-line{gap:7px}.ad-timing .at-days{gap:2px;margin:0}.ad-timing .at-days button{min-width:29px;padding:0 5px}}

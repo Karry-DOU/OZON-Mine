@@ -1,0 +1,57 @@
+.sku-category-panel {min-width:0}
+.sku-category-heading,.sku-category-actions,.sku-category-controls,.sku-category-selection,
+.sku-category-pagination,.sku-category-filter,.sku-category-taxonomy-row {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sku-category-heading {justify-content:space-between}
+.sku-category-controls {padding:4px 24px 20px}
+.sku-category-search {position:relative;flex:1 1 230px;max-width:380px}
+.sku-category-search svg {position:absolute;top:50%;left:14px;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.sku-category-search input {width:100%;padding-left:40px}
+.sku-category-controls select,.sku-category-filter select {max-width:240px;min-height:40px}
+.sku-category-selection {border-top:1px solid var(--line);padding:12px 24px;color:var(--muted);font-size:14px}
+.sku-category-selection>.button {margin-left:auto}
+.sku-category-status {margin:0 24px 16px;font-size:14px}
+.sku-category-table {width:100%}
+.sku-category-table th,.sku-category-table td {text-align:left}
+.sku-category-table :is(th,td):first-child {width:42px;padding-right:0}
+.sku-category-table input[type=checkbox] {width:17px;height:17px;vertical-align:middle}
+.sku-category-table .text-button {white-space:nowrap}
+.sku-category-table .sku-category-product-name {min-width:150px;max-width:400px;white-space:normal;overflow-wrap:anywhere}
+.sku-category-offer {font-weight:600;color:var(--ink)}
+.sku-category-muted {color:var(--muted)}
+.sku-category-chip {display:inline-block;max-width:200px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent);white-space:normal;overflow-wrap:anywhere}
+.sku-category-table .sku-category-empty {padding:42px 20px;text-align:center;color:var(--muted)}
+.sku-category-pagination {justify-content:flex-end;padding:14px 24px;color:var(--muted);font-size:14px}
+.sku-category-taxonomy {max-height:50vh;overflow-y:auto}
+.sku-category-taxonomy-row {padding:12px 1px;border-bottom:1px solid var(--line)}
+.sku-category-taxonomy-row>span {flex:1;min-width:6rem;overflow-wrap:anywhere}
+.sku-category-taxonomy-row small {display:block;color:var(--muted);font-size:13px}
+.sku-category-field {display:grid;gap:8px;margin:14px 0;font-size:15px}
+.sku-category-field :is(input,select) {width:100%;min-width:0}
+.sku-category-confirm {line-height:1.8;overflow-wrap:anywhere}
+.sku-category-confirm strong {color:var(--ink)}
+:root .sku-category-danger {color:var(--negative)}
+@media (max-width:700px){
+  .sku-category-controls,.sku-category-selection,.sku-category-pagination {padding-inline:16px}
+  .sku-category-search {max-width:none;flex-basis:100%}
+  .sku-category-controls select,.sku-category-filter select {max-width:100%}
+  .sku-category-status {margin-inline:16px}
+}
+.sku-category-selection>.button+.button {margin-left:0}
+.sku-category-table .num {text-align:right;font-variant-numeric:tabular-nums}
+.sku-category-table .sku-total {font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:4px}
+.cost-inputs,.cost-overview {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.cost-inputs label,.cost-overview>div {display:grid;gap:7px;min-width:0;font-size:14px}
+.cost-inputs input {width:100%;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+.cost-overview {grid-template-columns:repeat(4,minmax(0,1fr));padding:16px;border-radius:14px;background:var(--data-surface);border:1px solid var(--line)}
+.cost-overview span,.cost-records h3 {color:var(--muted)}
+.cost-overview strong {font-size:16px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cost-overview>div:last-child strong {color:var(--accent)}
+.cost-more {display:flex;flex-wrap:wrap;align-items:center;gap:14px;border:0;padding:0;margin:16px 0}
+.cost-records {border-top:1px solid var(--line);margin-top:20px}
+.cost-records h3 {font-size:16px;margin:16px 0 10px}
+.cost-records .table-scroll {max-height:220px}
+.sku-category-panel .fee-dialog .fee-detail {width:100%;min-width:480px}
+.sku-category-panel .fee-dialog .fee-detail :is(td,th) {padding:11px 9px;font-size:14px}
+.sku-category-panel .fee-dialog .fee-detail small {display:block}
+.sku-category-panel .fee-dialog input[hidden] {display:none}
+@media(max-width:650px){.cost-overview {grid-template-columns:repeat(2,minmax(0,1fr))}.cost-inputs {grid-template-columns:1fr}}

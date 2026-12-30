@@ -1,0 +1,39 @@
+<!doctype html><html class="merged" lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>销售示例</title>
+<link rel="stylesheet" href="compare.css"><link rel="stylesheet" href="light.css"><link rel="stylesheet" href="/unified.css">
+<style>
+html.merged body{background:#fff!important;margin:0;min-width:0;font-family:var(--workbench-type)}
+html.merged #bodyContent{padding:0 1px 28px;margin:0}
+/* @region:start demoCSS */
+.samplebar{display:flex;gap:14px;align-items:center;padding:0 0 11px;margin:0 0 12px;border-bottom:1px solid #e7ecf2;flex-wrap:wrap;font-size:13px}
+.samplebar b{color:#1557b4;background:#eaf3ff;padding:5px 10px;border-radius:6px;font-weight:550}
+.samplebar a{margin-left:auto;text-decoration:none;color:#294975;font-weight:560}
+.samplebar .seg{display:flex}.samplebar button{cursor:pointer;background:transparent;border:0;color:#51637b;font-family:inherit}
+@media(max-width:440px){.samplebar{gap:6px;font-size:12px}}
+/* @region:end demoCSS */
+</style>
+<body><div id="bodyContent"><!-- @region:start demoHTML -->
+<div class="samplebar"><b>示例数据</b><div class="seg"><button aria-pressed="true" data-unit="week">按周</button><button aria-pressed="false" data-unit="month">按月</button></div><a href="/#sales" target="_top">登录工作台 ↗</a></div>
+<div id="compare"><div id="modules"></div></div>
+<!-- @region:end demoHTML -->
+</div>
+<script>
+const X={bizCalendar:{}},page=0,scope={value:''},el=id=>document.getElementById(id),fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2,minimumFractionDigits:2}),esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+</script><script src="compare.js"></script><script>
+// @region:start demoScript
+function show(unit){
+ const weekly=unit==='week',factor=weekly?1:4;
+ const ps=[184200,216400,196800,258600].map((v,i)=>{
+ const sales=v*factor,rev=sales-[11000,14000,7500,16900][i]*factor,profit=[28600,40300,25400,53900][i]*factor,net=rev-profit;
+ const start=weekly?['2026-11-30','2026-12-07','2026-12-14','2026-12-21'][i]:['2026-09-01','2026-10-01','2026-11-01','2026-12-01'][i];
+ const coverage=weekly?['2026-12-06','2026-12-13','2026-12-20','2026-12-27'][i]:['2026-09-30','2026-10-31','2026-11-30','2026-12-31'][i];
+ const a=Math.round(sales*[.46,.52,.39,.48][i]),b=Math.round(sales*.31);
+ X.bizCalendar[start]='W120'+(i+1);
+ return {start,coverage,quoteThrough:coverage,quoteMean:[12.14,12.31,12.28,12.36][i],sales,rev,profit,margin:profit/rev,orders:[125,148,135,172][i]*factor,units:[138,159,147,186][i]*factor,mix:{'店铺 A':a,'店铺 B':b,'店铺 C':sales-a-b},expenses:{net,positive:net,credit:0,lines:[['采购成本',net*.54],['平台佣金',net*.21],['尾程物流',net*.14],['推广费',net*.08],['其他',net*.03]]}}
+ });
+ Compare.sample(ps,unit);
+ document.querySelectorAll('[data-unit]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.unit===unit);b.onclick=()=>show(b.dataset.unit)})
+}
+show('week');
+// @region:end demoScript
+</script></body></html>

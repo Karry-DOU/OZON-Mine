@@ -1,0 +1,10 @@
+.merge-shell .ozon-live{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0;font-size:13px;line-height:1.5;color:inherit}
+.merge-shell .ozon-live :is(button,input,select),.merge-shell .sync-button.button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;gap:8px;height:38px;min-height:38px;padding:0 14px;margin:0;border-radius:10px;font-size:14px;line-height:20px;white-space:nowrap;vertical-align:middle}
+.merge-shell .sync-button .sync-caption{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.merge-shell .ozon-live :is(input,select,button:not(.primary)){border:1px solid #8fa5c466;color:inherit;background:transparent}
+.merge-shell .ozon-live button{cursor:pointer;font-weight:600}
+.merge-shell .ozon-live button:disabled{opacity:.65;cursor:default}
+.ozon-live progress{accent-color:#426da9;height:8px}
+.ozon-live [role=status]{flex:1 1 260px;overflow-wrap:anywhere}
+.ozon-live [role=status]:empty{display:none}
+@media(max-width:600px){.merge-shell .ozon-live{gap:8px}.merge-shell .ozon-live input{min-width:0;max-width:45%;padding:0 6px}}

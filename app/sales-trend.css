@@ -1,0 +1,9 @@
+.sales-trend-plot {min-width:0;width:100%}
+.sales-trend-plot svg {display:block;width:100%;height:auto;overflow:visible}
+.trend .sales-trend-plot text {font-family:inherit;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+.trend-panel .legend i {width:17px;height:0;border-top:2.5px solid var(--chart-recent);border-radius:0;background:none}
+.trend-panel .legend span+span i {background:none;border-top:2px dashed var(--chart-comparison)}
+.cluster-row .bar-bg>span {max-width:100%}
+:root[data-theme=light] .trend .sales-trend-tip {background:#f9fbfd;color:#20344c;border:1px solid #c4d1de;box-shadow:0 6px 18px #273a511a}
+:root[data-theme=light] .cluster-row .bar-bg {background:#edf1f5}
+:root[data-theme=light] .cluster-row .bar-bg>span {background:linear-gradient(90deg,#5483b9,#97b7ce);box-shadow:none}

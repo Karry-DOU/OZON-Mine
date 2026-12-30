@@ -1,0 +1,42 @@
+import { reminderQueue } from '../lib/operations';
+export const fmt = (n: any, d = 0) =>
+  n === null || n === undefined ? '—' : Number(n).toLocaleString('zh-CN', { maximumFractionDigits: d });
+export const statuses: any = {
+  out: ['缺货', 'red'],
+  urgent: ['即将断货', 'red'],
+  low: ['需要补货', 'amber'],
+  healthy: ['库存充足', 'blue'],
+  quiet: ['暂无动销', 'gray'],
+  unknown: ['待核实', 'gray'],
+  paused: ['已停售', 'gray'],
+};
+export const isAlert = (r: any) => reminderQueue(r) === 'pending';
+export const humanTime = (s: string) =>
+  s
+    ? new Date(s).toLocaleString('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '尚未同步';
+export function Badge({ status }: { status: string }) {
+  const [name, color] = statuses[status] || statuses.unknown;
+  return (
+    <span className={'badge ' + color}>
+      <i />
+      {name}
+    </span>
+  );
+}
+export function StockStatus({ row }: { row: any }) {
+  return (
+    <>
+      <Badge status={row.status} />
+      {row.plannedInbound > 0 && (
+        <small className="arranged-note">已安排补货 · 待入库 {fmt(row.plannedInbound)} 件</small>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" preserveAspectRatio="none">
+<defs><pattern id="stars" width="107" height="83" patternUnits="userSpaceOnUse">
+<path stroke="#7a94b6" stroke-width=".45" opacity=".28" d="M0 0H107V83H0Z"/>
+<path d="M4 32h.1M85 77h.1M92 11h.1M52 46h.1M23 22h.1M14 74h.1M73 20h.1" stroke="#bcd3ed" stroke-linecap="round" stroke-width="1.4" opacity=".74"/>
+</pattern></defs><rect width="100%" height="100%" fill="url(#stars)"/>
+<g fill="none" stroke="#94aac7" stroke-width=".8" opacity=".65">
+<ellipse cx="606" cy="402" rx="756" ry="405" transform="rotate(32 606 402)"/>
+<ellipse cx="606" cy="402" rx="786" ry="388" transform="rotate(-32 606 402)" stroke-dasharray="3 4"/>
+<path d="M-50 160Q620 -240 1250 172M0 690Q670 1060 1200 639M-10 540Q660 -210 1280 60M410 810Q-50 600 9 -20M1162 830Q1360 86 745 -18"/>
+</g></svg>

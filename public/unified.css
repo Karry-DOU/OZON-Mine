@@ -1,0 +1,387 @@
+/* Shared by the local workbench and the authenticated report document. */
+:is(div.merged,html[data-theme=light] .merge-shell){
+ --k-base:#fffffffa;
+ --k-rule:1px solid #a5bdd643;
+ --k-text:#142c4c;
+ --k-muted:#3e5774;
+ --k-blue:#155cdb;
+ --k-shadow:0 5px 17px -11px #214b8238,0 1px 3px #34547606;
+ --k-tab:#d8e5f28f;
+ --k-head:#f1f6fc;
+ --k-radius:17px;
+ font-variant-numeric:tabular-nums;
+}
+:root body .merge-shell .content :is(.panel,.sku-category-panel,.metric-face,.filterbar),
+div.merged .report-body #bodyContent :is(.panel,.trace,.dc-fold){
+ border:var(--k-rule);border-radius:var(--k-radius);background:var(--k-base);box-shadow:var(--k-shadow);
+ color:var(--k-text);
+}
+:root body .merge-shell .content :is(.panel,.sku-category-panel) h2,
+div.merged .report-body #bodyContent .panel header h2{font-size:17px;letter-spacing:-.025em;color:var(--k-text);font-weight:650}
+:root body .merge-shell .content :is(.panel,.sku-category-panel) table,
+div.merged .report-body #bodyContent table{
+ font-size:14px;font-variant-numeric:tabular-nums;color:var(--k-text);
+}
+:root body .merge-shell .content table th,div.merged .report-body #bodyContent table th{
+ background:var(--k-head);font-size:14px;font-weight:600;color:var(--k-muted);
+}
+:root body .merge-shell .content table td,div.merged .report-body #bodyContent table td{
+ border-bottom:var(--k-rule);padding:11px 14px;
+}
+:root body .merge-shell .content table tr:hover td,div.merged .report-body #bodyContent table tr:hover td{background-color:#edf5ff}
+:root body .merge-shell .content :is(input[type=search],select,.filter-select-trigger),
+div.merged .report-body #bodyContent :is(input[type=search],select,.select-trigger){
+ border:1px solid #c8daef;color:var(--k-text);background:#f9fcff;font-size:14px;
+ padding:8px 13px;min-height:39px;border-radius:12px;
+}
+:root body .merge-shell .merge-tabs,div.merged .report-body #bodyContent .seg{
+ background:var(--k-tab);border:1px solid #b4cde487;border-radius:15px;
+ padding:4px;box-shadow:inset 0 1px 2px #39587f10;
+}
+div.merged .report-body #bodyContent .seg button{font-size:14px;color:var(--k-muted);border-radius:11px}
+div.merged .report-body #bodyContent .seg button:is(.active,[aria-pressed=true]){color:var(--k-blue)}
+div.merged .report-body #bodyContent :is(.seg,.traceTabs) button:focus-visible,
+:root body .merge-shell .merge-tabs button:focus-visible{outline:2px solid #2369e7;outline-offset:-1px}
+div.merged .report-body #bodyContent .seg:before{border-radius:11px}
+div.merged .report-body #bodyContent .metricBand .metric strong,
+:root body .merge-shell .metrics .metric-face strong{font-size:clamp(19px,1.6vw,26px);letter-spacing:-.03em}
+div.merged .report-body .traffic-note{font-size:14px;color:var(--k-muted);padding:0 20px 15px}
+div.merged .report-body #modules.monitor-mode{display:flex;flex-direction:column;gap:14px}
+div.merged .report-body #modules.monitor-mode>.panel{order:-2;margin:0}
+div.merged .report-body #modules.monitor-mode>.panel :is(.vizGrid,.hscroll),
+div.merged .report-body #modules.monitor-mode>.hscroll{display:none}
+div.merged .report-body #modules.monitor-mode>.panel[data-module="4"] header{padding-bottom:19px}
+div.merged .report-body #bodyContent:has(.merged-scope)>.titlebar{display:none!important}
+div.merged .report-body #bodyContent .merged-scope{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+div.merged .report-body #bodyContent .merged-scope :is(#filters,#biz){margin:0;gap:10px}
+div.merged .report-body #bodyContent .merged-scope #biz{display:contents}
+div.merged .report-body #modules .trace-tools{padding-inline:15px}
+div.merged .report-body #modules.monitor-mode .trace{margin:0}
+div.merged .report-body #modules .trace-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:10px 0}
+div.merged .report-body #modules .trace-tools .traceScope{margin-right:auto;padding:0}
+div.merged .report-body #modules .line-search{width:min(220px,100%)}
+div.merged .report-body #modules .trace-tools .search-count{font-size:14px;color:var(--k-muted)}
+div.merged .report-body #modules .trace table tr[hidden]{display:none!important}
+div.merged .report-body #modules .trace summary{color:var(--k-text);font-weight:600}
+div.merged .report-body #modules .trace .scroll{border-radius:12px;max-height:58vh}
+@media(max-width:760px){
+ div.merged .report-body #bodyContent .metricBand .metric strong{font-size:17px}
+ div.merged .report-body #modules .trace-tools{padding-inline:5px}
+}
+
+/* Keep headings, controls and values on the same inner edges. */
+div.merged .report-body #bodyContent, :root body .merge-shell .content {--pad:clamp(16px,2vw,26px)}
+div.merged .report-body #bodyContent table :is(td,th){padding:13px 16px;line-height:1.55}
+div.merged .report-body #bodyContent table :is(td,th):first-child,
+:root body .merge-shell .content table :is(td,th):first-child{padding-left:var(--pad)}
+div.merged .report-body #bodyContent table :is(td,th):last-child,
+:root body .merge-shell .content table :is(td,th):last-child{padding-right:var(--pad)}
+div.merged .report-body #bodyContent .box{background:var(--k-base);border:var(--k-rule);border-radius:var(--k-radius);box-shadow:var(--k-shadow)}
+div.merged .report-body #bodyContent .box h2{font-size:18px;font-weight:650;line-height:1.5;letter-spacing:-.025em;margin:0}
+div.merged .report-body #bodyContent .dc-fold{margin:12px 0;padding:0 19px;overflow:hidden;min-width:0}
+div.merged .report-body #bodyContent .dc-fold[open]{padding-bottom:17px}
+div.merged .report-body #bodyContent .dc-fold>summary{margin:0;padding:16px 0;line-height:1.6;color:#254261;font-size:15px}
+div.merged .report-body #bodyContent .dc-fold>summary::marker{color:#537aa6;font-size:13px}
+div.merged .report-body #bodyContent .dc-fold[open]>summary{border-bottom:var(--k-rule);margin-bottom:14px}
+div.merged .report-body #bodyContent .dataCenter>.box,
+div.merged .report-body #bodyContent #dc-stage>.box{padding:var(--pad);margin-bottom:16px}
+div.merged .report-body #bodyContent .dataCenter .dc-fold:last-child{margin-bottom:0}
+div.merged .report-body #bodyContent .dc-metrics{gap:13px;margin:20px 0;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+div.merged .report-body #bodyContent .dc-metrics>div{background:linear-gradient(122deg,#f0f6ff,#f8fbff);border:var(--k-rule);border-radius:15px;padding:17px 19px;gap:10px}
+div.merged .report-body #bodyContent .dc-metrics b{color:#17345c;font-size:clamp(18px,1.8vw,23px);font-weight:650;letter-spacing:-.025em}
+div.merged .report-body #bodyContent .dc-metrics>div:first-child b{color:var(--k-blue)}
+div.merged .report-body #bodyContent :is(.dc-history,.pair){gap:14px;padding:17px 2px;line-height:1.6;overflow-wrap:anywhere}
+div.merged .report-body #bodyContent .dc-history>div:first-child{min-width:0;flex:1 1 225px}
+div.merged .report-body #bodyContent .dc-history>.row{gap:8px;flex-wrap:wrap}
+div.merged .report-body #bodyContent .dc-history:first-of-type{margin-top:15px}
+div.merged .report-body #bodyContent .dc-history:last-child{padding-bottom:0}
+div.merged .report-body #bodyContent .dataCenter .scroll{border-radius:12px}
+div.merged .report-body #bodyContent .dataCenter :is(button:not(.orderBy),input[type=date]),
+div.merged .report-body #credentials :is(button,input){min-height:38px;padding:8px 14px;border-radius:11px;line-height:1.45;max-width:100%}
+div.merged .report-body #bodyContent .dc-title{padding-bottom:17px;border-bottom:var(--k-rule);margin-bottom:18px}
+div.merged .report-body #bodyContent .coverage-tools{gap:9px;margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:center}
+div.merged .report-body #bodyContent #cover-span{margin-left:auto;font-size:14px;color:#415b7e;font-weight:550}
+div.merged .report-body #bodyContent .dateRange{display:flex;gap:16px;flex-wrap:wrap;padding:18px;background:#f2f7ff;border:var(--k-rule);border-radius:15px;margin-bottom:16px}
+div.merged .report-body #bodyContent .dateRange label{display:flex;flex:1;min-width:min(100%,200px);gap:8px;flex-direction:column;color:#3d5673;font-weight:560}
+div.merged .report-body #bodyContent .dateRange input{background:#fff;width:100%;font-size:15px}
+div.merged .report-body #bodyContent #dc-status{color:var(--k-muted);margin:14px 0;font-size:14px}
+div.merged .report-body #bodyContent .dc-import #dc-more{margin-top:20px;background:#f8fbff}
+div.merged .report-body #bodyContent .dataCenter button:disabled{opacity:1;color:#5d7088;background:#edf1f6;border:1px solid #dce5ee;box-shadow:none}
+div.merged .report-body #bodyContent #subtabs{margin-bottom:18px;border-radius:15px}
+div.merged .report-body #bodyContent #subtabs:before{border-radius:11px}
+div.merged .report-body #bodyContent .registry .scroll{max-height:none;min-height:0;overflow:auto}
+div.merged .report-body #bodyContent .registry>.row{padding:20px var(--pad);gap:14px}
+div.merged .report-body #bodyContent .registry h2 small{margin-left:9px;color:#49607e;font-size:14px;font-weight:500}
+div.merged .report-body #bodyContent .registry table{min-width:0;width:100%;table-layout:fixed}
+div.merged .report-body #bodyContent .registry th{white-space:nowrap;padding-block:14px}
+div.merged .report-body #bodyContent .registry :is(th,td):first-child{width:29%}
+div.merged .report-body #bodyContent .registry :is(th,td):last-child{width:125px;text-align:right}
+div.merged .report-body #bodyContent .registry td{vertical-align:middle;white-space:normal;overflow-wrap:anywhere;padding-block:16px}
+div.merged .report-body #bodyContent .registry td small{display:block;font-size:13px;line-height:1.55;color:#47607b;margin-top:3px}
+.registry .storeIdentity,.registry .keyCell,.registry .keyButtons,.registry .keyState{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.registry .storeIdentity{flex-wrap:nowrap;gap:13px}
+.registry .storeIdentity>span{flex:none;width:38px;height:38px;display:grid;place-items:center;font-weight:650;font-size:17px;color:#235cca;border-radius:13px;background:#e9f2ff;border:1px solid #d6e7fc}
+.registry .storeIdentity b{font-size:15px;font-weight:620}
+.registry .keyCell{gap:12px}
+.registry .keyButtons{gap:6px}
+.registry .keyState{background:#f0f3f8;color:#526582;border-radius:18px;white-space:nowrap;padding:5px 11px;gap:7px;font-size:13px;font-weight:550}
+.registry .keyState::before{content:"";width:6px;height:6px;border-radius:50%;background:#8a9eb6}
+.registry .keyState.verified{color:#116c57;background:#e1f7f0}
+.registry .keyState.verified::before{background:#148565}
+.registry .keyState.filled{color:#1556b8;background:#e9f2ff}
+.registry .keyState.filled::before{background:#2364d3}
+div.merged .report-body #bodyContent .registry td button{min-height:32px;height:auto;font-size:14px;line-height:1.35;white-space:nowrap;padding:7px 11px;border-radius:10px;background:#fff;color:#175ed3;border:1px solid #cddff6}
+div.merged .report-body #bodyContent .registry td button:hover{background:#eef5ff}
+div.merged .report-body #bodyContent .registry td .danger{color:#b33e49;background:transparent;border-color:transparent}
+div.merged .report-body #bodyContent .registry td .danger:hover{background:#fff0f0;border-color:#ffdadc}
+div.merged .report-body #bodyContent .registry td .dropShop{margin-right:-10px}
+div.merged .report-body dialog:has(#credentials){padding:26px;max-width:min(480px,calc(100vw - 28px))}
+div.merged .report-body #credentials{display:grid;gap:16px;margin-top:20px}
+div.merged .report-body #credentials label{display:grid;gap:8px;min-width:0}
+div.merged .report-body #credentials input{min-height:44px;width:100%;box-sizing:border-box}
+div.merged .report-body #compare .shareLine{padding:6px 8px;grid-template-columns:9px minmax(0,1fr) auto minmax(59px,auto);gap:8px}
+div.merged .report-body #compare .creditLine :is(span:nth-of-type(2),b){color:#0c7368}
+div.merged .report-body #compare .creditLine i{background:#148677!important}
+div.merged .report-body #compare .shareLine span:first-of-type{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:810px){
+ div.merged .report-body #bodyContent .registry :is(table,tbody,tr,td){display:block;width:100%!important;box-sizing:border-box;text-align:left}
+ div.merged .report-body #bodyContent .registry thead{display:none}
+ div.merged .report-body #bodyContent .registry tbody tr{position:relative;padding:17px var(--pad);border-top:var(--k-rule)}
+ div.merged .report-body #bodyContent .registry tbody tr td{border:0;padding:0;text-align:left}
+ div.merged .report-body #bodyContent .registry tbody tr td[data-label]{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:12px}
+ .registry td[data-label]::before{content:attr(data-label);font-size:13px;color:#48607a}
+ div.merged .report-body #bodyContent .registry tbody tr td:first-child{padding-right:74px}
+ div.merged .report-body #bodyContent .registry tbody tr td:last-child{position:absolute;top:18px;right:var(--pad);width:auto!important}
+ .registry .keyState{font-size:12px;padding:4px 7px}
+ .registry .keyCell{gap:6px}
+ .registry .storeIdentity{gap:8px}
+ div.merged .report-body #bodyContent .dc-history>div:first-child{flex:auto}
+ div.merged .report-body #bodyContent .dc-history .row{flex-direction:row}
+ div.merged .report-body #bodyContent .dataCenter .dc-fold{padding-inline:14px}
+ div.merged .report-body #bodyContent .registry h2 small{display:none}
+ div.merged .report-body #bodyContent .registry>.row{padding-block:16px;gap:8px}
+ div.merged .report-body #bodyContent .registry h2{font-size:16px}
+ div.merged .report-body #compare .expenseLeft .shareLine{grid-template-columns:9px 1fr auto}
+}
+
+@media(min-width:491px) and (max-width:810px){
+ div.merged .report-body #compare .expenseLeft .shareLine{grid-template-columns:9px minmax(0,1fr) auto minmax(59px,auto)}
+}
+@media(max-width:490px){
+ div.merged .report-body #compare .expenseLeft .shareLine{padding-inline:4px;gap:5px}
+}
+
+div.merged .report-body #credentials :is(label,input,small){margin:0}
+div.merged .report-body #credentials small{line-height:1.65;color:var(--k-muted)}
+div.merged .report-body #credentials #storeError:empty{display:none}
+
+/* Use the same selected state in the shell and embedded analytics. */
+:root body .merge-shell .merge-tabs,
+div.merged .report-body #bodyContent :is(.seg,.focusPeriods){
+  background:var(--k-tab);padding:4px;gap:3px;border-radius:13px;
+  border:1px solid #97b1cc42;box-shadow:inset 0 1px 2px #233f6610;
+}
+:root body .merge-shell .merge-tabs button[aria-pressed=true],
+div.merged .report-body #bodyContent :is(.seg,.focusPeriods) button:is(.active,.on,[aria-pressed=true]){
+  color:#104fbc;font-weight:650;border-radius:10px;background:white;
+  box-shadow:0 2px 5px #1d44671a,0 0 0 1px #9cb8d32b;
+}
+:is(div.merged .report-body #bodyContent,:root body .merge-shell) :is(button,input,select,summary,a):focus-visible{
+ outline:2px solid #206ce1;outline-offset:2px
+}
+:root body .merge-shell .content table th,div.merged .report-body #bodyContent table th{
+ padding:12px 14px;color:#34506f;font-size:13px;line-height:1.5;
+}
+:root body .merge-shell .content table td,div.merged .report-body #bodyContent table td{
+ line-height:1.55;font-variant-numeric:tabular-nums;
+}
+:root body .merge-shell .content table tbody tr:hover td,div.merged .report-body #bodyContent table tbody tr:hover td{background-color:#edf5ff}
+div.merged .report-body #bodyContent #compare .metricBand {
+ background:linear-gradient(110deg,#eff6ff,#f9fbff);
+ border:1px solid #dbe8f7;border-radius:14px;
+ padding:clamp(12px,1.4vw,21px);margin-block:14px 6px;
+}
+div.merged .report-body #bodyContent #compare .metric>span{color:#435d7b;font-weight:540;line-height:1.45}
+div.merged .report-body #bodyContent #compare .metric strong{letter-spacing:-.035em;font-weight:680;font-variant-numeric:tabular-nums;line-height:1.25}
+div.merged .report-body #bodyContent #compare .metric:first-child strong{color:#1358ce}
+div.merged .report-body #bodyContent #compare .vizGrid{column-gap:24px}
+div.merged .report-body #bodyContent #compare .vizBox{min-width:0;padding-block:18px}
+div.merged .report-body #bodyContent #compare .vizBox h3{font-size:16px;font-weight:650;color:#193453}
+div.merged .report-body #bodyContent :is(.dc-fold,.trace)>summary{font-weight:610;line-height:1.55}
+div.merged .report-body #bodyContent :is(.dc-fold,.trace)>summary:hover{color:#165aca}
+div.merged .report-body #bodyContent :is(.dc-import,.fxBoard,.registry) :is(input,select):not([type=checkbox],[type=radio]){min-height:40px;padding-inline:12px;border-radius:10px}
+@media(max-width:600px){
+ div.merged .report-body #bodyContent #compare .metricBand{margin-inline:10px;padding:12px 10px}
+ div.merged .report-body #bodyContent #compare .vizBox{padding-block:13px}
+ div.merged .report-body #bodyContent #compare .salesBand strong{font-size:clamp(15px,4vw,20px)}
+}
+
+/* Keep each layer flat. Only the surrounding chrome is translucent. */
+:is(div.merged,html[data-theme=light] .merge-shell){
+ --k-base:#fff;--k-rule:1px solid #e5eaf1;--k-head:#f6f8fb;--k-muted:#50617d;
+ --k-blue:#233f66;--k-shadow:none;--k-radius:11px;--k-tab:#eef2f7;--k-text:#162941;
+}
+div.merged .report-body #bodyContent :is(.panel,.trace,.dc-fold,.box){box-shadow:none;border-radius:10px;border:var(--k-rule)}
+div.merged .report-body #bodyContent #compare .salesPanel{border:none;border-radius:0;overflow:visible;background:none}
+div.merged .report-body #bodyContent #compare .salesPanel>header{padding:4px 0 10px;gap:12px;margin:0}
+div.merged .report-body #bodyContent #compare .salesPanel>header h2{color:#172642;font-weight:635;font-size:15px}
+div.merged .report-body #bodyContent #compare .metricBand{background:#f7f9fc;border:1px solid #e4eaf2;border-radius:9px;margin-block:0 10px;padding:16px}
+div.merged .report-body #bodyContent #compare .salesBand{margin-inline:0}
+div.merged .report-body #bodyContent #compare .metric>span{font-size:13px;color:#566782;line-height:1.35}
+div.merged .report-body #bodyContent #compare .metric strong{color:#182e4f;font-weight:620;letter-spacing:-.035em}
+div.merged .report-body #bodyContent #compare .metric strong.missing{color:#697790;font:500 15px var(--workbench-type)}
+div.merged .report-body #bodyContent #compare .metric small{font:11px ui-monospace,monospace;color:#60718c}
+div.merged .report-body #bodyContent #compare .vizGrid{gap:0 20px;padding:0 0 8px}
+div.merged .report-body #bodyContent #compare .vizGrid>.vizBox{border-bottom:1px solid #e7ecf2;padding:16px 0}
+div.merged .report-body #bodyContent #compare .vizBox h3{font-size:14px;letter-spacing:.005em;color:#192c49}
+div.merged .report-body #bodyContent #compare .vizBox h3 small{font-weight:450;color:#61708b}
+div.merged .report-body #bodyContent #compare .chart text{font-family:ui-monospace,Consolas,monospace;fill:#556885}
+div.merged .report-body #bodyContent #compare .chart .axis{stroke:#e6ebf2}
+div.merged .report-body #bodyContent #compare .chartHit[aria-pressed=true]{background:#337ef50b;color:#1557bd;font-weight:650}
+div.merged .report-body #bodyContent #compare .chartHit[aria-pressed=true]::before{content:"";position:absolute;left:50%;bottom:24px;height:5px;width:5px;border-radius:50%;background:#337ef5}
+div.merged .report-body #bodyContent #compare .chartHit:is(:hover,:focus-visible){background:#337ef519;box-shadow:none}
+div.merged .report-body #bodyContent :is(.seg,.focusPeriods){border:0;box-shadow:none;background:#edf1f6;border-radius:8px;padding:3px}
+div.merged .report-body #bodyContent :is(.seg,.focusPeriods) button{font-size:13px;padding:6px 10px;border-radius:6px}
+div.merged .report-body #bodyContent #compare .focusPeriods .periodKey[aria-pressed=true],
+div.merged .report-body #bodyContent .seg button:is(.active,.on,[aria-pressed=true]){background:white;color:#193659;box-shadow:0 1px 4px #23304220;border-radius:6px}
+div.merged .report-body #bodyContent :is(.select-trigger,input[type=search],select,.action,.chipAction){border-radius:8px;min-height:34px;font-size:13px;border-color:#dce3ed}
+div.merged .report-body #bodyContent #compare .salesMatrix{font-size:13px}
+div.merged .report-body #bodyContent #compare .salesMatrix :is(td,th):not(:first-child){text-align:right}
+div.merged .report-body #bodyContent #compare .salesMatrix :is(td,th):first-child{text-align:left}
+div.merged .report-body #bodyContent #compare .inspector{background:#f8fafc;padding:16px;border:1px solid #e7ecf2;border-radius:10px;grid-column:1/-1;align-self:start;margin:8px 0;min-width:0;color:#142641}
+#compare .inspector h3{font-size:14px;display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;gap:6px}
+#compare .inspector h3 span{font:600 12px ui-monospace,monospace;color:#125cc4;background:#e5efff;border-radius:16px;padding:4px 9px}
+#compare .inspector dl{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:20px}
+#compare .inspector dl>div{display:flex;justify-content:space-between;gap:6px;padding:11px 0;border-bottom:1px solid #e6ebf1;flex-wrap:wrap}
+#compare .inspector dt{color:#50617c;font-size:13px}
+#compare .inspector dd{margin:0;font:500 13px/1.5 Consolas,ui-monospace,monospace}
+#compare .inspector dl>div:nth-child(3) dd{color:#175fce;font-weight:700}
+#compare .inspector.hovered{background-color:#f0f6ff}
+@media(min-width:1170px){
+ div.merged .report-body #bodyContent #compare .salesPanel .vizGrid{grid-template-columns:repeat(2,minmax(0,1fr)) 220px}
+ div.merged .report-body #bodyContent #compare .salesPanel .inspector{grid-column:3;grid-row:1/3;position:sticky;top:10px}
+ #compare .inspector dl{display:block}
+}
+@media(max-width:740px){
+ #compare .inspector dl{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+ #compare .inspector dl>div{padding:7px 0}
+ div.merged .report-body #bodyContent #compare .salesBand{padding:12px}
+ div.merged .report-body #bodyContent #compare .salesPanel>header{gap:6px;flex-wrap:wrap}
+ div.merged .report-body #bodyContent #compare .salesPanel .focusPeriods{max-width:100%;overflow:auto;flex-wrap:nowrap}
+ div.merged .report-body #bodyContent #compare .salesPanel .periodKey{font-size:12px;padding:6px 8px}
+ div.merged .report-body #bodyContent #compare .salesPanel .inspector{grid-row:2}
+}
+
+div.merged .report-body #bodyContent #compare .salesPanel>header{display:flex;flex-wrap:wrap;align-items:center;min-height:0}
+div.merged .report-body #bodyContent #compare .salesPanel>header h2{margin:0;flex:none}
+div.merged .report-body #bodyContent #compare .salesPanel>header .summarydate{font-size:13px;color:#53637a;font-weight:450;line-height:1.5}
+div.merged .report-body #bodyContent #compare .salesPanel>header .focusPeriods{width:fit-content;max-width:100%;margin-left:auto}
+div.merged .report-body #bodyContent #compare .salesPanel .vizGrid .vizBox h3{margin-block:0 8px}
+div.merged .report-body #bodyContent #compare .salesPanel .vizGrid .vizBox.full{grid-column:1/-1}
+div.merged .report-body #bodyContent #compare .salesPanel .metric:first-child strong:not(.missing){color:#213a60}
+@media(min-width:1170px){div.merged .report-body #bodyContent #compare .salesPanel .vizGrid .vizBox.full{grid-column:1/3}}
+@media(max-width:740px){
+ div.merged .report-body #bodyContent #compare .salesPanel>header .focusPeriods{width:100%;margin:3px 0 0}
+ div.merged .report-body #bodyContent #compare .salesPanel>header .focusPeriods button{flex:1 0 auto}
+}
+
+/* Distribute extra inline space across actual columns, retaining intrinsic minimums. */
+div.merged .report-body #bodyContent :is(.scroll,.hscroll,.traceBody,[role=tabpanel]),
+:root body .app-shell.merge-shell .content .table-scroll {
+  box-sizing:border-box;min-width:0;max-width:100%;width:100%;
+}
+div.merged .report-body #bodyContent :is(.scroll,.hscroll),
+:root body .app-shell.merge-shell .content .table-scroll {overflow-x:auto;overscroll-behavior-inline:contain}
+div.merged .report-body #bodyContent :is(.scroll,.hscroll) > table,
+div.merged .report-body #modal .scroll > table,
+:root body .app-shell.merge-shell .content .table-scroll > table{
+  width:100%;min-width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;
+}
+div.merged .report-body #bodyContent #compare .salesMatrix :is(td,th){
+  min-width:112px;white-space:nowrap;padding:10px 14px;
+}
+div.merged .report-body #bodyContent #compare .salesMatrix :is(td,th):first-child{min-width:145px}
+div.merged .report-body #bodyContent #compare .salesMatrix td:has([aria-pressed=true]){background:#eff6ff}
+div.merged .report-body #bodyContent #compare .chart .rateAxis{fill:#476899}
+:root body .app-shell.merge-shell .content .sales-trend-plot{--chart-recent:#688dbf;--chart-comparison:#abcde5}
+:root body .app-shell.merge-shell .content .cluster-row .bar-bg span{background:linear-gradient(90deg,#759ac9,#c7e0f0)}
+:root body .app-shell.merge-shell .content .ads-bars span{background:linear-gradient(#c7e0f0,#759ac9)}
+:root body .app-shell.merge-shell .finance-lines,div.merged .report-body #bodyContent .dc-metrics>div{border-left:0}
+
+/* Shared dimensions for the workspace and the embedded reports. */
+:root{--control-size:34px;--segment-size:calc(var(--control-size) - 6px);--control-radius:9px}
+:root body .app-shell.merge-shell .main :is(.merge-tabs,.scope-switch),
+div.merged .report-body #bodyContent :is(.seg,.focusPeriods,.traceTabs){
+ box-sizing:border-box;padding:3px!important;gap:2px;border:0!important;background:#eff3f8;border-radius:var(--control-radius)!important;min-height:var(--control-size);align-items:center
+}
+:root body .app-shell.merge-shell .main :is(.merge-tabs,.scope-switch)>button,
+div.merged .report-body #bodyContent :is(.seg,.focusPeriods,.traceTabs)>button{
+ box-sizing:border-box;height:var(--segment-size)!important;min-height:var(--segment-size)!important;padding:0 11px!important;font-size:13px!important;line-height:1.3;border-radius:6px!important;white-space:nowrap
+}
+div.merged .report-body #bodyContent #compare .rangeChip{box-sizing:border-box;min-height:var(--control-size);border-radius:var(--control-radius);background:#f7f9fc;border-color:#d9e2ed;overflow:hidden}
+div.merged .report-body #bodyContent #compare .rangeChip:has([aria-pressed=true]){background:#e7eff8;border-color:#a5bdd8}
+div.merged .report-body #bodyContent #compare .rangeChip button{font-size:13px;color:#38577e}
+:root body .app-shell.merge-shell .main :is(.heading-actions,.stock-section,.dashboard-filters) :is(.button,.filter-select,.work-filter-trigger),
+div.merged .report-body #bodyContent #compare .toolbar>button{box-sizing:border-box;min-height:var(--control-size)!important;height:var(--control-size)!important;padding-block:0!important;border-radius:var(--control-radius)!important;font-size:13px}
+
+div.merged .report-body #bodyContent #compare #stockMode{margin:2px 0 12px}
+div.merged .report-body #bodyContent #compare .emptyLive{padding:24px 6px}
+@media(max-width:530px){
+ :root body .app-shell.merge-shell .main .merge-tabs:has(button:nth-child(5)){flex-wrap:wrap;height:auto!important;max-height:none}
+ :root body .app-shell.merge-shell .main .merge-tabs:has(button:nth-child(5)) button{flex:1 0 auto}
+}
+
+/* One control size for the light workbench, including local management surfaces. */
+:root,:host{--field-fill:#f8fafd;--field-edge:#d6e0ec;--field-ink:#354c69;--control-size:34px;--control-radius:9px}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface{
+ display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0!important;
+ background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important
+}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface:before,
+:root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface:after{content:none!important}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.work-filter-trigger,.filter-period,.button,.search,.sku-category-search,.table-controls>input,.workspace-login input),
+div.merged .report-body #bodyContent :is(.registry,.admin-head,main[data-page="2"],main[data-page="3"],main[data-page="4"],main[data-page="12"]) :is(select,button:not(.orderBy),input:not([type=checkbox],[type=radio],[type=file])),
+div.merged .report-body dialog :is(.credential input,.credential button,.row button){
+ box-sizing:border-box!important;height:var(--control-size)!important;min-height:var(--control-size)!important;
+ border-radius:var(--control-radius)!important;font-size:13px!important;line-height:1.35!important;font-weight:520;
+ padding:0 12px!important;box-shadow:none!important;white-space:nowrap
+}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.work-filter-trigger,.filter-period,.button:not(.primary,.danger),.search,.sku-category-search,.table-controls>input,.workspace-login input),
+div.merged .report-body #bodyContent :is(.registry,.admin-head,main[data-page="2"],main[data-page="3"],main[data-page="4"],main[data-page="12"]) :is(select,button:not(.orderBy,.primary,.danger,.remove,[role=tab]),input:not([type=checkbox],[type=radio],[type=file])){
+ background:var(--field-fill)!important;border:1px solid var(--field-edge)!important;color:var(--field-ink)!important
+}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .button.primary,div.merged .report-body #bodyContent .registry .primary,div.merged .report-body dialog .credential .primary{
+ background:#41689c!important;color:white!important;border:1px solid transparent!important
+}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .button.primary:enabled:hover{background:#345882!important}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.button,.filter-period):disabled{opacity:.58}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.search,.sku-category-search){
+ position:relative;display:flex!important;align-items:center;gap:9px;min-width:0;max-width:100%;flex:0 1 305px
+}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.search,.sku-category-search)>svg{
+ position:static!important;flex:none;transform:none!important;margin:0!important;color:#687e99
+}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.search,.sku-category-search)>input{
+ padding:0!important;margin:0!important;background:transparent!important;border:none!important;box-shadow:none!important;
+ height:100%!important;min-height:0!important;min-width:0;flex:1;font-size:13px!important;color:#263d5b
+}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .work-filter-surface input::placeholder{color:#687b95!important;opacity:1!important}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.sku-category-search,.search):focus-within{outline:2px solid #87add9;outline-offset:1px}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.price-bulk-actions,.sku-category-actions,.selection-toolbar,.target-toolbar){gap:8px;align-items:center;flex-wrap:wrap}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.price-bulk-bar,.price-panel,.sku-category-panel,.stock-panel){box-shadow:none!important;border:1px solid #e0e7f0!important;border-radius:12px!important}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .price-bulk-bar{padding:14px 18px!important;margin:4px 0 20px}
+:root[data-theme=light] body .app-shell.merge-shell .main .content :is(.price-bulk-bar h3,.price-shop-heading,.sku-category-heading h2){font-size:16px;font-weight:620}
+.merge-shell .workspace-login{display:grid;gap:18px;width:min(390px,100%);margin:6vh auto;padding:26px!important}
+.workspace-login label{display:grid;gap:8px}.workspace-login [role=alert]{color:#ac3b27}
+.cost-reference{display:grid;grid-template-columns:max-content 1fr;gap:14px 30px;font-size:14px;line-height:1.6;margin:18px 0 6px}
+.cost-reference dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cost-reference dt{color:#516684}
+
+:root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary{box-shadow:none!important;border-radius:12px!important;padding:16px 18px!important;border:1px solid #e0e7f0}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary :is(input,button[type=submit]){
+ height:var(--control-size)!important;min-height:var(--control-size)!important;padding:0 12px!important;font-size:13px!important;border-radius:var(--control-radius)!important;box-shadow:none!important
+}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary input{background:var(--field-fill);border:1px solid var(--field-edge)}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary button[type=submit]{background:#41689c!important;color:white}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary button:disabled{opacity:.58}
+:root[data-theme=light] body .app-shell.merge-shell .main .content .price-alert-summary h3{font-size:16px;font-weight:620}

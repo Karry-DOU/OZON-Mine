@@ -1,0 +1,113 @@
+/* Local target settings are deliberately separate from the Ozon submission bar. */
+.panel.price-bulk-bar {position:relative;top:auto}
+.price-panel .selection-toolbar {gap:10px 14px}
+.price-panel .target-toolbar {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;
+  margin-inline-start:auto;gap:10px;max-width:100%;
+}
+.price-panel .target-toolbar .button {
+  box-sizing:border-box;min-height:42px;height:42px;padding:0 15px;border-radius:11px;
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;
+}
+.price-panel .target-toolbar .primary {min-width:152px;font-variant-numeric:tabular-nums}
+.price-panel .target-receipt {font-size:14px;min-width:7em}
+.price-panel .price-input {display:flex;align-items:center;gap:5px}
+.price-panel .price-input .text-button {width:42px;flex:none;margin:0;padding:0;text-align:center;font-size:14px}
+.price-panel .target-amount {
+  box-sizing:border-box;display:flex;align-items:center;gap:6px;width:133px;height:40px;
+  background:var(--data-surface,#222d3d);border:1px solid var(--line);border-radius:11px;
+  padding:0 7px;font:inherit;font-size:15px;line-height:20px;font-variant-numeric:tabular-nums;
+}
+.price-panel .target-amount[data-dirty=true] {border-color:var(--accent)}
+.price-panel .target-amount:focus-within {outline:none;box-shadow:none;border-color:var(--accent)}
+.price-panel .target-amount:has([aria-invalid=true]) {border-color:var(--negative)}
+body .price-panel .target-price-editor .target-amount input[inputmode=decimal] {
+  flex:1 1 0;width:0;min-width:0;padding:0;margin:0;min-height:0;height:100%;
+  font:inherit;font-variant-numeric:tabular-nums;text-align:right;color:inherit;
+  background:transparent;border:0;border-radius:0;box-shadow:none;outline:none;
+  transform:none;translate:none;scale:none;transition:none;
+}
+.target-currency {flex:none;color:var(--muted);font-size:14px;font-weight:550;letter-spacing:.02em;line-height:20px}
+.price-panel .table-scroll tbody tr {height:88px}
+.price-panel>.table-scroll :is(th,td):nth-child(8) {padding-inline:8px;width:196px;max-width:196px;vertical-align:middle}
+.price-panel>.table-scroll td:has(.target-price-editor) {padding-block:2px}
+.price-panel .target-price-editor:has(.target-setting-error) {padding-top:24px}
+.price-panel .target-setting-error {margin-top:4px;line-height:20px;overflow-wrap:anywhere}
+.price-panel>.table-scroll :is(th,td):nth-child(9) {min-width:158px}
+.price-panel td.required-sale {position:relative;vertical-align:middle;padding-block:0;padding-inline-end:18px}
+.price-panel .required-sale .price-required {display:block;line-height:20px;font-size:15px;font-weight:600}
+.price-panel .required-sale .price-direction {
+  position:absolute;right:18px;top:calc(50% + 12px);
+  margin:0;padding:0;line-height:19px;white-space:nowrap;
+}
+body td :is(.price-required,.price-direction).target-up {color:var(--positive)}
+body td :is(.price-required,.price-direction).target-down {color:var(--negative)}
+.price-panel .table-scroll :is(th,td):nth-child(10) {min-width:178px}
+.price-panel .table-scroll :is(th,td):nth-child(11) {min-width:142px}
+.manufacturer-reference {
+  position:fixed;z-index:1200;pointer-events:none;max-width:calc(100vw - 16px);
+  padding:9px 13px;border:1px solid var(--line);border-radius:12px;
+  background:var(--data-surface,#222d3d);color:var(--ink);font-size:14px;line-height:21px;
+  box-shadow:0 6px 22px rgb(25 55 84 / .15),0 1px 4px rgb(25 55 84 / .08);
+}
+.fee-dialog .modal-head>button.fee-close {
+  display:grid;place-items:center;box-sizing:border-box;flex:0 0 40px;
+  padding:0;width:40px;height:40px;border-radius:50%;line-height:0;transform:none;
+}
+.fee-close>svg {display:block;width:20px;height:20px;margin:0;transform:none}
+
+/* The handle is a sibling so the glass clipping mask can't cut it off. */
+.app-shell {--rail-edge:272px}
+.app-shell .brand-icon {flex:0 0 44px;padding:0}
+.rail-toggle {
+  position:fixed;z-index:5;top:65px;left:calc(var(--rail-edge) - 15px);
+  display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:50%;
+  color:var(--ink);background:var(--data-surface,#243046);border:1px solid var(--line);
+  box-shadow:0 2px 7px rgb(25 63 101 / .15);
+}
+.rail-toggle:hover {color:var(--accent);border-color:var(--accent)}
+.rail-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
+@media(max-width:1250px){.app-shell {--rail-edge:232px}}
+@media(min-width:851px){
+  .app-shell[data-compact-nav=true] {--rail-edge:90px}
+  [data-compact-nav=true] .main {margin-left:var(--rail-edge)}
+  [data-compact-nav=true] .sidebar {left:10px;width:80px;padding-inline:10px}
+  [data-compact-nav=true] .sidebar nav {scrollbar-gutter:stable both-edges;margin-inline:-5px;align-items:center}
+  [data-compact-nav=true] .sidebar .brand {padding:0;justify-content:center;margin-bottom:22px}
+  [data-compact-nav=true] .sidebar :is(.brand>div,.workspace,.nav-label,.nav-title,.nav-count,.profile>div,.profile>span,.appearance-controls span,.appearance-controls small) {display:none}
+  [data-compact-nav=true] .sidebar nav button,
+  [data-compact-nav=true] .sidebar :is(.appearance-switch,.theme-switch,.profile) {width:100%;justify-content:center;padding-inline:0;gap:0;margin:0}
+  [data-compact-nav=true] .sidebar nav button {max-width:44px;min-height:44px;height:44px;padding:0}
+  [data-compact-nav=true] .appearance-controls {flex-direction:column}
+  [data-compact-nav=true] .sidebar .profile {min-height:42px}
+  [data-compact-nav=true] .sidebar .profile svg {margin:0}
+}
+@media(max-width:850px){
+  .app-shell {position:relative}
+  .app-shell .sidebar .brand {padding-right:150px}
+  .app-shell .sidebar .sidebar-bottom {right:52px}
+  .rail-toggle {position:absolute;left:auto;right:29px;top:23px}
+  .rail-toggle[aria-expanded=true] svg {transform:rotate(-90deg)}
+  .rail-toggle[aria-expanded=false] svg {transform:rotate(90deg)}
+  [data-compact-nav=true] .sidebar nav,[data-compact-nav=true] .brand>div {display:none}
+  [data-compact-nav=true] .sidebar {padding-bottom:16px}
+}
+@media(max-width:480px){
+  .app-shell .sidebar .brand>div {font-size:17px}
+  .app-shell .sidebar .brand>div>span {display:none}
+  .price-panel .target-toolbar {display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}
+  .price-panel .target-toolbar .button {padding:0 5px;font-size:14px}
+  .price-panel .target-toolbar .primary {grid-column:1/-1}
+}
+.prices-unified .price-unified-head,.prices-unified .price-sync-list>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.prices-unified .price-unified-head h2{margin:0 0 5px;font-size:18px}
+.prices-unified .price-unified-head span[role=status],.prices-unified .price-sync-list{font-size:13px;color:var(--muted,#64748b)}
+.prices-unified .price-unified-head .sync-caption{display:flex;gap:8px;align-items:center}
+.prices-unified .price-sync-list{margin:10px 0 16px}
+.prices-unified .price-sync-list summary{cursor:pointer;width:fit-content}
+.prices-unified .price-sync-list>div{padding:8px 0;border-bottom:1px solid #8396ac33}
+.prices-unified .price-category-toolbar{margin:0;gap:10px;align-items:center}
+.prices-unified input[type=search]{flex:1 1 190px;min-width:0;padding:0 12px;height:40px;border:1px solid #8197b555;background:transparent;color:inherit;border-radius:10px;font-size:14px}
+.price-panel td .price-store-name{display:block;color:var(--muted,#66778c);font-weight:600;font-size:12px;margin-bottom:4px}
+
+body .price-panel .target-price-editor .target-amount input[inputmode=decimal]:focus {outline:none!important;box-shadow:none!important;border:0;background:transparent}

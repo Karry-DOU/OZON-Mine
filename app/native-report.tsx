@@ -1,0 +1,72 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import type {Choice,Context} from './workbench-scope';
+import {operations,monitorViews} from './operations-merge';
+type Manifest=Record<string,string>;
+let assets:Promise<Manifest>|undefined;
+function loadAssets(){
+ return assets??=fetch('/native-report.manifest.json',{cache:'no-store'}).then(async r=>{
+   if(!r.ok)throw Error('无法读取报表资源清单');
+   return r.json() as Promise<Manifest>;
+ }).catch(e=>{assets=undefined;throw e});
+}
+function url(name:string,manifest:Manifest){
+ const version=manifest[name];
+ if(!version)throw Error('缺少报表资源 '+name);
+ return '/'+name+'?v='+version;
+}
+let script:Promise<void>|undefined;
+function loadRenderer(manifest:Manifest){
+ const src=url('native-report.js',manifest);
+ return script??=new Promise<void>((resolve,reject)=>{
+  const s=document.createElement('script');
+  s.src=src;s.onload=()=>resolve();s.onerror=()=>{script=undefined;s.remove();reject(Error('图表组件加载失败'))};
+  document.head.appendChild(s)
+ });
+}
+function stylesheet(root:ShadowRoot,href:string){
+ return new Promise<void>((resolve,reject)=>{
+   const link=document.createElement('link');link.rel='stylesheet';link.href=href;
+   link.onload=()=>resolve();link.onerror=()=>reject(Error('图表样式加载失败'));root.append(link)
+ });
+}
+type Props={ctx:Context;choice:Choice;tab:string;reload:()=>void;go:(tab:string)=>void;registry:()=>void};
+export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
+ const host=useRef<HTMLDivElement>(null);
+ const latest=useRef({ctx,go,reload,registry,tab});
+ latest.current={ctx,go,reload,registry,tab};
+ const [engine,setEngine]=useState<any>(),[error,setError]=useState('');
+ useEffect(()=>{
+  const node=host.current!,root=node.shadowRoot||node.attachShadow({mode:'open'});
+  const ac=new AbortController();
+  const shell=document.createElement('div');shell.className='merged';shell.lang='zh';
+  const body=document.createElement('div');body.className='report-body';
+  body.innerHTML='<div class="content"><div id="bodyContent"><span id="period" hidden></span><div id="filters" hidden></div><main id="main"></main></div></div><dialog id="picker"></dialog><dialog id="modal"><button type="button" id="close" aria-label="关闭">×</button><section id="inside"></section></dialog>';
+  shell.appendChild(body);root.replaceChildren(shell);
+  const request=async(path:string,opts:RequestInit)=>{
+   const [name,query='']=path.split('?');
+   const r=await fetch('/api/report?path='+encodeURIComponent(name)+'&'+query,{...opts,signal:ac.signal,cache:'no-store'});
+   if(r.status===401){latest.current.reload();throw Error('请重新登录')}
+   return r
+  };
+  loadAssets().then(async manifest=>{
+   if(ac.signal.aborted)return;
+   const styles=['native-report.css','unified.css','report-layout.css'].map(name=>stylesheet(root,url(name,manifest)));
+   await Promise.all([loadRenderer(manifest),...styles]);
+   const {tab,ctx}=latest.current;
+   if(ac.signal.aborted)return;
+   const upload=tab==='dataCenter'?sessionStorage.getItem('report-import'):null;
+   if(upload)sessionStorage.removeItem('report-import');
+   const runtime=(window as any).createReportView(root,ctx,request,(index:number,period:any)=>{
+    if(index===-2&&monitorViews.includes(period)){latest.current.go(period);return}
+    if(index===3)sessionStorage.setItem('report-import',JSON.stringify(period?{start:period.start,end:period.end}:{}));
+    const dest=Object.keys(operations).find(name=>operations[name]===(index===3?2:index));
+    if(dest)latest.current.go(dest)
+   },()=>latest.current.reload(),()=>latest.current.registry(),ac.signal,upload?JSON.parse(upload):null);
+   setEngine(runtime)
+  }).catch(e=>{if(!ac.signal.aborted)setError(e.message)});
+  return ()=>{ac.abort();root.replaceChildren()}
+ },[]);
+ useEffect(()=>{if(engine)engine.update(tab==="sample"?-1:operations[tab],monitorViews.includes(tab),choice,ctx)},[engine,choice,tab,ctx]);
+ return <>{error&&<div role="alert">{error}</div>}<div className="native-report" ref={host}/></>
+}

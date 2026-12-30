@@ -1,0 +1,55 @@
+.delivery-settings{display:grid;gap:14px;padding:18px;min-width:0;color:#243e62;font-size:14px}
+.delivery-settings .delivery-list{overflow:auto;max-height:32vh;border:1px solid #dde6f1;border-radius:12px}
+.delivery-settings .delivery-list button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:auto;text-align:left;background:white;color:inherit;border:none;border-bottom:1px solid #edf1f7;padding:11px 14px;border-radius:0;font-size:14px}
+.delivery-list button span:first-child{overflow-wrap:anywhere}
+.delivery-list button span:last-child{white-space:nowrap}
+.delivery-settings small{display:block;color:#506784;font-size:13px;margin-top:4px;line-height:1.5}
+.delivery-settings .delivery-list button:hover{background:#f5f8fc}
+.delivery-settings .delivery-list button[aria-pressed=true]{background:#e6f0ff;color:#174f9e}
+.delivery-settings form{display:grid;gap:10px;justify-items:start}
+.delivery-settings form label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.delivery-settings input{border:1px solid #ccd9eb;border-radius:18px;height:36px;padding:0 14px;width:100%;min-width:0;box-sizing:border-box}
+.delivery-settings label input{width:125px}
+.delivery-settings [role=alert]{color:#b13827}
+.delivery-settings .delivery-list p{padding:12px}
+
+
+
+:root body .strategy-panel .delivery-settings :is(input,.button){height:36px;min-height:36px;border-radius:18px;padding:0 14px;font-size:13px}
+:root body .strategy-panel .delivery-settings label input{width:125px}
+:root body .strategy-panel .delivery-settings .delivery-list button{cursor:pointer}
+
+
+
+:root[data-theme=light] body .app-shell .strategy-page.strategy-panel{
+  width:100%;max-width:1080px;margin:0 auto;min-width:0;color:#213957;
+  &>.modal-actions{display:flex;gap:10px;flex-wrap:wrap;padding:14px 0;margin:0}
+  &>.modal-actions{border-top:1px solid #e0e9f3;justify-content:flex-end}
+  & .strategy-body{padding:18px 0;min-height:0}
+  & .strategy-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  & .strategy-heading h3,& .form-section-title{margin:0;font-size:15px;font-weight:600;line-height:1.5;color:#253c5d}
+  & .form-section-title{margin:18px 0 12px;padding-top:16px;border-top:1px solid #e0e9f3}
+  & .form-section-title small{font-weight:400;font-size:13px;color:#546986}
+  & :is(.form-grid,.rule-fields){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;margin:0}
+  & :is(.form-grid,.rule-fields) label:not(.checkbox){display:grid;gap:6px;font-size:13px;min-width:0;color:#425978}
+  & .full{grid-column:1/-1}
+  & .strategy-body :is(.work-filter-trigger,input:not([type=checkbox]),.button),&>.modal-actions .button{
+    box-sizing:border-box;min-height:36px;height:36px;line-height:1.45;font-size:13px;border-radius:99px;padding:0 14px;box-shadow:none
+  }
+  & .strategy-body :is(.work-filter-trigger,.form-grid input:not([type=checkbox]),.rule-fields input){
+    width:100%;min-width:0;background:#fff;border:1px solid #cfdded;color:#274363;justify-content:space-between
+  }
+  & .strategy-body .form-grid input[readonly]{background:#f1f5fb;color:#506481}
+  & .strategy-body>.work-filter-trigger{width:auto;max-width:100%}
+  & :is(.strategy-heading>.button,.modal-actions .button:not(.primary)){background:#edf4ff;color:#285489;border:1px solid #ccdcf2}
+  & .button.primary{background:#345f9e;color:white}
+  & .button:not(:disabled):hover{filter:brightness(.96)}
+  & .strategy-body .checkbox{font-size:13px;line-height:1.6;margin:0;gap:8px}
+  & .strategy-body .muted-text,& .strategy-help{font-size:13px;line-height:1.6;color:#526882;margin:8px 0 0}
+  & .strategy-help summary{cursor:pointer;color:#2d5e9c;width:fit-content}
+  & .strategy-body .cluster-rule{padding:14px;background:#f5f8fc;border-radius:14px;margin-bottom:12px}
+  @media(max-width:810px){& .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:550px){& .form-grid,& .rule-fields{grid-template-columns:minmax(0,1fr)} & .strategy-body{padding:14px 0}}
+}
+
+.period-readout{display:inline-flex;align-items:center;gap:6px;color:#40597a;font-size:13px;white-space:nowrap}

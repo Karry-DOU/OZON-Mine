@@ -1,0 +1,65 @@
+.issue-fold {display:inline-block;vertical-align:top;max-width:100%;margin:0 8px 12px 0;align-self:flex-start}
+.issue-fold[open]{display:block;width:100%;margin-right:0}
+.issue-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;width:fit-content;border-radius:18px;padding:7px 12px;min-height:36px;background:#fff1dc;color:#914409;font-size:14px;font-weight:600}
+.issue-fold>summary::-webkit-details-marker{display:none}
+.issue-fold>summary:is(:hover,:focus-visible),.issue-fold[open]>summary{background:#ffe4be}
+.issue-body{margin-top:8px;overflow-wrap:anywhere}
+.issue-body .notice{margin:0;flex-wrap:wrap}
+.issue-body .notice>div{min-width:0;flex:1}
+@media(max-width:850px){
+  :root .app-shell .sidebar{padding:10px 12px;min-width:0;max-width:100%;height:auto}
+  :root .app-shell .sidebar nav{display:flex;flex-flow:row nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:thin;gap:6px;padding:4px 2px;margin-top:6px;max-width:100%}
+  :root .app-shell .sidebar nav button{flex:0 0 auto;width:auto;white-space:nowrap;min-height:42px;padding:8px 12px}
+  .app-shell :is(.main,.content,.panel,.charts>*,.work-filter-surface,.table-scroll,.metric-slot){min-width:0;max-width:100%}
+  .app-shell .table-scroll{overflow-x:auto;overscroll-behavior-x:contain}
+}
+@media(max-width:620px){
+  :root .app-shell .content{padding:12px}
+  :root .app-shell .page-heading{padding:12px 14px;gap:10px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
+  .app-shell .page-title{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  :root .app-shell .page-title h1{font-size:23px}
+  .app-shell .heading-actions{display:flex;width:100%;gap:8px}
+  .app-shell .heading-actions .button{flex:1;min-height:42px}
+  :root .app-shell .filterbar{display:flex;flex-wrap:wrap;gap:10px;padding:12px}
+  :root .app-shell .filterbar>label{flex:1 1 44%;min-width:0;max-width:100%}
+  .app-shell :is(.filterbar,.table-controls,.modal) :is(input,select){min-width:0;max-width:100%;font-size:16px}
+  .app-shell :is(.panel-head,.table-controls,.table-foot,.modal-actions,footer){flex-wrap:wrap;gap:8px}
+  :root .app-shell .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  :root .app-shell .metrics .metric-face{padding:12px}
+  :root .app-shell .metrics .metric-face strong{font-size:clamp(20px,6vw,28px);overflow-wrap:anywhere}
+  .app-shell .modal{max-height:92dvh;overflow:auto;padding:16px}
+  .issue-fold>summary{min-height:42px}
+}
+@media(max-width:620px){
+  :root .app-shell .dashboard-filters>.filter-period{flex:1 0 100%;flex-flow:row nowrap;justify-content:center;gap:6px;min-height:42px;padding:8px}
+  :root .app-shell .dashboard-filters>.text-button{margin-left:auto;min-height:40px}
+  :root .app-shell .dashboard-filters>label{flex:1 1 100%;justify-content:flex-start}
+  :root .app-shell .dashboard-filters>label>:last-child{flex:1;min-width:0}
+}
+
+@media(max-width:620px){
+ :root .app-shell .content{padding:10px}
+ :root .app-shell .sidebar{padding:6px 10px}
+ :root .app-shell .brand-icon{width:34px;height:34px;min-width:34px;flex:0 0 34px;border-radius:11px}
+ :root .app-shell .sidebar nav{margin:2px 0 0;padding:2px 0}
+ :root .app-shell .sidebar nav button{min-height:40px;padding:7px 10px}
+ :root .app-shell .page-heading{padding:10px 12px;gap:8px;margin-bottom:10px}
+ :root .app-shell .page-title{width:100%;flex-direction:row;justify-content:space-between;align-items:center;gap:6px}
+ :root .app-shell .page-title h1{font-size:21px}
+ :root .app-shell .dashboard-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;margin-bottom:10px;align-items:start}
+ :root .app-shell .dashboard-filters>.scope-switch{grid-column:1/-1;width:100%}
+ :root .app-shell .dashboard-filters>label{display:block;width:100%;min-width:0}
+ :root .app-shell .dashboard-filters>label>span:first-child{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ :root .app-shell .dashboard-filters :is(.sku-category-filter,.work-filter-trigger){min-width:0;width:100%;max-width:100%;margin:0}
+ :root .app-shell .dashboard-filters .sku-category-filter{flex-direction:column}
+ :root .app-shell .dashboard-filters .work-filter-trigger{height:40px;justify-content:space-between;padding-inline:10px}
+ :root .app-shell .dashboard-filters>.filter-period{grid-column:1/-1;grid-row:4;width:100%;min-height:40px}
+ :root .app-shell .dashboard-filters>.text-button{width:100%;justify-content:center;margin:0}
+ :root .app-shell .dashboard-filters:has(>label:only-of-type)>.filter-period{grid-row:3;grid-column:1;gap:4px;font-size:14px;padding:6px 2px}
+ :root .app-shell .dashboard-filters:has(>label:only-of-type)>.filter-period svg{display:none}
+ :root .app-shell .metrics{gap:8px;margin-bottom:10px}
+ :root .app-shell .metrics .metric-face{padding:10px;min-height:0}
+ :root .app-shell :is(.panel-head,.table-controls){padding:12px;gap:8px}
+ :root .app-shell .table-scroll :is(th,td){padding-block:10px}
+ .issue-fold{margin-bottom:8px}
+}

@@ -1,0 +1,45 @@
+html body {
+  font-family: var(--workbench-type);
+  font-size: 1rem;
+  font-weight: 440;
+  font-optical-sizing: auto;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.55;
+}
+body :where(button, input, select, textarea, svg text) {font-family: var(--workbench-type)}
+body :where(input, time, output, table, svg text) {font-variant-numeric: lining-nums tabular-nums}
+
+body .page-title h1, body .access-log-heading h1 {
+  font-size: clamp(1.75rem,1.38rem + 1.1vw,2.375rem);
+  font-weight: 680;
+  letter-spacing: -.035em;
+  line-height: 1.24;
+}
+body :is(.panel-head,.section-title,.modal-head) h2 {
+  font-size: clamp(1.125rem,1.035rem + .3vw,1.375rem);
+  font-weight: 640;
+  letter-spacing: -.022em;
+  line-height: 1.4;
+}
+body .metrics strong {
+  font-size: clamp(2.05rem,1.6rem + 1.55vw,3.15rem);
+  font-weight: 630;
+  letter-spacing: -.042em;
+  line-height: 1.12;
+}
+body .metrics .metric-face>span {font-size: .9375rem; font-weight: 570}
+body .metrics strong small {font-size: .9375rem; font-weight: 530; letter-spacing: normal}
+body .metrics p, body :is(.panel-head,.section-title)>div>p {font-size: .875rem; line-height: 1.55}
+body table {font-size: .9375rem; line-height: 1.48}
+body .table-scroll thead th, body .access-log-table thead th {font-size: .875rem; font-weight: 620; letter-spacing: .005em}
+body table td small, body table th small {font-size: .8125rem; line-height: 1.5; font-weight: 450}
+body :is(.badge,.count) {font-size: .8125rem; font-weight: 570}
+body :is(td,th).num, body input[type=number], body .num input[inputmode=decimal] {text-align: right}
+body :is(td,th).num {font-variant-numeric: lining-nums tabular-nums}
+body .num :is(.price-input,.target-setting-actions) {justify-content: flex-end}
+.sales-trend-plot svg text {font-size: 12px}
+
+@media (max-width: 600px) {
+  body .metrics strong {font-size: clamp(1.75rem,7.6vw,2.25rem)}
+  body .metrics .metric-face>span, body .metrics strong small {font-size: .875rem}
+}

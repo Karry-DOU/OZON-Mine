@@ -1,0 +1,139 @@
+import {env} from 'cloudflare:workers';
+const db=()=>env.DB!;
+const root='ledger:v1:';
+const head=root+'active';
+const bindings=()=>env as unknown as {SYNC_VERIFY_KEY?:string;LEDGER_OWNER_EMAIL?:string;LEDGER_SYNC_EMAIL?:string;LEDGER_ADMIN_EMAIL?:string};
+export function isOwner(email:string){
+ const owner=import.meta.env.DEV?'seedy@sites.test':bindings().LEDGER_OWNER_EMAIL;
+ return !!owner && owner.trim().toLowerCase()===email.trim().toLowerCase();
+}
+export function canReadLedger(email:string){
+ const operator=import.meta.env.DEV?'operator@sites.test':bindings().LEDGER_SYNC_EMAIL;
+ return isOwner(email)|| (!!operator && operator.trim().toLowerCase()===email.trim().toLowerCase());
+}
+const queueKey='python:manual-sync';
+export async function pendingSync(){
+ return (await db().prepare('SELECT value FROM monitor_state WHERE key=?').bind(queueKey).first<{value:string}>())?.value??null;
+}
+export async function requestSync(){
+ const now=new Date().toISOString();
+ await db().prepare('INSERT OR IGNORE INTO monitor_state(key,value,updated_at) VALUES(?,?,?)').bind(queueKey,now,now).run();
+ return pendingSync();
+}
+async function active(){
+ return (await db().prepare('SELECT value FROM monitor_state WHERE key=?').bind(head).first<{value:string}>())?.value||null;
+}
+async function read(id:string,k:string) {
+ const row=await db().prepare('SELECT value FROM monitor_state WHERE key=?').bind(root+id+':'+k).first<{value:string}>();
+ if(!row)throw Error('该范围还没有同步数据');
+ const bytes=Uint8Array.from(atob(row.value),c=>c.charCodeAt(0));
+ return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json() as any;
+}
+export async function ledger(){
+ const id=await active();
+ if(!id)throw Error('正在等待首批账本同步');
+ const meta=await read(id,'meta');
+ return {meta,id};
+}
+export async function ingest(req:Request){
+ const reply=(v:any,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
+ const deny=()=>reply({ok:false},403);
+ const pub=bindings().SYNC_VERIFY_KEY;
+ if(!pub||req.headers.has('origin')||req.headers.has('oai-authenticated-user-id')||req.headers.get('content-type')!=='application/json')return deny();
+ const ts=req.headers.get('X-Sync-Time')||'';
+ if(!/^\d{10}$/.test(ts)||Math.abs(Date.now()/1000-Number(ts))>300||Number(req.headers.get('content-length')||Infinity)>1800000)return deny();
+ const body=await req.text();
+ try {
+   const key=await crypto.subtle.importKey('raw',Uint8Array.from(pub.match(/../g)!,x=>parseInt(x,16)),{name:'Ed25519'},false,['verify']);
+   const sig=Uint8Array.from(atob(req.headers.get('X-Sync-Signature')||''),s=>s.charCodeAt(0));
+   if(!await crypto.subtle.verify('Ed25519',key,sig,new TextEncoder().encode(ts+'.'+body)))return deny();
+ }catch{return deny()}
+ const {id,op,rows,count,previous}=JSON.parse(body);
+ if(!/^[0-9a-f]{32}$/.test(id))return deny();
+ const prefix=root+id+':',now=new Date().toISOString();
+ const current=await active();
+ if(typeof op==='string'&&op.startsWith('job-'))return (await import('./report-jobs')).signed(JSON.parse(body));
+ if(op==='activate'&&JSON.parse(body).protocol!==2)return deny();
+ if(op==='poll')return reply({ok:true,pending:await pendingSync(),active:current});
+ if(op==='done'){
+   const ticket=JSON.parse(body).ticket;
+   if(!ticket||id!==current)return deny();
+   await db().prepare('DELETE FROM monitor_state WHERE key=? AND value=?').bind(queueKey,ticket).run();
+   return reply({ok:true});
+ }
+ if(op==='stage'){
+   if(id===current||!Array.isArray(rows)||!rows.length||rows.length>36)return deny();
+   const statements=rows.map(([k,v]:string[])=>{
+     if(!/^(meta|\d+\/(week|month)\/\d+|stock\/\d+|pin\/\d+\/\d+)$/.test(k)||!v||v.length>1700000)throw Error('invalid row');
+     return db().prepare('INSERT OR IGNORE INTO monitor_state(key,value,updated_at) VALUES(?,?,?)').bind(prefix+k,v,now)
+   });
+   await db().batch(statements);
+   return reply({ok:true});
+ }
+ const size=await db().prepare('SELECT count(*) AS n FROM monitor_state WHERE key>=? AND key<?').bind(prefix,prefix+'~').first<{n:number}>();
+ if(op==='activate'){
+   if(!count||size?.n!==count||current!==previous)return reply({ok:false},409);
+   const meta=await read(id,'meta');
+   const week=await read(id,meta.versions[0]+'/week/0');
+   if(week.reportVersion!==meta['/workbench-context'].ver||!week.periods.length)return deny();
+   const changed=previous===null?
+    await db().prepare('INSERT OR IGNORE INTO monitor_state(key,value,updated_at) VALUES(?,?,?)').bind(head,id,now).run():
+    await db().prepare('UPDATE monitor_state SET value=?,updated_at=? WHERE key=? AND value=?').bind(id,now,head,previous).run();
+   if(!changed.meta.changes)return reply({ok:false},409);
+   // Keep the active release and its predecessor, never purge an in-flight upload.
+   const saved='ledger:retained';
+   await db().batch([
+     db().prepare(`DELETE FROM monitor_state WHERE key GLOB 'ledger:v1:*:*'
+       AND substr(key,11,32) NOT IN (?,?) AND substr(key,43,1)=':'
+       AND EXISTS (SELECT 1 FROM monitor_state WHERE key=? AND value=?)
+       AND (updated_at < ? OR substr(key,11,32)=(SELECT value FROM monitor_state WHERE key=?))`)
+       .bind(id,previous??'',head,id,new Date(Date.now()-86400000).toISOString(),saved),
+     db().prepare('INSERT OR REPLACE INTO monitor_state(key,value,updated_at) SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM monitor_state WHERE key=? AND value=?)')
+       .bind(saved,previous??'',now,head,id)
+   ]);
+   return reply({ok:true})
+ }
+ if(op!=='check')return deny();
+ let summary={};
+ if(current===id){
+   const m=await read(id,'meta');
+   const w=await read(id,m.versions[0]+'/week/0');
+   const mo=await read(id,m.versions[0]+'/month/0');
+   summary={versions:m.versions,weeks:w.periods.length,months:mo.periods.length,skus:m['/preview-products'].length,latest:m['/period-rule'].latest};
+ }
+ return reply({ok:true,active:current,count:size?.n,...summary});
+}
+export async function report(params:URLSearchParams){
+ const path=params.get('path')||'';
+ const {meta,id}=await ledger();
+ const reply=(val:any,status=200)=>Response.json(val,{status,headers:{'Cache-Control':'private, no-store'}});
+ if(path==='/data'){const data=meta[path];return reply({...data,publication:{...data.publication,today:(await import('./report-jobs')).today()}})}
+ if(path==='/workbench-context')return reply({...meta[path],synced:meta.generated,revision:id});
+ if(['/period-rule','/settings/fees','/fx'].includes(path))return reply(meta[path]);
+ const scope=['shop','project','sub','product'].map(k=>params.get(k)||'');
+ const entry=meta.filters.find((row:any[])=>scope.every((v,i)=>row[i]===v));
+ if(!entry)return reply({error:'该组合暂无数据'},404);
+ const idx=entry[4];
+ if(path==='/inventory/view'){
+   const stock=await read(id,'stock/'+(meta.has_inventory||Object.keys(meta.clusters).length?idx:0));
+   const stamp=params.get('stamp');
+   if(!stamp||stamp===stock.stamp)return reply(stock);
+   const pos=stock.stamps.indexOf(stamp);
+   return pos<0?reply({error:'未找到该快照'},404):reply(await read(id,'pin/'+idx+'/'+pos));
+ }
+ if(path!=='/compare')return reply({error:'工作台仅支持查询'},403);
+ const ver=Number(params.get('reportVersion'));
+ if(!meta.versions.includes(ver)||Number(params.get('head'))!==meta.versions[0])return reply({error:'账本已更新，请刷新'},409);
+ const mode=params.get('mode')==='month'?'month':'week';
+ const data=await read(id,ver+'/'+mode+'/'+idx);
+ const starts=new Set(params.getAll('start'));
+ data.periods=data.periods.filter((p:any)=>starts.has(p.start));
+ if(!data.periods.length)return reply({error:'所选周期暂无数据'},400);
+ const page=params.get('page'),today=meta['/period-rule'].today;
+ if(page!=='8')data.unresolved=[];
+ for(const p of data.periods){
+   if(page==='5')p.until=p.ad.until!==p.end||p.end===today?p.ad.until:null;
+   if(page==='6')p.until=p.end>today?today:null;
+ }
+ return reply(data)
+}

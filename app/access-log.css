@@ -1,0 +1,29 @@
+.access-log-shell{display:block}
+.access-log-content{width:min(1160px,100%);margin:0 auto;padding:clamp(24px,5vw,64px) clamp(16px,4vw,52px)}
+.access-log-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;margin-left:-10px;border-radius:10px;color:var(--accent);text-decoration:none;font-size:.94rem;font-weight:550}
+.access-log-back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.access-log-back:hover{color:var(--accent);text-decoration:underline}
+.access-log-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:20px 0 24px}
+.access-log-heading h1{margin:0;color:var(--ink);font-size:clamp(1.75rem,4vw,2.25rem);line-height:1.25;letter-spacing:-.035em}
+.access-log-heading span{display:inline-flex;align-items:center;gap:8px;font-size:.94rem;color:var(--muted)}
+.access-log-panel{min-width:0}
+.access-log-filters{display:flex;align-items:end;flex-wrap:wrap;gap:14px 18px;padding:22px 24px;border-bottom:1px solid var(--line)}
+.access-log-filters label{min-width:0;display:grid;gap:6px;font-size:.9rem;color:var(--muted)}
+.access-log-filters :is(input,select){min-height:42px;min-width:0;width:100%;font-size:1rem;color:var(--ink)}
+.access-log-filters .access-log-email{flex:1 1 190px;max-width:290px}
+.access-log-actions{display:flex;align-items:center;flex-wrap:wrap;gap:14px;min-height:42px}
+.access-log-filters .form-error{flex-basis:100%;margin:0}
+.access-log-table{width:100%;min-width:520px}
+.access-log-table th,.access-log-table td{text-align:left}
+.access-log-table th:first-child,.access-log-table td:first-child{padding-left:24px}
+.access-log-table td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.access-log-table td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
+.access-log-state{margin:0;padding:36px 20px;text-align:center;color:var(--muted)}
+.access-log-state[role=alert]{color:var(--negative)}
+@media(max-width:650px){
+  .access-log-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:18px 16px}
+  .access-log-filters .access-log-email{grid-column:1/-1;max-width:none}
+  .access-log-filters .form-error,.access-log-actions{grid-column:1/-1}
+  .access-log-heading{margin:14px 0 18px}
+  .access-log-table th:first-child,.access-log-table td:first-child{padding-left:16px}
+}

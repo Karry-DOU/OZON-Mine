@@ -1,0 +1,10 @@
+.target-price-editor{width:180px;margin-left:auto}
+.manufacturer-reference strong{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.target-setting-error{margin-top:7px;color:var(--negative);font-size:14px;line-height:1.5;white-space:normal}
+.manufacturer-fields .manufacturer-grid input{min-width:145px;width:100%;font-size:16px}
+.manufacturer-grid table{min-width:400px;width:100%}
+.manufacturer-fields .cost-fill label{flex:1 1 190px}
+@media(max-width:600px){.manufacturer-fields .cost-fill{gap:10px}.manufacturer-fields .cost-fill label{flex-basis:100%}}
+.price-category-toolbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;border:0;padding:0;margin:0 0 20px;min-width:0}
+.price-category-toolbar .price-store{margin:0}
+.price-sku-list{max-width:24ch;white-space:normal;overflow-wrap:anywhere}
