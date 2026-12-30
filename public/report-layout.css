@@ -34,7 +34,7 @@ div.merged .report-body #bodyContent #compare {
   & .trace .reverse-table th{position:sticky;top:0}
   & .trace .reverse-table .num{text-align:right}
   & .reverse-table td small{display:block;color:#556983;font-size:12px}
-  & .reverse-table td:nth-child(5) span{display:inline-flex;padding:3px 9px;border-radius:99px;background:#fff2df;color:#885215;font-size:12px;font-weight:550}
+  & .reverse-table td:nth-child(5) span{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:3px 10px;border-radius:999px;background:#fff2df;color:#885215;font-size:13px;font-weight:550}
   & .reverse-table td:nth-child(5) .reverse-client{background:#e9f1ff;color:#345f9c}
   & .trace [role=tabpanel]:not(.reverse-full) .reverse-table :is(td,th):is(:nth-child(7),:nth-child(n+11):not(:last-child)){display:none}
   & .trace [role=tabpanel]:not(.reverse-full) .reverse-table td:is(:nth-child(4),:nth-child(9),:nth-child(10)) span{display:block;max-width:clamp(125px,13vw,300px);text-overflow:ellipsis;overflow:hidden}
@@ -148,7 +148,6 @@ div.merged .report-body #bodyContent{
   & #compare .rangeChip{border:none!important;background:#f4f7fc}
   & #compare .rangeChip:has([aria-pressed=true]){background:#e3edfe}
   & #compare .toolbar{margin-block:0 8px}
-  & #compare .trace[data-name="退货与取消明细"] .reverse-table td:nth-child(5) span{padding:0;background:none;font-size:13px}
   & #compare .trace[data-name="退货与取消明细"] .reverse-table :is(th,td):last-child{box-shadow:none}
   & #compare .trace[data-name="退货与取消明细"] .reverse-table td:last-child button{font-weight:500!important}
   & #compare .reverse-table td:nth-child(1){font-weight:500}

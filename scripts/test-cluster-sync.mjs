@@ -6,6 +6,11 @@ import {gzipSync} from 'node:zlib';
 import {Miniflare,Response} from 'miniflare';
 import {refreshClusters} from '../lib/cluster-refresh.ts';
 import {parseDaily,parseCpc,addMetrics,ratios} from '../lib/ads-model.ts';
+import {clusterLabel,importCluster} from '../lib/cluster-label.ts';
+
+const clusterNames=['Уфа','Оренбург','Уфа и Оренбург'];
+assert.deepEqual(clusterNames.map(clusterLabel),['乌法','奥伦堡','乌法和奥伦堡']);
+assert.equal(importCluster('乌法和奥伦堡',clusterNames),'Уфа и Оренбург');
 
 const daily=parseDaily({rows:[{id:1,date:'2026-01-01',clicks:'20',toCart:'4'}]});
 const products=parseCpc({1:{report:{rows:[{sku:1,clicks:80,addToCart:6}]}}},['1']);
