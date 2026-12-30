@@ -1,6 +1,6 @@
 import {moscowDay,shiftDay} from './replenishment.ts';
 import {reportRows} from './ads-recovery.ts';
-export type AdMetrics={spend:number|null;views:number|null;clicks:number|null;orders:number|null;revenue:number|null};
+export type AdMetrics={spend:number|null;views:number|null;clicks:number|null;carts?:number|null;orders:number|null;revenue:number|null};
 export const adDefaults={maxAcos:30,minSpend:500,minClicks:30,stockDays:7,margin:null as number|null};
 export type AdRules=typeof adDefaults;
 export function adRules(input:any):AdRules{
@@ -19,13 +19,16 @@ export function adNumber(v:unknown):number|null{
  const n=Number(text);return Number.isFinite(n)?n:null;
 }
 export function adDate(v:unknown){const s=String(v||'');const m=s.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);const date=m?`${m[3]}-${m[2]}-${m[1]}`:s;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw new Error('广告报表日期格式已变化');return date;}
+function cartCount(row:any){
+ return adNumber(row.toCart??row.addToCart??row.addToCartCount??row.carts??row.to_cart??row.add_to_cart);
+}
 export function addMetrics(rows:AdMetrics[]):AdMetrics{
- const value=(k:keyof AdMetrics)=>!rows.length?0:rows.some(r=>r[k]===null)?null:rows.reduce((s,r)=>s+r[k]!,0);
- return {spend:value('spend'),views:value('views'),clicks:value('clicks'),orders:value('orders'),revenue:value('revenue')};
+ const value=(k:keyof AdMetrics)=>!rows.length?0:rows.some(r=>r[k]==null)?null:rows.reduce((s,r)=>s+r[k]!,0);
+ return {spend:value('spend'),views:value('views'),clicks:value('clicks'),carts:rows.length?value('carts'):null,orders:value('orders'),revenue:value('revenue')};
 }
 export function ratios(m:AdMetrics){
  const divide=(a:number|null,b:number|null,factor=1)=>a===null||b===null||b<=0?null:a/b*factor;
- return {ctr:divide(m.clicks,m.views,100),cpc:divide(m.spend,m.clicks),cvr:divide(m.orders,m.clicks,100),cpa:divide(m.spend,m.orders),acos:divide(m.spend,m.revenue,100),roas:divide(m.revenue,m.spend)};
+ return {cartRate:divide(m.carts??null,m.clicks,100),ctr:divide(m.clicks,m.views,100),cpc:divide(m.spend,m.clicks),cvr:divide(m.orders,m.clicks,100),cpa:divide(m.spend,m.orders),acos:divide(m.spend,m.revenue,100),roas:divide(m.revenue,m.spend)};
 }
 export function evaluateAd(row:AdMetrics&{attribution?:boolean;stale?:boolean;payment?:string},rules:AdRules,stock?:any){
  const r=ratios(row),flags:{code:string;label:string;color:string;advice:string}[]=[];
@@ -51,7 +54,7 @@ export function parseDaily(raw:any){
  const seen=new Set<string>();return raw.rows.map((r:any)=>{
   if(!/^\d+$/.test(String(r.id)))throw new Error('广告日报缺少活动标识');
   const date=adDate(r.date),key=r.id+'|'+date;if(seen.has(key))throw new Error('广告日报存在重复活动日期');seen.add(key);
-  return {campaignId:String(r.id),title:String(r.title||''),date,spend:adNumber(r.moneySpent),views:adNumber(r.views),clicks:adNumber(r.clicks),orders:adNumber(r.orders),revenue:adNumber(r.ordersMoney)};
+  return {campaignId:String(r.id),title:String(r.title||''),date,spend:adNumber(r.moneySpent),views:adNumber(r.views),clicks:adNumber(r.clicks),carts:cartCount(r),orders:adNumber(r.orders),revenue:adNumber(r.ordersMoney)};
  });
 }
 export function parseAllPromotion(raw:any){
@@ -62,7 +65,7 @@ export function parseSelectedPromotion(raw:any){
 }
 export function parseCpc(raw:any,ids:string[]){
  const rows:any[]=[];for(const id of ids){const report=raw?.[id]?.report;if(!Array.isArray(report?.rows))throw new Error('点击广告商品报表结构已变化');
-  for(const r of report.rows){const sku=String(r.sku??r.SKU??'');if(!sku)throw new Error('点击广告报表缺少商品标识');rows.push({sku,offer:String(r.offerId??r.offer_id??''),name:String(r.title??r.name??''),campaignId:id,payment:'CPC',source:'CPC 商品',spend:adNumber(r.moneySpent),views:adNumber(r.views),clicks:adNumber(r.clicks),orders:adNumber(r.orders),revenue:adNumber(r.ordersMoney)});}
+  for(const r of report.rows){const sku=String(r.sku??r.SKU??'');if(!sku)throw new Error('点击广告报表缺少商品标识');rows.push({sku,offer:String(r.offerId??r.offer_id??''),name:String(r.title??r.name??''),campaignId:id,payment:'CPC',source:'CPC 商品',spend:adNumber(r.moneySpent),views:adNumber(r.views),clicks:adNumber(r.clicks),carts:cartCount(r),orders:adNumber(r.orders),revenue:adNumber(r.ordersMoney)});}
  }return rows;
 }
 export function normalizeAdClient(v:unknown){let s=String(v||'').trim();const m=s.match(/^\[[^\]]*\]\(mailto:([^)]*)\)$/);if(m)s=m[1];return s.replace(/^mailto:/i,'').trim();}

@@ -242,3 +242,8 @@ div.merged .report-body {
  & .feeModify [role=status]{color:#974317}
  & .feeModify [role=status]:empty{display:none}
 }
+
+#compare .metricBand.adMetrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  row-gap: 14px;
+}

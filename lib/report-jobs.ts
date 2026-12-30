@@ -27,7 +27,7 @@ async function relay(b:any){
    if(ads){
      let auth=tokens.get(tag);
      if(!auth||auth.until<=Date.now()){
-       const r=await fetch(root+'token',{method:'POST',headers,redirect:'error',body:JSON.stringify({client_id:client,client_secret:secret,grant_type:'client_credentials'})});
+       const r=await fetch(root+'token',{method:'POST',headers,redirect:'manual',body:JSON.stringify({client_id:client,client_secret:secret,grant_type:'client_credentials'})});
        if(!r.ok)return {status:r.status};
        const token=await r.json() as any;
        if(!token.access_token)return {status:401};
@@ -36,7 +36,7 @@ async function relay(b:any){
      }
      headers.Authorization='Bearer '+auth.value;
    }else{headers['Client-Id']=client;headers['Api-Key']=secret}
-   const r=await fetch(root+path,{method:payload==null?'GET':'POST',headers,body:payload==null?undefined:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(40000)});
+   const r=await fetch(root+path,{method:payload==null?'GET':'POST',headers,body:payload==null?undefined:JSON.stringify(payload),redirect:'manual',signal:AbortSignal.timeout(40000)});
    if(r.status===401&&ads)tokens.delete(tag);
    return r.ok?{status:200,data:await r.json()}:{status:r.status,retry:r.headers.get('Retry-After')};
  }).then(result=>reply({ok:true,...result})).catch(()=>reply({ok:true,status:502}));

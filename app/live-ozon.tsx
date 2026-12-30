@@ -3,12 +3,15 @@ import {useState,useEffect,useRef} from 'react';
 import {RefreshCw} from 'lucide-react';
 import './live-ozon.css';
 import {IssueFold} from './issue-fold';
+import {refreshClusters} from '../lib/cluster-refresh';
 import {SyncButton} from './sync-button';
 const kinds:Record<string,string>={sales:'seller',finance:'seller',adReport:'ads',advertising:'ads',overview:'stock',clusters:'stock',alerts:'stock',plans:'stock',skuReport:'products',returnReport:'seller',returns:'seller',storage:'seller',dataCenter:'all'};
-const labels:Record<string,string>={seller:'销售、计费与退货',ads:'广告',all:'全部报表',stock:'库存',products:'商品'};
+const labels:Record<string,string>={seller:'销售、计费与退货',ads:'广告',all:'全部报表',stock:'库存与销量',products:'商品'};
 type Job={ticket:string;kind:string;running:boolean;failed:boolean;percent:number;message:string;start:string;end:string;at:number};
 const endpoint='/api/ledger-sync?ozon=1';
-export function LiveOzon({tab,refresh}:{tab:string;refresh:()=>void}){
+export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;stores?:Parameters<typeof refreshClusters>[0]}){
+ const [step,setStep]=useState<{value:number;label:string}>();
+ const [stockDone,setStockDone]=useState(false);
  const [job,set]=useState<Job>(),[busy,b]=useState(false),[message,note]=useState(''),[open,toggle]=useState(false);
  const [today,day]=useState(''),[start,a]=useState(''),[end,z]=useState(''),[kind,select]=useState(kinds[tab]);
  const current=useRef<Job|undefined>(undefined),latest=useRef(refresh);latest.current=refresh;
@@ -34,14 +37,34 @@ export function LiveOzon({tab,refresh}:{tab:string;refresh:()=>void}){
   const dated=['seller','ads','all'].includes(mode);
   if(dated&&(!s||!e||s>e||e>today)){note('请核对覆盖日期');return}
   if(dated&&!confirmed&&!confirm(s+' 至 '+e+' · 覆盖所有授权店铺的'+labels[mode]+'？'))return;
-  b(true);note('');
+  b(true);note('');setStockDone(false);
   try{
+   if(mode==='stock'){
+    let receivedRecent=false;
+    const errors=await refreshClusters(stores||[],async(id,part)=>{
+     if(part==='stock'&&receivedRecent){
+      // Show recent demand while slower warehouse requests are still running.
+      receivedRecent=false;
+      latest.current();
+     }
+     const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Action':'ozon'},
+      body:JSON.stringify({kind:'stock',id,part}),signal:AbortSignal.timeout(180000)});
+     const result=await r.json() as {error?:string;ok?:boolean};
+     if(!r.ok)throw Error(result.error||'同步失败');
+     if(part==='recent'&&result.ok)receivedRecent=true;
+     return result;
+    },(value,label)=>setStep({value,label}));
+    latest.current();
+    setStockDone(!errors.length);
+    note(errors.length?'部分数据同步失败 · '+errors.join('，'):'库存与销量已更新');
+    return;
+   }
    const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Action':'ozon'},body:JSON.stringify({kind:mode,start:s,end:e})});
    const data=await r.json() as {error?:string;job?:Job};
    if(!r.ok||data.error)throw Error(data.error||'同步失败');
    if(data.job){current.current=data.job;set(data.job)}else{note(labels[mode]+'已更新');latest.current()}
    toggle(false)
-  }catch(err:any){note(err.message)}finally{b(false)}
+  }catch(err:any){note(err.message)}finally{b(false);setStep(undefined)}
  }
  useEffect(()=>{
   const startJob=(e:Event)=>{const x=(e as CustomEvent).detail;void submit(x.kind,x.start,x.end,true)};
@@ -49,11 +72,11 @@ export function LiveOzon({tab,refresh}:{tab:string;refresh:()=>void}){
   return ()=>window.removeEventListener('ozon:report',startJob)
  });
  if(!kinds[tab])return null;
- const status=message||(job&&job.kind===kinds[tab]?[labels[job.kind],job.kind==='stock'?'':job.start+' 至 '+job.end,job.message].filter(Boolean).join(' '):'');
+ const status=step?.label||message||(job&&job.kind===kinds[tab]?[labels[job.kind],job.kind==='stock'?'':job.start+' 至 '+job.end,job.message].filter(Boolean).join(' '):'');
  const warning=status&&(!message&&job?.failed||/失败|不全|未配置|异常|无法|限流|保留原值/.test(status));
  const direct=['stock','products'].includes(kinds[tab]);
  return <div className="ozon-live">
- <SyncButton className="button primary" running={busy||!!job?.running} progress={job?.running&&Number.isFinite(job.percent)?Math.max(0,Math.min(1,(job.percent||0)/100)):undefined} success={!!job&&!job.failed&&!message} busyLabel="同步中" disabled={!today} aria-expanded={direct?undefined:open} onClick={()=>direct?submit(kinds[tab]):toggle(!open)}><RefreshCw size={16}/>{direct?'同步'+labels[kinds[tab]]:'按日期同步'}</SyncButton>
+ <SyncButton className="button primary" running={busy||!!job?.running} progress={step?step.value:job?.running&&Number.isFinite(job.percent)?Math.max(0,Math.min(1,(job.percent||0)/100)):undefined} success={kinds[tab]==='stock'?stockDone:!!job&&!job.failed&&!message} busyLabel="同步中" disabled={!today||(kinds[tab]==='stock'&&!stores)} aria-expanded={direct?undefined:open} onClick={()=>direct?submit(kinds[tab]):toggle(!open)}><RefreshCw size={16}/>{direct?'同步'+labels[kinds[tab]]:'按日期同步'}</SyncButton>
  {open&&<><select aria-label="覆盖模块" value={kind} onChange={e=>select(e.target.value)}>{['all','seller','ads'].map(k=><option key={k} value={k}>{labels[k]}</option>)}</select>
  <input type="date" aria-label="覆盖开始" value={start} max={end||today} onChange={e=>a(e.target.value)}/>至
  <input type="date" aria-label="覆盖结束" min={start} max={today} value={end} onChange={e=>z(e.target.value)}/>

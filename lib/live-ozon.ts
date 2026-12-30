@@ -8,7 +8,7 @@ const base='ozon-live:v1:';
 const key=(id:string,m:string)=>base+encodeURIComponent(id)+':'+m;
 async function ask(url:string,headers:Record<string,string>,body?:any){
  for(let i=0;;i++){
-  const r=await fetch(url,{method:body?'POST':'GET',headers:{...headers,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(18000)});
+  const r=await fetch(url,{method:body?'POST':'GET',headers:{...headers,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,redirect:'manual',signal:AbortSignal.timeout(18000)});
   if(r.ok)return await r.json() as any;
   const retry=Number(r.headers.get('Retry-After')||2);
   if(i<2&&[429,500,502,503,504].includes(r.status)&&retry<=15){await new Promise(done=>setTimeout(done,Math.max(4*(i+1),retry)*1000));continue}
