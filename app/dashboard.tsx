@@ -95,7 +95,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
     const shift=running?new DOMMatrix(getComputedStyle(main).transform).m41:0;
     running?.cancel();
     mainOffset.current=main.offsetLeft;
-    if(previous===null||matchMedia('(prefers-reduced-motion: reduce), (max-width:700px)').matches)return;
+    if(previous===null||matchMedia('(prefers-reduced-motion: reduce), (max-width:768px)').matches)return;
     const dx=previous-main.offsetLeft+shift;
     if(dx)main.animate([{transform:'translateX('+Math.max(-20,Math.min(20,dx))+'px)'},{transform:'none'}],
       {id:'rail-reflow',duration:160,easing:'cubic-bezier(.2,.76,.24,1)'});
@@ -103,7 +103,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
   const [narrowScreen,setNarrowScreen]=useState(false);
   const [lastTabs,remember]=useState<Record<string,string>>({});
   useEffect(()=>{
-    const narrow=window.matchMedia('(max-width:700px)');
+    const narrow=window.matchMedia('(max-width:768px)');
     const adapt=()=>{setNarrowScreen(narrow.matches);hideRail(narrow.matches)};
     adapt();narrow.addEventListener('change',adapt);
     return ()=>narrow.removeEventListener('change',adapt);
@@ -120,7 +120,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
     return ()=>{main.inert=false;window.removeEventListener('keydown',dismiss);main.querySelector<HTMLButtonElement>('.merge-rail')?.focus({preventScroll:true})}
   },[merged,railHidden,narrowScreen]);
   function selectView(id:string){
-    if(window.matchMedia('(max-width:700px)').matches)hideRail(true);
+    if(window.matchMedia('(max-width:768px)').matches)hideRail(true);
     if(id==='stores')id='opsStores';
     if(id==='sku-categories')id='skuReport';
     setTool('');
@@ -246,7 +246,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       setMessage(result.message||'店铺配置已更新');
     }catch(e:any){setError(e.message);}
   }
-  if(!navigationReady)return <div role="status" aria-label="加载工作台" style={{background:'#fff',minHeight:'100dvh'}}/>;
+  if(!navigationReady)return <div role="status" aria-label="加载工作台" className="workbench-boot-skeleton"><div className="skel-rail"/><div className="skel-main"><div className="skel-bar"/><div className="skel-cards"><div className="skel-card"/><div className="skel-card"/><div className="skel-card"/><div className="skel-card"/></div></div></div>;
   return <div className={merged?"app-shell merge-shell":"app-shell"} data-rail-hidden={merged&&railHidden} data-compact-nav={compactNav&&!(merged&&narrowScreen)}>{merged&&!railHidden&&<button className="rail-scrim" aria-label="关闭导航" onClick={()=>hideRail(true)}/>}<PageVisit module={navigationReady?tab:null}/>
     <aside className="sidebar" id="workbench-nav" inert={merged&&railHidden}>{merged&&<div className="console-id"><span className="brand-icon" role="img" aria-label="OZON"/>
       <strong>K</strong><span className="console-name">工作台</span>{narrowScreen&&<button className="drawer-close" aria-label="关闭侧栏" onClick={()=>hideRail(true)}><X size={19}/></button>}</div>}<div className="brand"><span className="brand-icon" role="img" aria-label="OZON"/><div>K<span>工作台</span></div>
@@ -275,7 +275,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       title={compactNav?'展开侧栏':'收起侧栏'} aria-expanded={!compactNav} aria-controls="workbench-nav"><ChevronRight size={17} strokeWidth={2.3} aria-hidden/></button>}
     <div className="main">
       <main className="content" data-view={tab}><IssueArea><div className="page-heading" data-module={tab}>{merged&&<button type="button" className="merge-rail" aria-label={railHidden?'打开侧栏':'隐藏侧栏'} aria-controls="workbench-nav" aria-expanded={!railHidden} onClick={()=>{if(railHidden&&compactNav&&!narrowScreen)toggleNav();hideRail(!railHidden)}}>{railHidden?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button>}
-      <div className="page-title"><h1>{merged?({'销售':'销售数据','广告':'广告数据','库存':'库存数据','商品':'商品管理','汇率':'汇率管理','数据':'数据中心','店铺':'店铺管理','价格':'价格监控','补货':'补货管理'} as Record<string,string>)[group.title]||group.title:({overview:'库存总览',alerts:'补货提醒',clusters:scope==='store'?'店铺分析':'集群分析',plans:'补货计划',advertising:'广告监控',prices:'价格监控','sku-categories':'货号管理',finance:'订单监控',returns:'退货情况',inactivity:'滞销预警',stopped:'停售货号',stores:'店铺与接口',accounts:'网站设置',strategy:'网站设置'} as any)[tab]}</h1><IssueDot/></div><span style={{fontSize:12,color:"#475d7a",whiteSpace:"nowrap"}}>{business.ctx?.synced?'#'+business.ctx.ver+' · 云端':'连接中'}</span>
+      <div className="page-title"><h1>{merged?({'销售':'销售数据','广告':'广告数据','库存':'库存数据','商品':'商品管理','汇率':'汇率管理','数据':'数据中心','店铺':'店铺管理','价格':'价格监控','补货':'补货管理'} as Record<string,string>)[group.title]||group.title:({overview:'库存总览',alerts:'补货提醒',clusters:scope==='store'?'店铺分析':'集群分析',plans:'补货计划',advertising:'广告监控',prices:'价格监控','sku-categories':'货号管理',finance:'订单监控',returns:'退货情况',inactivity:'滞销预警',stopped:'停售货号',stores:'店铺与接口',accounts:'网站设置',strategy:'网站设置'} as any)[tab]}</h1><IssueDot/></div><span className="workbench-ver-badge">{business.ctx?.synced?'#'+business.ctx.ver+' · 云端':'连接中'}</span>
       {merged&&group.items.length>1&&<div className="merge-tabs" role="group" aria-label={group.title}>
         {group.items.map(([id,title])=><button key={id} aria-pressed={tab===id} onClick={()=>selectView(id)}>{id==='clusters'&&scope==='store'?'店铺分析':title}</button>)}
       </div>}

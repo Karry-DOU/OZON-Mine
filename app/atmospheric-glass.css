@@ -137,17 +137,6 @@ svg.lucide {stroke-width: 1.8; flex-shrink: 0}
 .button.small {padding: 8px 16px; min-height: 40px; font-size: 14px}
 .text-button, .method-note button, .store-actions button {color: var(--accent); font-size: 14px}
 .text-button {min-height: 36px; padding-block: 4px}
-.button::after, .metric-face::after, .store-card::after, .filter-period::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(160px 100px at var(--glint-x,0) var(--glint-y,0), #ffffff20, transparent);
-  opacity: 0;
-  transition: opacity .25s;
-}
-.button.primary::after {display: none}
 input:not([type=checkbox],[type=radio]), select, textarea {
   background: var(--glass);
   color: var(--ink);
@@ -478,12 +467,6 @@ footer button {color: var(--silver)}
   .sidebar nav button.active, .scope-switch button[aria-checked=true] {outline: 2px solid Highlight}
 }
 
-.appearance-switch {display:flex;align-items:center;gap:10px;width:100%;padding:10px 8px;margin-bottom:4px;font-size:13px;color:var(--silver);border-radius:12px}
-.appearance-switch:hover {background:#ffffff0d}
-.appearance-track {margin-left:auto;background:#ffffff14;border:1px solid #ffffff33;border-radius:20px;width:34px;height:20px;padding:3px;display:flex}
-.appearance-track i {display:block;border-radius:50%;width:12px;height:12px;background:#e2e8f0;transition:transform .2s var(--ease)}
-.appearance-switch[aria-pressed=true] .appearance-track {background:#ffffff33;border-color:#ffffff66}
-.appearance-switch[aria-pressed=true] .appearance-track i {transform:translateX(14px);background:#fff}
 @media(max-height:850px) and (min-width:851px){
   .sidebar {padding-block:20px}
   .workspace {margin-block:20px 16px}
@@ -496,7 +479,5 @@ footer button {color: var(--silver)}
   .brand>div {flex-wrap:wrap;gap:4px 12px;white-space:nowrap}
   .sidebar-bottom {display:block;position:absolute;right:16px;top:18px;padding:0}
   .sidebar-bottom .profile,.sidebar-bottom .safe-note {display:none}
-  .appearance-switch {font-size:0;padding:8px;gap:8px;width:auto;margin:0}
-  .appearance-switch>span:not(.appearance-track) {display:none}
   .brand {padding-right:86px}
 }
