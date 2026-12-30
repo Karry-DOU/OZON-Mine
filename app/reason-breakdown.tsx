@@ -37,8 +37,8 @@ export function ReasonBreakdown({title,labels,weights,unit,caption,tools,selecti
   const current=preview??selected;
   const missingCount=selection&&!current;
   const count=current?.count??total;
-  // An arc beyond the first five still needs a matching row in the collapsed legend.
-  const pinned=ranked.slice(5).filter(item=>item===selected||item===preview);
+  // Keep both highlights visible when the fifth row and a later arc are active together.
+  const pinned=ranked.slice(4).filter(item=>item===selected||item===preview);
   const visible=expanded?ranked:[...ranked.slice(0,5-pinned.length),...pinned];
   const previewLabel=preview?.label;
   useLayoutEffect(()=>{
