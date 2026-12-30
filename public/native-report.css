@@ -501,7 +501,7 @@ div.merged{scrollbar-gutter:stable}
  content:'';position:absolute;z-index:-1;inset:3px auto 3px 3px;width:calc((100% - 6px - (var(--count) - 1)*2px)/var(--count));
  background:linear-gradient(170deg,#fff,#f8fbff);box-shadow:0 1px 4px #243f6421,0 0 0 1px #b7cbe766;
  border-radius:6px;pointer-events:none;transform:translate3d(calc(var(--selected)*(100% + 2px)),0,0);
- transition:transform 240ms cubic-bezier(.22,1,.36,1)
+ transition:transform 340ms cubic-bezier(.32,.72,0,1)
 }
 #compare .seg button,#subtabs button,#compare .seg button.active,#subtabs button[aria-selected=true]{
  background:none;border:none;box-shadow:none;border-radius:16px;height:34px;min-height:34px;padding:5px 21px;
