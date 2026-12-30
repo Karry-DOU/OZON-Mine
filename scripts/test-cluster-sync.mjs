@@ -79,7 +79,7 @@ try{
   assert.equal((await call('/auth/setup',new URLSearchParams({email:owner,password,secret}))).status,303);
   const login=await call('/auth/login',new URLSearchParams({email:owner,password}));
   cookie=login.headers.get('set-cookie').split(';')[0];
-  const shop=new FormData();
+  const shop=new FormData();shop.set('expectedUpdatedAt','');
   for(const [key,val] of Object.entries({name:'a',op:'save',client_id:'123',api_key:randomUUID()}))shop.set(key,val);
   const form=new Request(origin,{method:'POST',body:shop});
   await json('/api/report?path=/admin/stores',new Uint8Array(await form.arrayBuffer()),{'Content-Type':form.headers.get('Content-Type')});

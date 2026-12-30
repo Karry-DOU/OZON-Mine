@@ -75,7 +75,23 @@ export function SkuCategoryManager({initialStore='',onPick,matches}:{matches?:Sc
     setLines([...unique.values()]);
   }
   async function saveCosts(body:object,notice:string){
-    const res=await fetch('/api/sku-costs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const edit=body as {id?:string;action:string;records:{storeId?:string;offer:string;mode?:string}[]};
+    const versions:Record<string,string|null>={};
+    for(const row of edit.records){
+      const store=sources?.find(s=>s.id===(row.storeId??edit.id));
+      if(!store?.versions)throw Error('请刷新成本数据后重试');
+      const model=edit.action==='models'||row.mode==='sheet';
+      const key=(model?'sheet-model:':'price-cost:')+'sites-'+store.id+':'+encodeURIComponent(row.offer);
+      versions[key]=store.versions[key]??null;
+    }
+    const res=await fetch('/api/sku-costs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,versions})});
+    if(res.status===409){
+      const conflict=await res.json() as {latest:{offer:string}[]};
+      setLines(null);setImporting(false);setSources(null);
+      await loadCosts();
+      setMessage('成本已被他人或后台更新，本批未保存，请核对最新数据后重试。冲突货号：'+conflict.latest.map(r=>r.offer).join('、'));
+      return;
+    }
     if(!res.ok)throw Error((await res.json() as {error?:string}).error||'保存失败');
     try{localStorage.setItem('kroom:cost-revision',String(Date.now()));}catch{/* Same-tab navigation reads the saved records. */}
     setLines(null);setImporting(false);setMessage(notice);setSelected(new Set());setSources(null);

@@ -1168,7 +1168,12 @@ async function storeApi(form){
  if(response.redirected){location.reload();throw Error('请重新登录')}
 
  if(!response.headers.get('content-type')?.includes('application/json'))throw Error('请求失败，请稍后重试')
- const data=await response.json();if(!response.ok)throw Error(data.error||'请求失败');
+ const data=await response.json();
+ if(response.status===409&&data.code==='STATE_CONFLICT'){
+   storeList=data.latest;modal.close();showStores(data.error);
+   throw Error(data.error)
+ }
+ if(!response.ok)throw Error(data.error||'请求失败');
  if(form)sendView('ops-registry');
  return data.stores
 }
@@ -1200,7 +1205,7 @@ function editStore(i,ad=false){
  const item=storeList[i],create=i===-1;
  show('<h2>'+(create?'新增店铺':(ad?'Performance API · ':'Seller API · ')+esc(item.name))+'</h2><form class=credential id=credentials autocomplete=off><label>店铺名称<input name=name required maxlength=80 '+(create?'':'readonly')+' value="'+esc(item?.name||'')+'"></label><label>'+(ad?'Client ID':'Client-Id')+'<input name=client_id '+(ad?'maxlength=512':'inputmode=numeric pattern="[0-9]+" maxlength=30')+' autocomplete=off '+(create?'':'required')+'></label><label>'+(ad?'Client Secret':'Api-Key')+'<input name=api_key type=password autocomplete=new-password maxlength=512 '+(create?'':'required')+'></label><small>'+(create?'可以先添加店铺，稍后配置两项凭据。':'更换时请重新填写两项凭据。')+' 凭据在云端加密保存，保存时不请求 Ozon。</small><p role=alert id=storeError></p><button class=primary>保存</button></form>');
  const form=el('credentials');form.onsubmit=async e=>{
- e.preventDefault();const data=new FormData(form);data.set('op',create?'create':ad?'perf-save':'save');
+ e.preventDefault();const data=new FormData(form);data.set('op',create?'create':ad?'perf-save':'save');data.set('expectedUpdatedAt',item?.updatedAt||'');
  const btn=form.querySelector('button');btn.disabled=true;
  try{storeList=await storeApi(data);modal.close();showStores('店铺信息已保存。')}
  catch(e){if(el('storeError'))el('storeError').textContent=e.message}
@@ -1208,11 +1213,11 @@ function editStore(i,ad=false){
  }
 }
 function removeStore(i,ad=false,del=false){
- const name=storeList[i].name;
+ const {name,updatedAt}=storeList[i];
  show('<h2>'+(del?'删除店铺「'+esc(name)+'」并停用两套凭据？':'移除「'+esc(name)+'」的 '+(ad?'Performance':'Seller')+' 配置？')+'</h2><p>'+removalText+'</p><div class=row><button data-command="modal.close()">取消</button><button class="primary remove" id=confirmRemove>确认'+(del?'删除店铺':'移除')+' </button></div><p id=storeError role=alert></p>');
  el('confirmRemove').onclick=async e=>{
  const btn=e.currentTarget;btn.disabled=true;
- const data=new FormData();data.set('op',del?'delete':ad?'perf-remove':'remove');data.set('name',name);data.set('confirm',name);
+ const data=new FormData();data.set('op',del?'delete':ad?'perf-remove':'remove');data.set('name',name);data.set('confirm',name);data.set('expectedUpdatedAt',updatedAt||'');
  try{storeList=await storeApi(data);modal.close();showStores(del?'店铺已删除，历史保留。':'已移除所选接口凭据。')}catch(e){btn.disabled=false;if(el('storeError'))el('storeError').textContent=e.message}
  }
 }

@@ -1,6 +1,6 @@
 import type {StockSnapshot,SalesSnapshot,Health,Advice,InventorySource,InventoryRow,Daily,IdleTask,StoreStatus} from './inventory-types';
 import {deliveryKey,deliveryPrefix,withMinimum,type DeliveryRule} from './delivery-minimum';
-import { getStores, getSettings, readState, safeStore, stateRange, publishedSupplies } from './server';
+import { getStores, settingsSnapshot, readState, safeStore, stateRange, publishedSupplies } from './server';
 import {projectPlanStatuses} from './plan-status';
 import {storeStatusControls} from './plan-status-server';
 import {clusterLinks,initialDirectory,type DirectorySnapshot} from './cluster-directory';
@@ -13,7 +13,7 @@ import {applyStop,type StopPolicy} from './operations';
 import {idleDefaults,idleWindow,salesCoverage,inactivityFor,coveredDaily,type IdleRules,type SalesWindow} from './inactivity';
 import {aggregateOffers,ALL_CLUSTERS} from './scope';
 export async function dashboardData(ops:Record<string,StockSnapshot>={}) {
-  const [stores,settings,localPlans,stopped,savedIdleRules]=await Promise.all([getStores(),getSettings(),stateRange<Plan>('plan:'),stateRange<StopPolicy>('stop:'),readState<IdleRules>('idle-rules')]); const range=windows(settings);
+  const [stores,{settings,settingsUpdatedAt},localPlans,stopped,savedIdleRules]=await Promise.all([getStores(),settingsSnapshot(),stateRange<Plan>('plan:'),stateRange<StopPolicy>('stop:'),readState<IdleRules>('idle-rules')]); const range=windows(settings);
   const minimums=new Map((await stateRange<DeliveryRule>(deliveryPrefix)).map(r=>[deliveryKey(r),r.minimum]));
   const storeIds=new Set(stores.map(s=>s.id));
   const plans=localPlans.filter(p=>!storeIds.has(p.storeId)),visibleLocalPlans=[...plans];
@@ -112,5 +112,5 @@ export async function dashboardData(ops:Record<string,StockSnapshot>={}) {
         wholeStore?undefined:minimums.get(deliveryKey({storeId:store.id,clientId:store.client_id,offer:row.offer})))});
     }
   }
-  return {stores:statuses,settings,range,rows,aggregatedRows,daily,stopped,localPlans:visibleLocalPlans,inactivity:{rules:idleRules,today,tasks:idleTasks},plans:plans.sort((a,b)=>a.eta.localeCompare(b.eta)),generatedAt:new Date().toISOString(),sources:[{name:'Ozon Seller API',url:'https://docs.ozon.ru/api/seller/',inventory:'/v1/analytics/stocks',sales:'/v3/posting/fbo/list',products:'/v3/product/list → /v3/product/info/list'}]};
+  return {stores:statuses,settings,settingsUpdatedAt,range,rows,aggregatedRows,daily,stopped,localPlans:visibleLocalPlans,inactivity:{rules:idleRules,today,tasks:idleTasks},plans:plans.sort((a,b)=>a.eta.localeCompare(b.eta)),generatedAt:new Date().toISOString(),sources:[{name:'Ozon Seller API',url:'https://docs.ozon.ru/api/seller/',inventory:'/v1/analytics/stocks',sales:'/v3/posting/fbo/list',products:'/v3/product/list → /v3/product/info/list'}]};
 }

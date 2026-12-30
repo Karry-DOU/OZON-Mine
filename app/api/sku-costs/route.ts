@@ -1,5 +1,5 @@
 import {env} from 'cloudflare:workers';
-import {reply,failure,getStores,mergeFeeStates,readState,stateRange,type Store} from '../../../lib/server';
+import {reply,failure,getStores,mergeVersionedFees,versionedRange,readState,stateRange,type Store} from '../../../lib/server';
 import {readCategoryData} from '../../../lib/sku-categories-server';
 import {validateCostBatch,type CostSource,type PastCost} from '../../../lib/sku-costs';
 import {assertWorkspaceOwner} from '../../../lib/account-permissions-server';
@@ -15,10 +15,12 @@ async function cached(store:Store):Promise<CostSource>{
   const clientId=store.client_id;
   const [snapshot,costs,models]=await Promise.all([
     readState<{items:{offer:string;price:number|null;promo?:number|null;currency?:string}[]}>('ozon-live:v1:'+encodeURIComponent(store.id)+':prices'),
-    stateRange<FeeRecord>('price-cost:'+costId(store)+':'),
-    stateRange<SheetModel>('sheet-model:'+costId(store)+':')
+    versionedRange<FeeRecord>('price-cost:'+costId(store)+':'),
+    versionedRange<SheetModel>('sheet-model:'+costId(store)+':')
   ]);
-  return {id:store.id,clientId,name:store.name,rows:(snapshot?.items??[]).filter(r=>r.offer&&r.currency).map((r):PriceRow=>({offer:r.offer,site:null,base:r.price,promo:r.promo??null,siteCurrency:r.currency!,promoCurrency:r.currency!})),costs,models};
+  return {id:store.id,clientId,name:store.name,rows:(snapshot?.items??[]).filter(r=>r.offer&&r.currency).map((r):PriceRow=>({offer:r.offer,site:null,base:r.price,promo:r.promo??null,siteCurrency:r.currency!,promoCurrency:r.currency!})),
+    costs:costs.map(r=>r.value),models:models.map(r=>r.value),
+    versions:Object.fromEntries([...costs,...models].map(r=>[r.key,r.updatedAt]))};
 }
 export async function GET(request:Request){
   try{
@@ -54,7 +56,7 @@ export async function POST(request:Request){
         item.clientId='sites-'+item.storeId;
       }
       const entries=validateCostBatch(body.records,scoped,category.products.map(p=>({...p,clientId:'sites-'+p.storeId})));
-      await mergeFeeStates(entries);
+      await mergeVersionedFees(entries,body.versions);
       return reply({count:entries.length});
     }
     const store=enabled.find(s=>s.id===body.id&&s.client_id===body.clientId);
@@ -62,12 +64,12 @@ export async function POST(request:Request){
     const {rows}=await cached(store);
     if(body.action==='models'){
       const models=checkModels(body.records,rows);
-      await mergeFeeStates(models.map(value=>({key:'sheet-model:'+costId(store)+':'+encodeURIComponent(value.offer),value})),true);
+      await mergeVersionedFees(models.map(value=>({key:'sheet-model:'+costId(store)+':'+encodeURIComponent(value.offer),value})),body.versions,true);
       return reply({count:models.length});
     }
     if(body.action==='costs'){
       const fees=checkFeeRecords(body.records,rows);
-      await mergeFeeStates(fees.map(value=>({key:'price-cost:'+costId(store)+':'+encodeURIComponent(value.offer),value})));
+      await mergeVersionedFees(fees.map(value=>({key:'price-cost:'+costId(store)+':'+encodeURIComponent(value.offer),value})),body.versions);
       return reply({count:fees.length});
     }
     throw Error('操作无效');
