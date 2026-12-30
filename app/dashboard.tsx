@@ -38,6 +38,7 @@ import {syncSettingsAddress} from '../lib/visit-navigation';
 import {AdvertisingPanel} from './advertising';
 import type {ViewScope} from '../lib/scope';
 async function api(path:string,body?:any):Promise<any> {const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data:any=await r.json();if(!r.ok)throw Object.assign(new Error(data.error||'请求失败'),{retryAt:data.retryAt});return data;}
+import {DailySales} from './daily-sales';
 import {NativeReport} from './native-report';
 import {useWorkbench,ScopeControls,scopedData,routeId,empty,type Choice} from './workbench-scope';
 const demoContext={csrf:'',items:[],ver:-1,bizCalendar:{}};
@@ -326,6 +327,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
 </div>
       <div ref={stageRef} className="view-stage">
       {loggedIn&&merged&&<LiveOzon stores={data?.stores} tab={tab} refresh={()=>{business.reload();void load()}}/>}
+      {loggedIn&&merged&&tab==='sales'&&<DailySales shop={opsShop} matches={business.matches} onRefresh={load}/>}
       {combinedStock&&<div className="stock-section"><h2>快照与货值</h2>
         <button className="button" onClick={()=>document.getElementById('cluster-stock')?.scrollIntoView({block:'start'})}>集群库存 ↓</button></div>}
       {merged&&reporting&&(!tool||!loggedIn)&&(

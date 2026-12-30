@@ -62,7 +62,7 @@ export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
     if(index===3)sessionStorage.setItem('report-import',JSON.stringify(period?{start:period.start,end:period.end}:{}));
     const dest=Object.keys(operations).find(name=>operations[name]===(index===3?2:index));
     if(dest)latest.current.go(dest)
-   },()=>latest.current.reload(),()=>latest.current.registry(),ac.signal,upload?JSON.parse(upload):null);
+   },()=>latest.current.reload(),()=>latest.current.registry(),ac.signal,upload?JSON.parse(upload):null,()=>import('./fx-excel'));
    setEngine(runtime)
   }).catch(e=>{if(!ac.signal.aborted)setError(e.message)});
   return ()=>{ac.abort();root.replaceChildren()}

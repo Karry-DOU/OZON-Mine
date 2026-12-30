@@ -1,0 +1,14 @@
+.merge-shell .daily-sales{margin:12px 0;padding:14px 16px;border:1px solid #d5dfec;border-radius:12px;background:var(--card,#fff);font-variant-numeric:tabular-nums}
+.daily-sales header,.daily-caption{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;font-size:13px}
+.daily-sales header h2{font-size:16px;margin:0}
+.daily-sales header span{margin-right:auto;font-weight:600}
+.daily-sales select{height:34px;border:1px solid #ccd7e4;border-radius:8px;padding:0 10px;background:transparent;color:inherit}
+.daily-sales .daily-caption{justify-content:space-between;font-size:12px;margin:8px 0;color:#526882}
+.daily-sales p{margin:8px 0 0;font-size:13px}
+.daily-sales p[role=alert]{color:#ae5218}
+.daily-bars{display:flex;gap:3px;overflow:auto}
+.daily-sales .daily-bars button{flex:1 0 36px;height:138px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border:none;border-radius:6px;background:transparent;font-size:12px;color:inherit;gap:4px;padding:4px 0;cursor:pointer;outline-offset:-2px}
+.daily-bars i{background:#8aaddb;border-radius:4px 4px 0 0;width:52%;max-width:40px}
+.daily-bars small{font-size:11px;border-top:1px solid #ccd7e4;width:100%;padding-top:4px}
+.daily-sales .daily-bars button[aria-pressed=true]{background:#4885df15}
+.daily-bars [aria-pressed=true] i{background:#265fb8}

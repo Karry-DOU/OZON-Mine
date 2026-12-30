@@ -1,5 +1,5 @@
 // The React host owns routing, authentication and the business scope.
-window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,registry,signal,upload){
+window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,registry,signal,upload,loadExcel){
  const el=id=>reportRoot.getElementById(id),main=el('main'),filters=el('filters');
  let csrf=X.csrf;
  const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -984,7 +984,7 @@ const Compare=(()=>{
    let data;
    try{data=await api('/fx')}catch(e){box.textContent=e.message;return}
    if(page!==11||seq!==requestId)return;
-   const day=data.today;
+   let day=data.today;
    const days=Object.keys(data.calendar).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d<=day).sort().reverse();
    const months=[...new Set(days.map(d=>d.slice(0,7)))];
    const years=[...new Set(days.map(d=>d.slice(0,4)))];
@@ -996,12 +996,16 @@ const Compare=(()=>{
    const last=filled[0],manual=new Set(data.manual);
    const options=years.map(y=>'<option value="'+y+'">'+y+' 全年</option>'+months.filter(m=>m.startsWith(y)).map(m=>'<option>'+m+'</option>').join('')).join('');
    const entry=data.canEdit?
-     '<form class="row fxEntry" id=fxEntry><label>今日汇率 · '+esc(day)+'（北京时间）<input type=number inputmode=decimal min="0.00000001" step="0.00000001" id=fxValue required placeholder="1 CNY 折合多少 RUB" value="'+esc(data.rates[day]??'')+'"></label><button type=submit class=primary>保存今日汇率</button></form>':
+     '<form class="row fxEntry" id=fxEntry><label>日期（北京时间）<input id=fxDay type=date min="1900-01-01" max="'+esc(day)+'" value="'+esc(day)+'" required></label><label>1 CNY 折合 RUB<input type=number inputmode=decimal min="0.00000001" step="0.00000001" id=fxValue required placeholder="1 CNY 折合多少 RUB" value="'+esc(data.rates[day]??'')+'"></label><button type=submit class=primary>保存汇率</button><button type=button id=fxToday>今天</button></form>':
      '<p>今日汇率 · '+esc(day)+'（北京时间）　'+rateText(data.rates[day])+'　仅工作台管理员可录入</p>';
    box.innerHTML='<div class="row spread"><h2>汇率（RUB/CNY）</h2><select id=fxMonth aria-label="汇率范围">'+options+'</select></div>'+
    '<div class="fxStats">'+[['最近录入日',last||'暂无数据'],['最新汇率',rateText(data.rates[last])],[annual?'全年均值':'所选月均值',rateText(avg)],['已录入天数',filled.length]].map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('')+'</div>'+
    entry+'<div id=fxNote role=status>'+esc(fxBusy?'正在保存…':fxNotice)+'</div>'+
-   '<p>手动汇率保存在云端汇率表。Excel 母版和历史毛利润需在本机重算后同步。</p>'+
+   (data.canEdit?'<details class="dc-fold fxFiles"><summary>Excel 母版与汇率表</summary>'+
+   '<p>选择本机母版，导出写入已录汇率的副本。用 Excel 打开并保存以重算公式。母版原件保留在本机。</p>'+
+   '<div class=row><button id=fxMaster>选择母版并导出</button><button id=fxTemplate>导出所选期间汇率表</button><button id=fxImport>导回汇率</button></div>'+
+   '<p>导回只读取「相关参数」I 列日期、J 列汇率，或「每日汇率」表。空值和公式跳过，销量和云端结算毛利润保持原值。</p>'+
+   '<input id=fxFile type=file accept=".xlsx" hidden><div id=fxDiff></div></details>':'')+
    table('日期 业务周 汇率 来源',ds.map(d=>[d,data.calendar[d],rateText(data.rates[d]),manual.has(d)?'手动录入':data.rates[d]==null?'—':'母版']))+
    '<details class=dc-fold><summary>汇率变更记录</summary>'+table('操作时间 日期 原值 新值',data.history.map(([t,d,a,b])=>[stampText(t),d,rateText(a),rateText(b)]))+'</details>';
    const month=el('fxMonth'),note=el('fxNote');
@@ -1009,18 +1013,57 @@ const Compare=(()=>{
    month.onchange=e=>{fxMonth=e.target.value;fxNotice='';ratesPage()};
    if(!data.canEdit)return;
    const value=el('fxValue'),form=el('fxEntry');
-   const disable=busy=>{month.disabled=value.disabled=form.querySelector('button').disabled=busy};
+   const date=el('fxDay'),diff=el('fxDiff'),file=el('fxFile');
+   const disable=busy=>{box.querySelectorAll('input,button,select').forEach(c=>c.disabled=busy)};
+   const revision=d=>data.revisions[d]??data.ledger;
+   date.onchange=()=>{day=date.value;value.value=data.rates[day]??'';note.textContent=''};
+   el('fxToday').onclick=()=>{date.value=data.today;date.onchange()};
+   const fail=e=>{fxBusy=false;fxNotice=e.message;if(box.isConnected){note.textContent=e.message;disable(false)}};
+   async function excel(action){
+     if(fxBusy)return;
+     fxBusy=true;disable(true);note.textContent='正在处理 Excel…';diff.replaceChildren();
+     try{
+       const helper=await loadExcel();
+       if(action==='template')await helper.template(data,fxMonth);
+       if(action==='master')await helper.exportMaster(file.files[0],data);
+       if(action==='import'){
+         const edits=await helper.changes(file.files[0],data);
+         if(!edits.length){fail(Error('没有检测到汇率变化'));return}
+         diff.innerHTML=table('日期 工作台 Excel',edits.map(r=>[r.day,rateText(data.rates[r.day]),rateText(+r.rate)]))+
+           '<button id=fxConfirm class=primary>确认保存 '+edits.length+' 天汇率</button> <button id=fxCancel>取消</button>';
+         el('fxCancel').onclick=()=>{diff.replaceChildren();note.textContent=''};
+         el('fxConfirm').onclick=async()=>{
+           if(fxBusy)return;
+           if(edits.length>366){note.textContent='每次最多 366 天，请分年导入';return}
+           fxBusy=true;disable(true);
+           try{
+             const changes=edits.map(r=>({...r,revision:revision(r.day)}));
+             const result=await api('/fx/apply',{ledger:data.ledger,changes:JSON.stringify(changes)});
+             fxNotice='已保存 '+result.count+' 天汇率';fxBusy=false;
+             if(page===11)await ratesPage();
+           }catch(e){fail(e)}
+         };
+       }
+       note.textContent=action==='import'?'请核对下方汇率差异，确认后保存':'已生成 Excel 副本';
+       fxBusy=false;disable(false);
+     }catch(e){fail(e)}
+   }
+   el('fxTemplate').onclick=()=>excel('template');
+   for(const [id,action] of [['fxMaster','master'],['fxImport','import']])el(id).onclick=()=>{
+     file.value='';file.onchange=()=>{if(file.files.length)excel(action)};file.click()
+   };
    disable(fxBusy);
    form.onsubmit=async e=>{
      e.preventDefault();
      if(fxBusy)return;
      const rate=value.valueAsNumber;
      if(!Number.isFinite(rate)||rate<=0){note.textContent='请输入大于 0 的汇率';return}
-     if(rate===data.rates[day]){note.textContent='今日汇率未变化';return}
+     if(rate===data.rates[day]){note.textContent='所选日期汇率未变化';return}
      if(data.rates[day]!=null&&!confirm('将 '+day+' 汇率由 '+rateText(data.rates[day])+' 修改为 '+rateText(rate)+'？'))return;
      fxBusy=true;disable(true);note.textContent='正在保存…';
      try{
-       const result=await api('/fx/apply',{day,rate:rate.toFixed(8),revision:data.revision});
+       const result=await api('/fx/apply',{day,rate:rate.toFixed(8),revision:revision(day),ledger:data.ledger});
+       fxMonth=day.slice(0,7);
        fxNotice=result.day+' 汇率已保存 · 1 CNY = '+rateText(result.rate)+' RUB';
        fxBusy=false;
        if(page===11)await ratesPage();

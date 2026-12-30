@@ -30,7 +30,7 @@ type PriceStatus={offer:string;state:string;reason:string;refreshedAt?:string;ch
 type SyncState='cached'|'syncing'|'rate_limited'|'error'|'ok'|'idle';
 type View={priceUpdates?:PriceStatus[];pendingPrices?:string[];syncError?:string;issueStage?:string|null;syncState?:SyncState;retryAt?:string|null;promoRetryAt?:string|null;siteAt?:string|null;promoAt?:string|null;snapshot:{at:string;rows:PriceRow[]}|null;targets:Target[];manufacturerPrices?:ManufacturerPrice[];costs:FeeRecord[];models:SheetModel[];alertPercent:number};
 type ChangedProduct=Pick<PricePick,'storeId'|'offer'>;
-const localTime=(value:string)=>new Date(value).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
+const localTime=(value:string)=>new Date(value).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const num=(v:number|null)=>v===null?'—':v.toLocaleString('zh-CN',{maximumFractionDigits:2});
 const money=(v:number|null,unit:string)=>v===null?'—':num(v)+' '+(unit||'币种待核对');
 
