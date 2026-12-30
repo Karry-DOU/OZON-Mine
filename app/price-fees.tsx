@@ -7,11 +7,11 @@ import type {PriceRow} from '../lib/pricing';
 
 const fmt=(n:number)=>n.toLocaleString('zh-CN',{maximumFractionDigits:2});
 const amount=(n:number|null|undefined)=>n==null?'—':fmt(n);
-export function ProfitValue({price,values,unit,empty}:{price:number|null;values:Amounts;unit:string;empty:string}){
+export function ProfitValue({price,values,unit,empty,hideUnit}:{hideUnit?:boolean;price:number|null;values:Amounts;unit:string;empty:string}){
   if(!price||!unit)return <span className="fee-muted">{empty}</span>;
   const {profit,margin}=estimate(price,values);
-  if(profit===null||margin===null)return <span className="fee-muted">待补费用</span>;
-  return <span className={profit<0?'fee-loss':'fee-value'}><strong>{fmt(profit)} {unit}</strong><small>{fmt(margin)}%</small></span>;
+  if(profit===null||margin===null)return <span className="fee-muted missing-fees">待补费用</span>;
+  return <span className={profit<0?'fee-loss':'fee-value'}><strong>{fmt(profit)}{!hideUnit&&' '+unit}</strong><small>{fmt(margin)}%</small></span>;
 }
 export function FeeDialog({title,onClose,locked,children}:{title:string;onClose:()=>void;locked:boolean;children:ReactNode}){
   const ref=useRef<HTMLDialogElement>(null);
