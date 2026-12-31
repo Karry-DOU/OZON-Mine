@@ -1,5 +1,6 @@
 // Run after npm run build. All outbound requests are handled by the mock below.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readdirSync} from 'node:fs';
@@ -652,10 +653,68 @@ try{
     assert.equal(await staged(ticket),0);
     assert.equal(await postedDay(),before);
   });
+  await test('ledger clock authenticates machine requests and resumes without replacing manual batches',async()=>{
+    const admin=(kind,config)=>json(endpoint,JSON.stringify({kind,config}),headers);
+    const settings=()=>json(endpoint+'?ozon=1');
+    const machine=(action,token,extra={})=>mf.dispatchFetch(origin+'/api/ledger-clock',{
+      method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{}),...extra},
+      body:JSON.stringify({action})});
+    const secretKey='cloud-report:clock-secret';
+    const rotate=()=>admin('clock-secret-rotate');
+    assert.equal((await machine('status','wrong')).status,403);
+    assert.equal((await call(endpoint,JSON.stringify({kind:'clock-secret-rotate'}),{})).status,403);
+    const first=await rotate();
+    const {token}=await rotate();
+    assert.ok(/^[0-9a-f]{64}$/.test(token));
+    const hash=createHash('sha256').update(token).digest('hex');
+    assert.ok(JSON.parse(await stateValue(secretKey))===hash);
+    const view=await settings();
+    assert.equal(view.clockConfigured,true);
+    assert.deepEqual(view.clockConfig,{enabled:true,kind:'all',days:2});
+    assert.ok(!JSON.stringify(view).includes(hash)&&!JSON.stringify(view).includes(token));
+    for(const value of [undefined,'wrong',first.token])assert.equal((await machine('status',value)).status,403);
+    for(const extra of [{origin},{cookie:'unrelated=1'},{'x-workbench-id':'1'},{'oai-authenticated-role':'test'},{'content-type':'text/plain'}])
+      assert.equal((await machine('status',token,extra)).status,403);
+    const run=async action=>{
+      const r=await machine(action,token);
+      assert.equal(r.status,200);
+      const payload=await r.json();
+      assert.doesNotMatch(JSON.stringify(payload),/ticket|client_id|tasks|failures/);
+      return payload;
+    };
+    assert.equal((await run('status')).autoEnabled,true);
+    const auto=await run('ensure');
+    assert.equal(auto.started,true);
+    assert.equal(auto.job.end,view.today);
+    assert.equal(Date.parse(auto.job.end)-Date.parse(auto.job.start),86400000);
+    await cancel((await readRun()).ticket);
+    await admin('clock-config',{enabled:false,kind:'ads'});
+    assert.deepEqual(await run('ensure'),{started:false,running:false,skipped:'disabled'});
+    const manual=await startPair();
+    const original=await readRun();
+    assert.equal((await run('ensure')).started,false);
+    assert.deepEqual(await readRun(),original);
+    await put(jobKey,JSON.stringify({...original,retryAt:Date.now()+60000}));
+    assert.ok((await run('tick')).waitMs>0);
+    await put(jobKey,JSON.stringify(original));
+    await put(lockKey,String(Date.now()+60000));
+    assert.equal((await run('tick')).busy,true);
+    await db.prepare('DELETE FROM monitor_state WHERE key=?').bind(lockKey).run();
+    assert.ok((await readRun()).ticket===manual);
+    const done=await run('tick');
+    assert.equal(done.running,false);
+    assert.equal(done.job.percent,100);
+    assert.equal((await run('tick')).running,false);
+    await admin('clock-secret-revoke');
+    assert.equal(await stateValue(secretKey),undefined);
+    assert.equal((await machine('status',token)).status,403);
+    assert.equal((await settings()).clockConfigured,false);
+  });
   const staff='reader@example.invalid';
   assert.equal((await call('/auth/create',new URLSearchParams({email:staff,password}))).status,303);
   const staffLogin=await call('/auth/login',new URLSearchParams({email:staff,password}));
   cookie=staffLogin.headers.get('set-cookie').split(';')[0];
+  assert.equal((await call(endpoint,JSON.stringify({kind:'clock-secret-rotate'}),headers)).status,403);
   assert.equal((await call(adjustments)).status,403);
   assert.equal((await call(adjustments,commit,headers)).status,403);
   assert.equal((await call(endpoint,submitCloud('seller'),headers)).status,403);

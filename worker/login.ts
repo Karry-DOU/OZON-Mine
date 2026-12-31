@@ -48,6 +48,12 @@ async function limit(db:D1Database,key:string,max:number,now:number){
 }
 export async function gate(req:Request,env:Env):Promise<Request|Response>{
  const url=new URL(req.url),path=url.pathname,post=req.method==='POST',headers=new Headers(req.headers);
+ if(path==='/api/ledger-clock'){
+  if(!post||headers.has('cookie')||headers.has('origin')||
+    [...headers.keys()].some(k=>k.startsWith('oai-authenticated-')||k.startsWith('x-workbench-')))
+   return Response.json({error:'仅允许后台任务访问'},{status:403});
+  return req;
+ }
  const upstream=headers.has('oai-authenticated-user-id')||headers.has('oai-authenticated-user-email');
  for(const key of [...headers.keys()])if(key.startsWith('oai-authenticated-')||key.startsWith('x-workbench-'))headers.delete(key);
  const token=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-kroom=([a-f0-9]{64})(?:;|$)/)?.[1];

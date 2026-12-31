@@ -22,7 +22,7 @@ function failures(r:Run|null){
 function visible(r:Run|null){
  if(!r)return null;
  const {ticket,kind,start,end,running,failed,message,at,percent}=r;
- return {ticket,kind,start,end,running,failed,message,at,percent,retries:r.retries??0,retryAt:r.retryAt,failures:failures(r)};
+ return {index:r.index,total:r.total,ticket,kind,start,end,running,failed,message,at,percent,retries:r.retries??0,retryAt:r.retryAt,failures:failures(r)};
 }
 export async function status(){return visible(await current())}
 const valid=(d:string)=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;

@@ -7,6 +7,7 @@ import {live} from '../../../lib/live-ozon';
 import {isWorkspaceOwner} from '../../../lib/account-permissions-server';
 import {liteId} from '../../../lib/lite-source';
 import {archivedLedger,ledger} from '../../../lib/sites-reports';
+import {clockSettings,manageClock} from '../../../lib/ledger-clock';
 export async function GET(req:Request){
  try{const user=await authorize(req);
  if(new URL(req.url).searchParams.has('daily'))return await dailySales(await isWorkspaceOwner(user));
@@ -16,7 +17,7 @@ export async function GET(req:Request){
    if(params.has('archive'))return reply(await archivedLedger(params.get('version')));
    const {id}=await ledger();
    const mark=await published(id);
-   return reply({standalone:id===liteId,job:await status(),today:today(),configured:true,latest:mark?.seller||today(),published:mark?.at,seller:mark?.seller,ads:mark?.ads});
+   return reply({...await clockSettings(),standalone:id===liteId,job:await status(),today:today(),configured:true,latest:mark?.seller||today(),published:mark?.at,seller:mark?.seller,ads:mark?.ads});
  }
  const task=await status();
  return reply({configured:true,pending:task?.running?new Date(task.at).toISOString():null,delayed:!!task?.running&&Date.now()-task.at>300000})}catch(e){return failure(e)}
@@ -27,6 +28,7 @@ export async function POST(req:Request){
    if(req.headers.get('x-sync-action')==='ozon'){
      if(req.headers.get('origin')!==new URL(req.url).origin||!await isWorkspaceOwner(user))return reply({error:'仅限管理员'},403);
      const body=await req.json() as Parameters<typeof begin>[0]&{ticket?:string;id?:string;part:'recent'|'comparison'|'stock';manual?:boolean};
+     if(typeof body.kind==='string'&&body.kind.startsWith('clock-'))return await manageClock(body);
      if(body.kind==='daily'){
        const store=(await getStores()).find(s=>s.id===body.id&&s.enabled&&s.sellerConfigured);
        if(!store)return reply({error:'店铺已停用或未配置 Seller API'},400);

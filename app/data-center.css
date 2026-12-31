@@ -157,3 +157,10 @@
  .dc-fill::after{display:none}
  .data-center .dc-sync :is(.dc-fill,.dc-action,.dc-action-stop,.dc-refresh,summary,summary svg){transition:none}
 }
+
+.dc-clock{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.dc-clock label{display:inline-flex;align-items:center;gap:6px}
+.dc-clock input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.dc-clock select,.dc-clock code{color:var(--ink);background:var(--surface-subtle);padding:6px 9px;border-radius:8px;max-width:100%}
+.dc-clock code{user-select:all;flex:1 1 240px;min-width:0}
+.dc-clock p{margin:8px 0 0;color:var(--muted)}

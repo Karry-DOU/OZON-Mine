@@ -1,0 +1,27 @@
+name: Ledger clock
+on:
+  schedule:
+    - cron: '13 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: ledger-clock
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ledger-clock-runner.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/ledger-clock-runner.mjs
+        env:
+          SITES_URL: ${{ secrets.SITES_URL }}
+          LEDGER_CLOCK_TOKEN: ${{ secrets.LEDGER_CLOCK_TOKEN }}

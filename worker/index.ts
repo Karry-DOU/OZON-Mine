@@ -29,7 +29,11 @@ const worker = {
         &&request.method==='POST'&&!request.headers.has('origin')&&!request.headers.has('x-workbench-id')
         &&request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()==='application/json';
       if(path==='/api/ad-clock'&&!adClock)return Response.json({error:'仅允许云端定时任务访问'},{status:403});
-      if(!allow&&!localWrite&&!clock&&!adClock)return Response.json({error:'云端账本为只读，请在本机更新'},{status:403});
+      const ledgerClock=path==='/api/ledger-clock'&&request.method==='POST'
+        &&!request.headers.has('origin')&&!request.headers.has('x-workbench-id')
+        &&request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()==='application/json';
+      if(path==='/api/ledger-clock'&&!ledgerClock)return Response.json({error:'仅允许后台任务访问'},{status:403});
+      if(!allow&&!localWrite&&!clock&&!adClock&&!ledgerClock)return Response.json({error:'云端账本为只读，请在本机更新'},{status:403});
     }
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
