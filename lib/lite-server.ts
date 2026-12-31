@@ -1,3 +1,4 @@
+import {matchShops} from './lite-shops';
 import {env} from 'cloudflare:workers';
 import {cloudBase,prefix,stamp} from './cloud-ledger';
 import {readState,reply,getStores,pageStates} from './server';
@@ -62,7 +63,7 @@ async function snapshot(req:Request){
   const list=raw.filter(b=>b.kind===k);
   return (k==='seller'?'销售':'广告')+' '+new Set(list.map(b=>b.day)).size+' 天，'+new Set(list.map(b=>b.storeId)).size+' 店';
  }).join(' ｜ ');
- const data:WindowData={start,end,revision:rev?.id??'',stores:stores.filter(s=>s.enabled).map(({id,name})=>({id,name})),
+ const data:WindowData={start,end,revision:rev?.id??'',stores:stores.filter(s=>s.enabled).map(({id,name,sellerConfigured,performanceConfigured})=>({id,name,bound:!!(sellerConfigured||performanceConfigured)})),
    history:recent,master:records.filter(r=>r.tab!=='数据修正'),facts,totals,coverage,products,expenses};
  return {id,base,rev,mark,raw,records,data};
 }
@@ -97,7 +98,11 @@ export async function liteLedger(req:Request,by:string){
  const body=JSON.parse(text) as {rows:SheetRow[];revision:string;digest?:string;action:string};
  if(!['preview','apply'].includes(body.action)||body.revision!==s.data.revision)return reply({error:changed},409);
  const at=new Date().toISOString(),{start,end,totals:before}=s.data;
- const {records,changes}=plan(body.rows,s.records,s.data.facts,new Set(s.data.stores.map(v=>v.id)),start,end,by,at);
+ if(!Array.isArray(body.rows)||body.rows.length>2000)throw Error('每批请提交 1 至 2000 行');
+ // Resolve again against this request's directory, even after a client preview.
+ const matched=matchShops(body.rows,s.data.stores);
+ if(matched.issues.length)return reply({error:'店铺绑定已变化或无法唯一匹配，请重新读取后核对',issues:matched.issues},409);
+ const {records,changes}=plan(matched.rows,s.records,s.data.facts,new Set(s.data.stores.map(v=>v.id)),start,end,by,at);
  const after=projectDays(s.raw,records).totals;
  const input=JSON.stringify([s.id,s.base,s.mark,s.rev,s.data.stores,start,end,by,changes.map(c=>[c.key,c.after.cells])]);
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input)))).join('.');

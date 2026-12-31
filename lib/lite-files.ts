@@ -5,8 +5,13 @@ import type {Worksheet,Workbook} from 'exceljs';
 export function readLiteSheet(sheet:Worksheet,tab:Tab){
  const headers=columns[tab],rows:SheetRow[]=[];
  // The formatted templates start at B8. Plain workbench exports start at A1.
- const offset=sheet.getCell('B8').value===headers[0]?1:0,header=offset?8:1;
- if(!headers.every((s,i)=>sheet.getRow(header).getCell(offset+i+1).value===s))
+ const byName=(h:unknown)=>tab==='产品参数'&&h==='店铺名称';
+ const first=sheet.getCell('B8').value;
+ const offset=first===headers[0]||byName(first)?1:0,header=offset?8:1;
+ const caption=sheet.getRow(header);
+ const named=byName(caption.getCell(offset+1).value);
+ const legacy=tab==='产品参数'&&!named&&offset===1&&caption.getCell(18).value==='原店名';
+ if(!headers.every((s,i)=>(i===0&&named)||caption.getCell(offset+i+1).value===s))
   throw Error(tab+' 表头不匹配，请使用原始模板或工作台导出的明细');
  if(sheet.rowCount>50008||sheet.columnCount>50)throw Error('工作表过大，请分批上传');
  sheet.eachRow((row,line)=>{
@@ -21,6 +26,15 @@ export function readLiteSheet(sheet:Worksheet,tab:Tab){
   });
   if(cells.every(c=>c===null))return;
   if(tab==='数据修正'&&cells.slice(8).every(c=>c===null))return;
+  if(named||legacy){
+   const name=named?cells[0]:row.getCell(18).value;
+   if(name!=null&&typeof name!=='string')throw Error('产品参数 第 '+line+' 行，店铺名称须为文本');
+   if(named)cells[0]=null;
+   if(named||name||!cells[0]){
+    rows.push({tab,line,cells,storeName:name??''});
+    return;
+   }
+  }
   rows.push({tab,line,cells});
  });
  return rows;

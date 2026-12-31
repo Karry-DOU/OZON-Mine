@@ -6,14 +6,14 @@ export const columns={"产品参数":["店铺ID","Ozon SKU","生效日期","商�
 export const fields=["订单单价","订单件数","费用金额","退货件数","广告花费"];
 export const groups=["待分类","平台费用","物流费用","退货费用","仓储费用","推广费用","入库费用","赔偿与调整","罚款","店铺服务","其他"];
 export type Tab=keyof typeof columns;
-export type SheetRow={tab:Tab;line:number;cells:Line};
+export type SheetRow={tab:Tab;line:number;cells:Line;storeName?:string};
 export type RecordRow={tab:Tab;cells:Line;at:string;by:string};
 export type Change={key:string;before:RecordRow|null;after:RecordRow};
 export type Fact={
  key:string;cells:Line;state:string;label:string;by:string;at:string;locked:boolean;category?:string;via?:FeeMatch;originalName?:string;
 };
 export type WindowData={
- start:string;end:string;revision:string;stores:{id:string;name:string}[];
+ start:string;end:string;revision:string;stores:{id:string;name:string;bound?:boolean}[];
  master:RecordRow[];facts:Fact[];history:Change[];totals:Totals;coverage:string;
  products:ProductSummary[];expenses:FeeSummary[];
 };
