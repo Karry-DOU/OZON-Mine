@@ -1,4 +1,4 @@
-import {OrderPriceError} from './cloud-price';
+import {safeField,syncReason} from './cloud-diagnostics';
 import {env} from 'cloudflare:workers';
 import {getStores,compareState,readState,reply,reportLease,writeState} from './server';
 import {collectDay} from './cloud-source';
@@ -9,7 +9,7 @@ const key='cloud-report:job';
 type Task={id:string;name:string;kind:'ads'|'seller';client:string};
 type RequestRange={start:string;end:string;kind:string};
 type SyncFailure=RequestRange&{at:number;message:string};
-type Run=RequestRange&{failures?:SyncFailure[];ticket:string;base:string;tasks:Task[];index:number;total:number;running:boolean;failed:boolean;message:string;at:number;percent:number};
+type Run=RequestRange&{returnReviewCount?:number;failures?:SyncFailure[];ticket:string;base:string;tasks:Task[];index:number;total:number;running:boolean;failed:boolean;message:string;at:number;percent:number};
 const current=()=>readState<Run>(key);
 function failures(r:Run|null){
  if(!r)return [];
@@ -95,13 +95,15 @@ export async function advance(ticket:string,cancel=false){
    await writeState(stage(run)+day+':'+task.kind+':'+encodeURIComponent(s.id),data);
    const index=run.index+1,running=index<run.total;
    const scope=[...new Set(run.tasks.map(t=>t.kind==='seller'?'销售、计费和退货':'广告'))].join('、');
-   const next={...run,index,running,at:Date.now(),percent:Math.floor(index*100/run.total),
-     message:running?day+' · '+s.name+' · '+index+'/'+run.total:scope+'已更新 · '+new Set(run.tasks.map(t=>t.id)).size+' 家店铺'};
+   const returnReviewCount=(run.returnReviewCount??0)+(data.returnReviews?.length??0);
+   const progress=running?day+' · '+safeField(s.name)+' · '+index+'/'+run.total:scope+'已更新 · '+new Set(run.tasks.map(t=>t.id)).size+' 家店铺';
+   const next={...run,index,running,returnReviewCount,at:Date.now(),percent:Math.floor(index*100/run.total),
+     message:progress+(returnReviewCount?' · '+returnReviewCount+' 条退货记录待核实，未计入统计':'')};
    if(!running)await publish(run,next);
    else await compareState(key,next,run);
   }catch(e){
-   const reason=e instanceof OrderPriceError?e.message:e instanceof Error&&!/secret|token|key=|bearer/i.test(e.message)?e.message.slice(0,110):'请求异常';
-   const failed={...run,running:false,failed:true,at:Date.now(),message:day+' · '+task.name+' · '+reason+'，本批未发布'};
+   const reason=syncReason(e);
+   const failed={...run,running:false,failed:true,at:Date.now(),message:day+' · '+safeField(task.name)+' · '+reason+'，本批未发布'};
    if(await compareState(key,failed,run)){
     const from=stage(run);
     await db().prepare('DELETE FROM monitor_state WHERE key>=? AND key<?').bind(from,from+'~').run();

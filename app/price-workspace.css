@@ -136,7 +136,7 @@
 #price-workspace .price-count b {margin-left:6px;color:var(--price-accent);font-weight:600}
 #price-workspace :is(.prices-unified,.selection-toolbar,.price-bulk-actions)>.button,
 #price-workspace .prices-unified :is(.work-filter-trigger,.price-search input),
-#price-workspace .price-bulk-actions>select {
+#price-workspace .price-bulk-actions>.price-history-trigger {
   box-sizing:border-box;min-height:var(--price-control);height:var(--price-control);border-radius:9px;
   font-size:13px;line-height:1.3;white-space:nowrap;
 }
@@ -216,7 +216,7 @@
   color:var(--price-ink);text-decoration:none;text-align:left;
 }
 #price-workspace .price-grid .fee-offer:hover {color:var(--price-accent);text-decoration:underline}
-#price-workspace .price-grid .price-store-name {
+#price-workspace :is(.price-grid,.price-result-table) .price-store-name {
   flex:none;max-width:40%;font-size:11px;line-height:17px;font-weight:500;
   border-radius:6px;padding:0 5px;background:color-mix(in srgb,var(--price-subtle) 9%,transparent);color:var(--price-subtle);
 }
@@ -271,8 +271,10 @@
   #price-workspace .price-search {grid-column:1/-1}
   #price-workspace .price-category-toolbar :is(.work-filter-trigger,.sku-category-filter) {max-width:100%;width:100%;padding-inline:0;justify-content:center;gap:3px}
   #price-workspace .price-category-toolbar .work-filter-trigger {padding:0 3px;font-size:12px}
-  #price-workspace .price-bulk-actions>.button {flex:1;padding-inline:6px;font-size:12px;gap:4px}
-  #price-workspace .price-bulk-actions>.button.clear-picks {flex:none}
+  #price-workspace .price-bulk-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #price-workspace .price-bulk-actions:has(>:nth-child(4):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #price-workspace .price-bulk-actions>.button:nth-child(5):last-child {grid-column:span 2}
+  #price-workspace .price-bulk-actions>:is(.button,.price-history-trigger) {width:100%;min-width:0;padding-inline:4px;font-size:12px;gap:3px}
   #price-workspace .price-count {font-size:11px}
   #price-workspace .price-count b {display:block;margin:0;line-height:15px}
 }
@@ -283,7 +285,7 @@
   #price-workspace .price-grid .price-identifiers {flex-wrap:wrap;gap:0}
   #price-workspace .price-grid .price-sku-list {font-size:10.5px}
   #price-workspace .selection-toolbar>.button {font-size:12px;padding:0 7px;gap:4px}
-  #price-workspace .price-bulk-actions>.button svg {display:none}
+  #price-workspace .price-bulk-actions>.button svg,#price-workspace .price-history-trigger svg:first-child {display:none}
   #price-workspace .selection-toolbar label {gap:5px;font-size:12px}
 }
 @media(max-width:365px){
