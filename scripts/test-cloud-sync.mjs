@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {setImmediate as flush} from 'node:timers/promises';
+import {memoryD1} from './worker-test-runtime.mjs';
+import {acquireReportLease} from '../lib/report-lease.ts';
+import {watchLedger} from '../app/ledger-driver.ts';
+
+test('short report leases renew once, expire and fence both late release and late renewal',async t=>{
+ const db=memoryD1();
+ t.after(()=>db.close());
+ db.prepare('CREATE TABLE monitor_state(key TEXT PRIMARY KEY,value TEXT,updated_at TEXT)').run();
+ t.mock.timers.enable({apis:['Date'],now:1000});
+ const read=()=>Number(db.prepare("SELECT value FROM monitor_state WHERE key='lock:cloud-report:job'").first('value'));
+ const take=()=>acquireReportLease(db,'cloud-report:job',90000);
+ const first=await take();
+ assert.equal(read(),91000);
+ t.mock.timers.tick(44000);
+ await first.renew();assert.equal(read(),91000);
+ t.mock.timers.tick(2000);
+ await Promise.all([first.renew(),first.renew()]);
+ assert.equal(read(),137000);
+ t.mock.timers.tick(45000);
+ assert.equal(await take(),null);
+ t.mock.timers.tick(45001);
+ const second=await take();
+ assert.ok(second);
+ await assert.rejects(first.renew(),/接续/);
+ await first.release();
+ assert.equal(await take(),null);
+ await second.release();
+ assert.ok(await take());
+});
+
+test('driver wakes on visibility, coalesces polls, reports contention and reconnects after a timeout',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','Date'],now:1000});
+ const tab=new EventTarget();
+ tab.visibilityState='visible';
+ const wake=()=>tab.dispatchEvent(new Event('visibilitychange'));
+ let calls=0,resolve;
+ const notices=[],job={running:true,retries:0};
+ const stop=watchLedger(async()=>{
+  calls++;
+  if(calls===1)return true;
+  if(calls===2)throw new DOMException('timeout','TimeoutError');
+  if(calls===3)return new Promise(done=>{resolve=done});
+  return false;
+ },()=>job,text=>notices.push(text),tab);
+ t.after(stop);
+ await flush();
+ assert.match(notices.at(-1),/等待/);
+ tab.visibilityState='hidden';wake();assert.equal(calls,1);
+ tab.visibilityState='visible';wake();await flush();
+ assert.match(notices.at(-1),/重连/);
+ wake();wake();await flush();assert.equal(calls,3);
+ job.retries=1;
+ resolve(false);await flush();assert.equal(notices.at(-1),'');
+ t.mock.timers.tick(1999);assert.equal(calls,3);
+ t.mock.timers.tick(1001);await flush();assert.equal(calls,4);
+ job.retryAt=Date.now()+9000;
+ wake();await flush();
+ t.mock.timers.tick(8000);assert.equal(calls,5);
+ t.mock.timers.tick(1000);await flush();assert.equal(calls,6);
+ stop();wake();t.mock.timers.tick(60000);assert.equal(calls,6);
+});

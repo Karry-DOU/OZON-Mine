@@ -1,5 +1,6 @@
 'use client';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
+import type {DriverNotice} from './ledger-driver';
 import {RefreshCw,AlertCircle,ChevronDown,Square} from 'lucide-react';
 import {MergeTabs} from './merge-tabs';
 
@@ -36,19 +37,28 @@ export function LedgerSync({data,refresh,initialStart}:{data:Progress;refresh:()
  const [start,from]=useState(initialStart),[end,to]=useState(data.today),[kind,select]=useState('all');
  const [busy,lock]=useState(false),[error,note]=useState('');
  const job=data.job,running=!!job?.running;
+ const [waitingAt,setWaitingAt]=useState<number>();
+ const [notice,setNotice]=useState<DriverNotice>();
+ useEffect(()=>{
+  const receive=(event:Event)=>setNotice((event as CustomEvent<DriverNotice>).detail);
+  window.addEventListener('ledger:driver',receive);
+  return ()=>window.removeEventListener('ledger:driver',receive);
+ },[]);
+ const hint=running&&waitingAt===job?.at?'当前分片正在处理，请稍后再停止':
+  running&&(!notice?.ticket||notice.ticket===job?.ticket)?notice?.message:'';
  async function submit(){
   if(busy)return;
   if(!running&&(!start||!end||end<start||end>data.today||Date.parse(end)-Date.parse(start)>30*86400000)){
    note('请选择不超过 31 天的有效日期范围');return;
   }
   if(!confirm(running?'停止本次云端任务？未发布的数据将丢弃。':start+' 至 '+end+' · 同步授权店铺的'+label(kind)+'？'))return;
-  lock(true);note('');
+  lock(true);note('');setWaitingAt(undefined);
   try{
    const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Action':'ozon'},
-    body:JSON.stringify(running?{kind:'cancel',ticket:job?.ticket}:{kind,start,end})});
+    signal:AbortSignal.timeout(15000),body:JSON.stringify(running?{kind:'cancel',ticket:job?.ticket}:{kind,start,end})});
    const result=await r.json() as {job?:Job;error?:string};
    if(!r.ok)throw Error(result.error||'提交失败');
-   if(running&&result.job?.running)note('当前分片正在处理，请稍后再停止');
+   if(running&&result.job?.running&&result.job.ticket===job?.ticket){setWaitingAt(result.job.at);return}
    window.dispatchEvent(new Event('ledger:changed'));
   }catch(e){note(e instanceof Error?e.message:'提交失败')}finally{lock(false);refresh()}
  }
@@ -82,7 +92,7 @@ export function LedgerSync({data,refresh,initialStart}:{data:Progress;refresh:()
      <label>结束<input type="date" value={end} min={start} max={data.today} onChange={e=>to(e.target.value)}/></label>
      <button type="button" className="dc-action" disabled={busy} onClick={submit}>开始同步</button>
     </div>}
-    <p role="status" className="dc-status"><span>{status}</span> {count&&<span className="dc-count">{count[1]}</span>}</p>
+    <p role="status" className="dc-status"><span>{status}{hint&&<><br/><small>{hint}</small></>}</span> {count&&<span className="dc-count">{count[1]}</span>}</p>
    </div>
    {error&&<p role="alert">{error}</p>}
    {failures.length>0&&<details className="dc-history"><summary><AlertCircle size={14} aria-hidden="true"/>同步异常记录 · 最近 {failures.length} 次<ChevronDown size={14} aria-hidden="true"/></summary>

@@ -5,9 +5,10 @@ import './live-ozon.css';
 import {IssueFold} from './issue-fold';
 import {refreshClusters} from '../lib/cluster-refresh';
 import {SyncButton} from './sync-button';
+import {watchLedger,type DriverNotice} from './ledger-driver';
 const kinds:Record<string,string>={sales:'seller',finance:'seller',adReport:'ads',advertising:'ads',overview:'stock',clusters:'stock',alerts:'stock',plans:'stock',skuReport:'products',returnReport:'seller',returns:'seller',storage:'seller'};
 const labels:Record<string,string>={seller:'销售、计费与退货',ads:'广告',all:'全部报表',stock:'库存与销量',products:'商品'};
-type Job={ticket:string;kind:string;running:boolean;failed:boolean;percent:number;message:string;start:string;end:string;at:number};
+type Job={ticket:string;retries?:number;retryAt?:number;kind:string;running:boolean;failed:boolean;percent:number;message:string;start:string;end:string;at:number};
 const endpoint='/api/ledger-sync?ozon=1';
 export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;stores?:Parameters<typeof refreshClusters>[0]}){
  const [revision,bump]=useState(0);
@@ -16,6 +17,7 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
   window.addEventListener('ledger:changed',change);
   return ()=>window.removeEventListener('ledger:changed',change);
  },[]);
+ const [driver,setDriver]=useState('');
  const [connected,setConnected]=useState(false);
  const [step,setStep]=useState<{value:number;label:string}>();
  const [stockDone,setStockDone]=useState(false);
@@ -25,30 +27,35 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
  const [previousTab,setPreviousTab]=useState(tab);
  if(previousTab!==tab){setPreviousTab(tab);toggle(false);select(kinds[tab]);note('')}
  useEffect(()=>{
-  let stopped=false,timer:ReturnType<typeof setTimeout>;
+  let stopped=false;
   async function poll(){
-   try{
-    const r=await fetch(endpoint,{cache:'no-store'});if(!r.ok)throw Error();
-    const data=await r.json() as {today:string;job?:Job;latest:string;configured:boolean};
-    if(stopped)return;
-    setConnected(data.configured);day(data.today);a(old=>old||data.latest||data.today);z(old=>old||data.today);
-    if(data.job?.running){
-      current.current=data.job;
-      set(data.job);
-      const step=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Action':'ozon'},
-        body:JSON.stringify({kind:'advance',ticket:data.job.ticket})});
-      if(!step.ok)throw Error();
-      note('');
-      data.job=(await step.json() as {job:Job}).job;
-      if(stopped)return;
-    }
-    const prev=current.current,j=data.job;
-    if(j&&!j.running&&!j.failed&&(prev?.running||prev&&prev.ticket!==j.ticket||!prev&&revision>0))latest.current();
-    if(!prev||j&&j.at>=prev.at){current.current=j;set(j)}
-   }catch{if(!stopped)note('无法读取同步进度')}
-   if(!stopped)timer=setTimeout(poll,current.current?.running?850:60000);
+   const r=await fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+   if(!r.ok)throw Error();
+   const data=await r.json() as {today:string;job?:Job;latest:string;configured:boolean};
+   if(stopped)return false;
+   setConnected(data.configured);day(data.today);a(old=>old||data.latest||data.today);z(old=>old||data.today);
+   let waiting=false;
+   if(data.job?.running){
+    current.current=data.job;
+    set(data.job);
+    if((data.job.retryAt??0)>Date.now())return false;
+    const step=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Action':'ozon'},
+      body:JSON.stringify({kind:'advance',ticket:data.job.ticket}),signal:AbortSignal.timeout(95000)});
+    if(!step.ok)throw Error();
+    const result=await step.json() as {job:Job;busy?:boolean};
+    if(stopped)return false;
+    data.job=result.job;waiting=!!result.busy;
+   }
+   const prev=current.current,j=data.job;
+   if(j&&!j.running&&!j.failed&&(prev?.running||prev&&prev.ticket!==j.ticket||!prev&&revision>0))latest.current();
+   if(!j||!prev||j.at>=prev.at){current.current=j;set(j)}
+   return waiting&&!!j?.running;
   }
-  void poll();return ()=>{stopped=true;clearTimeout(timer)}
+  const stop=watchLedger(poll,()=>current.current,message=>{
+   setDriver(message);
+   window.dispatchEvent(new CustomEvent<DriverNotice>('ledger:driver',{detail:{ticket:current.current?.ticket,message}}));
+  });
+  return ()=>{stopped=true;stop()};
  },[revision]);
  async function submit(mode:string,s=start,e=end,confirmed=false){
   if(busy||job?.running){note('已有同步任务正在处理');return}
@@ -90,7 +97,7 @@ export function LiveOzon({tab,refresh,stores}:{tab:string;refresh:()=>void;store
   return ()=>window.removeEventListener('ozon:report',startJob)
  });
  if(!kinds[tab]||(tab==='sales'&&!connected))return null;
- const status=step?.label||message||(job&&(job.running||job.kind===kinds[tab]||job.kind==='all')?[labels[job.kind],job.kind==='stock'?'':job.start+' 至 '+job.end,job.message].filter(Boolean).join(' '):'');
+ const status=step?.label||message||(job?.running&&driver)||(job&&(job.running||job.kind===kinds[tab]||job.kind==='all')?[labels[job.kind],job.kind==='stock'?'':job.start+' 至 '+job.end,job.message].filter(Boolean).join(' '):'');
  const warning=status&&(!message&&job?.failed||/失败|不全|未配置|异常|无法|限流|保留原值/.test(status));
  const direct=['stock','products'].includes(kinds[tab]);
  return <div className="ozon-live">

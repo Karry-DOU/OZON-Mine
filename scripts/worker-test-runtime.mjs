@@ -3,7 +3,7 @@
 import {registerHooks} from 'node:module';
 import {DatabaseSync} from 'node:sqlite';
 
-function memoryD1(){
+export function memoryD1(){
   const db=new DatabaseSync(':memory:');
   function prepare(sql,values=[]){
     const statement=db.prepare(sql);

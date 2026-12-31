@@ -40,6 +40,7 @@ const modules=['index.js',...files].map(x=>({type:'ESModule',path:'dist/server/'
 const requested=[];
 const fboRequests=[],fbsRequests=[],fbsPages=[];
 let financeResponse,returnResponse,malformedFinance=false;
+let interceptCloud;
 let cloud=false,broken=false,badPrice=false,withFees=false;
 let incomplete=false,emptySales=false;
 const mf=new Miniflare({
@@ -52,6 +53,8 @@ const mf=new Miniflare({
     if(path==='/api/client/statistics/daily/json')return Response.json({rows:[{date:'2026-01-02',id:1,moneySpent:33,views:10,clicks:2}]});
     const body=await request.json();
     if(cloud){
+      const stub=await interceptCloud?.(path);
+      if(stub)return stub;
       if(path==='/v3/posting/fbo/list'){
         fboRequests.push(body);
         return Response.json({postings:[{posting_number:'cloud',status:'delivered',products:[{sku:42,offer_id:'toy',quantity:2,price:badPrice?'bad':null}],financial_data:{products:[{sku:'42',price:'123.4567'}]}}],has_next:false});
@@ -510,6 +513,144 @@ try{
     await put('cloud-day:next:2026-12-16:seller:a',JSON.stringify({...block,day:'2026-12-16',orderLines:[],finance:[]}));
     const twoDays=await read('&shop=a');
     assert.equal(twoDays.quoteThrough,'2026-12-16');assert.equal(twoDays.quoteMean,11);
+  });
+  const jobKey='cloud-report:job',lockKey='lock:'+jobKey;
+  const readRun=async()=>JSON.parse(await stateValue(jobKey));
+  const cancel=ticket=>json(endpoint,JSON.stringify({ticket,kind:'cancel'}),headers);
+  const staged=async ticket=>(await db.prepare('SELECT count(*) AS n FROM monitor_state WHERE key LIKE ?')
+    .bind('cloud-stage:'+ticket+':%').first()).n;
+  const startPair=async()=>{
+    const {job}=await json(endpoint,submitCloud('seller','2026-01-01','2026-01-02'),headers);
+    assert.equal((await advance(job.ticket)).job.percent,50);
+    assert.equal(await staged(job.ticket),1);
+    return job.ticket;
+  };
+  await test('two concurrent reads keep FBO before FBS, preserve prices and never exceed two requests',async()=>{
+    let active=0,peak=0;
+    const both=Promise.withResolvers();
+    interceptCloud=async path=>{
+      peak=Math.max(++active,peak);
+      if(active===2)both.resolve();
+      if(path.includes('/posting/')){
+        const timeout=setTimeout(both.resolve,2000);
+        await both.promise;clearTimeout(timeout);
+        if(path.includes('fbo'))await new Promise(resolve=>setTimeout(resolve,30));
+      }
+      active--;
+    };
+    const result=await syncFbs({postings:[posting('parallel')],has_next:false});
+    interceptCloud=undefined;
+    assert.equal(result.failed,false,result.message);
+    assert.equal(peak,2);
+    const block=JSON.parse(await postedDay());
+    assert.deepEqual(block.orderLines.map(r=>r[5]),['cloud','parallel']);
+    assert.deepEqual(block.prices,['123.4567','12.3456']);
+    assert.equal(block.returns.length,1);
+  });
+  await test('one slice survives 429 and gateway error, then publishes on the third attempt',async()=>{
+    const ticket=await startPair(),before=await postedDay();
+    const codes=[429,502];
+    let requests=0;
+    interceptCloud=async path=>{
+      if(path!=='/v1/returns/list')return;
+      requests++;
+      const status=codes.shift();
+      if(status)return new Response('',{status,headers:status===429?{'Retry-After':'2'}:{}});
+    };
+    for(const n of [1,2]){
+      const {job}=await advance(ticket);
+      assert.equal(job.running,true,job.message);
+      assert.equal(job.retries,n);
+      assert.match(job.message,new RegExp('第 '+n+' 次重试'));
+      assert.equal((await readRun()).index,1);
+      assert.equal(await staged(ticket),1);
+      assert.equal(await postedDay(),before);
+      if(n===1){
+        assert.ok(job.retryAt>Date.now());
+        assert.equal((await advance(ticket)).job.retries,1);
+        assert.equal(requests,1);
+        await new Promise(resolve=>setTimeout(resolve,Math.max(0,job.retryAt-Date.now())+30));
+      }
+    }
+    const done=(await advance(ticket)).job;
+    interceptCloud=undefined;
+    assert.equal(requests,3);
+    assert.equal(done.failed,false,done.message);
+    assert.equal(done.percent,100);
+    assert.equal(done.retries,0);
+    assert.equal(await staged(ticket),0);
+    assert.notEqual(await postedDay(),before);
+  });
+  await test('one deterministic error wins over a concurrent timeout and the original endpoint survives',async()=>{
+    const before=await postedDay();
+    interceptCloud=async path=>{
+      if(path==='/v3/posting/fbo/list')return new Response('',{status:408});
+      if(path==='/v4/posting/fbs/list')return new Response('',{status:404});
+    };
+    const result=await syncFbs();
+    interceptCloud=undefined;
+    assert.equal(result.failed,true,result.message);
+    assert.equal(result.retries,0);
+    assert.match(result.message,/\/v4\/posting\/fbs\/list.*HTTP 404/);
+    assert.equal(await postedDay(),before);
+  });
+  await test('a recovered slice resets retries before the next day',async()=>{
+    const {job}=await json(endpoint,submitCloud('seller','2026-01-01','2026-01-02'),headers);
+    interceptCloud=async path=>path==='/v3/posting/fbo/list'?new Response('',{status:408}):undefined;
+    assert.equal((await advance(job.ticket)).job.retries,1);
+    interceptCloud=undefined;
+    const midway=(await advance(job.ticket)).job;
+    assert.equal(midway.retries,0);
+    assert.equal(midway.percent,50);
+    assert.equal(await staged(job.ticket),1);
+    assert.equal((await cancel(job.ticket)).job.running,false);
+    assert.equal(await staged(job.ticket),0);
+  });
+  for(const [status,attempts] of [[503,3],[404,1],[403,1],[401,1]]){
+    await test('HTTP '+status+' stops after '+attempts+' attempt(s) and discards only unpublished slices',async()=>{
+      const ticket=await startPair(),before=await postedDay();
+      let calls=0;
+      interceptCloud=async path=>{
+        if(path==='/v1/finance/accrual/by-day'){calls++;return new Response('',{status})}
+      };
+      for(let i=1;i<=attempts;i++){
+        const {job}=await advance(ticket);
+        assert.equal(job.failed,i===attempts,job.message);
+        assert.equal(job.running,i<attempts);
+        assert.equal(await staged(ticket),i===attempts?0:1);
+        if(i===attempts){
+          assert.ok(job.message.includes('/v1/finance/accrual/by-day'));
+          assert.ok(job.message.includes('HTTP '+status));
+        }
+      }
+      interceptCloud=undefined;
+      assert.equal(calls,attempts);
+      assert.equal(await postedDay(),before);
+    });
+  }
+  await test('busy, stale cancel and a late Worker cannot revive a cancelled batch',async()=>{
+    const ticket=await startPair(),before=await postedDay();
+    const enter=Promise.withResolvers(),leave=Promise.withResolvers();
+    interceptCloud=async path=>{if(path==='/v3/posting/fbo/list'){enter.resolve();await leave.promise}};
+    const active=advance(ticket);
+    try{
+      await Promise.race([enter.promise,active.then(()=>{throw Error('Expected a blocked FBO read')})]);
+      const lock=await stateValue(lockKey);
+      assert.ok(Number(lock)>Date.now()&&Number(lock)<=Date.now()+90000);
+      assert.equal((await advance(ticket)).busy,true);
+      assert.equal((await cancel(ticket)).job.running,true);
+      await put(jobKey,JSON.stringify({...await readRun(),at:Date.now()-91000}));
+      assert.equal((await cancel('stale')).job.running,true);
+      assert.equal(await stateValue(lockKey),lock);
+      const stopped=(await cancel(ticket)).job;
+      assert.equal(stopped.running,false);
+      assert.match(stopped.message,/已取消/);
+      assert.equal(await stateValue(lockKey),undefined);
+      assert.equal(await staged(ticket),0);
+    }finally{leave.resolve();interceptCloud=undefined;await active}
+    assert.equal((await readRun()).running,false);
+    assert.equal(await staged(ticket),0);
+    assert.equal(await postedDay(),before);
   });
   const staff='reader@example.invalid';
   assert.equal((await call('/auth/create',new URLSearchParams({email:staff,password}))).status,303);

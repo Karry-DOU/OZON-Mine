@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:workers';
+import {acquireReportLease} from './report-lease';
 import { getChatGPTUser } from '../app/chatgpt-auth';
 import { defaults, Settings } from './model';
 import {OzonRateLimitError} from './ozon-request';
 import type {PriceRow} from './pricing';
-export type Store = { sellerConfigured?:boolean; performanceConfigured?:boolean; id: string; name: string; client_id: string; api_key: string; enabled: boolean; timezone?:string; requestSource?:string };
+export type Store = { sellerConfigured?:boolean; performanceConfigured?:boolean; id: string; name: string; client_id: string; api_key: string; enabled: boolean; timezone?:string; requestSource?:string; cloudGroup?:string };
 const runtime = () => env as unknown as { DB: D1Database; };
 export async function authorize(request: Request) {
   const user = await getChatGPTUser();
@@ -161,10 +162,12 @@ export async function stateRange<T>(prefix:string, from='', to='\uffff'):Promise
 export async function pruneState(prefix:string, before:string) {
   await runtime().DB.prepare('DELETE FROM monitor_state WHERE key >= ? AND key < ?').bind(prefix,prefix+before).run();
 }
-export async function compareState(key:string, value:unknown, previous:unknown) {
+export async function compareState(key:string, value:unknown, previous:unknown, lease?:{key:string;value:string}) {
+  const guard=lease?' AND EXISTS(SELECT 1 FROM monitor_state WHERE key=? AND value=?)':'';
   const result=previous===null
     ? await runtime().DB.prepare('INSERT INTO monitor_state(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO NOTHING').bind(key,JSON.stringify(value),new Date().toISOString()).run()
-    : await runtime().DB.prepare('UPDATE monitor_state SET value=?, updated_at=? WHERE key=? AND value=?').bind(JSON.stringify(value),new Date().toISOString(),key,JSON.stringify(previous)).run();
+    : await runtime().DB.prepare('UPDATE monitor_state SET value=?, updated_at=? WHERE key=? AND value=?'+guard)
+      .bind(JSON.stringify(value),new Date().toISOString(),key,JSON.stringify(previous),...(lease?[lease.key,lease.value]:[])).run();
   return result.meta.changes===1;
 }
 export function reply(data: unknown, status = 200) { return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}}); }
@@ -186,26 +189,8 @@ export async function acquire(key:string,leaseMs=180000) {
 /** Reuse the existing numeric lock format during rolling deploys. Only the holder
  * of the exact lease it acquired can extend or release it. */
 export function priceReportLease(client:string){return reportLease('prices:'+client);}
-export async function reportLease(scope:string){
-  const key='lock:'+scope,db=runtime().DB,now=Date.now(),duration=10*60000;
-  let until=now+duration;
-  const result=await db.prepare(`INSERT INTO monitor_state(key,value,updated_at) VALUES(?,?,?)
-    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at
-    WHERE CAST(monitor_state.value AS INTEGER) < ?`)
-    .bind(key,String(until),new Date(now).toISOString(),now).run();
-  if(!result.meta.changes)return null;
-  return {
-    async renew(){
-      const at=Date.now();
-      if(until-at>duration/2)return;
-      const next=at+duration;
-      const changed=await db.prepare('UPDATE monitor_state SET value=?,updated_at=? WHERE key=? AND value=? AND CAST(value AS INTEGER)>=?')
-        .bind(String(next),new Date(at).toISOString(),key,String(until),at).run();
-      if(!changed.meta.changes)throw new Error('同步任务已交由其他页面接续');
-      until=next;
-    },
-    release:()=>db.prepare('DELETE FROM monitor_state WHERE key=? AND value=?').bind(key,String(until)).run(),
-  };
+export function reportLease(scope:string,duration=10*60000){
+  return acquireReportLease(runtime().DB,scope,duration);
 }
 
 

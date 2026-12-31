@@ -1,6 +1,7 @@
 import {orderPrice,OrderPriceError,type Posting,type PostingEndpoint} from './cloud-price';
 import {safeField,syncReason} from './cloud-diagnostics';
 import {ozon} from './ozon';
+import {OzonRateLimitError,OzonUnavailable,OzonEndpointBusy} from './ozon-request';
 import {type Store,readState,writeState} from './server';
 import {accrualNames} from './fee-rules';
 import {readAccrualDay} from './finance-accrual';
@@ -14,21 +15,49 @@ export type ReturnReview=Pick<ReportRow,'number'|'sku'|'posting'|'time'|'quantit
 };
 type Page={postings:Posting[];has_next?:boolean;next_cursor?:string;cursor?:string};
 const limit=100;
+export function transient(error:unknown){
+ if(error instanceof OzonRateLimitError||error instanceof OzonUnavailable||error instanceof OzonEndpointBusy)return true;
+ if(!(error instanceof Error)||error instanceof OrderPriceError)return false;
+ if(['AbortError','TimeoutError'].includes(error.name))return true;
+ const message=error.message;
+ // Never inspect raw values from malformed monetary fields for retry keywords.
+ if(/价格|币种|金额|权限|凭据|已取消|accrual_id=|posting_number=|HTTP (?:400|401|403|404)\b/.test(message))return false;
+ return /HTTP (?:408|429|500|502|503|504)\b|网络(?:连接失败|断开|中断|超时)|请求超时|断开连接|连接(?:重置|超时|中断)|限流|同一接口正在处理|fetch failed|timed? ?out|ECONNRESET|ETIMEDOUT|network ?(?:error|disconnected)|socket hang up/i.test(message);
+}
 async function fromEndpoint<T>(path:string,read:()=>Promise<T>){
  try{return await read()}
  catch(error){
-  if(error instanceof OrderPriceError)throw error;
+  if(error instanceof OrderPriceError||error instanceof OzonRateLimitError||error instanceof OzonUnavailable)throw error;
+  if(error instanceof Error&&['AbortError','TimeoutError'].includes(error.name))throw Error(path+' · 网络请求超时');
+  if(error instanceof TypeError&&transient(error))throw Error(path+' · 网络连接失败');
   const reason=syncReason(error);
   throw new Error(reason.startsWith(path)?reason:path+' · '+reason);
  }
 }
 
-async function orders(store:Store,day:string,endpoint:PostingEndpoint){
+type Progress=()=>Promise<void>;
+// Drain the other lane before reporting errors so a retry never races unfinished reads.
+async function pair<A,B>(first:Promise<A>,second:Promise<B>):Promise<[A,B]>{
+ const [a,b]=await Promise.allSettled([first,second]);
+ if(a.status==='rejected'){
+  if(b.status==='rejected'&&transient(a.reason)){
+   // A permanent error wins. For concurrent throttles honor the longer cooldown.
+   const until=(e:unknown)=>e instanceof OzonRateLimitError||e instanceof OzonUnavailable?e.retryAt:0;
+   if(!transient(b.reason)||until(b.reason)>until(a.reason))throw b.reason;
+  }
+  throw a.reason;
+ }
+ if(b.status==='rejected')throw b.reason;
+ return [a.value,b.value];
+}
+
+async function orders(store:Store,day:string,endpoint:PostingEndpoint,renew?:Progress){
  const fbs=endpoint==='/v4/posting/fbs/list';
  const filter={since:day+'T00:00:00+03:00',to:day+'T23:59:59.999+03:00'};
  const prices:string[]=[],rows:Line[]=[],seen=new Set<string>(),visited=new Set<string>();
  let cursor='';
  for(let i=0;i<100;i++){
+  await renew?.();
   const page=await ozon<Page>(store,endpoint,{filter,limit,cursor,sort_dir:'asc',with:{financial_data:true}});
   if(!Array.isArray(page?.postings)||(fbs&&typeof page.has_next!=='boolean'))throw Error('订单响应异常');
   for(const p of page.postings){
@@ -69,20 +98,35 @@ async function feeDictionary(store:Store,ticket:string){
  await writeState(key,{ticket,names});
  return names;
 }
-export async function collectDay(store:Store,day:string,kind:'seller'|'ads',ticket:string){
+export async function collectDay(store:Store,day:string,kind:'seller'|'ads',ticket:string,renew?:Progress){
  const shop=store.name;
+ await renew?.();
  if(kind==='ads'){
   const auth=await adsCredential(store);
   if(!auth)throw Error('广告凭据未配置');
+  await renew?.();
   const ads=await readCampaignDays(auth,day);
+  await renew?.();
   if(ads.some(r=>r.date!==day||r.spend===null))throw Error('广告日报日期不匹配');
   return {kind,day,shop,ads,storeId:store.id};
  }
- const loadOrders=(path:PostingEndpoint)=>fromEndpoint(path,()=>orders(store,day,path));
- const fbo=await loadOrders('/v3/posting/fbo/list'),fbs=await loadOrders('/v4/posting/fbs/list');
+ const reader={...store,cloudGroup:crypto.randomUUID()};
+ const loadOrders=(path:PostingEndpoint)=>fromEndpoint(path,()=>orders(reader,day,path,renew));
+ const [fbo,fbs]=await pair(loadOrders('/v3/posting/fbo/list'),loadOrders('/v4/posting/fbs/list'));
+ await renew?.();
+ const accrualPath='/v1/finance/accrual/by-day',returnPath='/v1/returns/list';
+ const [entries,rows]=await pair(
+  fromEndpoint(accrualPath,()=>readAccrualDay(day,async last_id=>{
+   await renew?.();
+   return ozon(reader,accrualPath,{date:day,last_id});
+  })),
+  fromEndpoint(returnPath,()=>fullReport('returns',async cursor=>{
+   await renew?.();
+   return decodeReportPage('returns',await ozon(reader,returnPath,reportBody('returns',day,day,cursor)));
+  }))
+ );
+ await renew?.();
  const orderLines=[...fbo.rows,...fbs.rows],prices=[...fbo.prices,...fbs.prices];
- const accrualPath='/v1/finance/accrual/by-day';
- const entries=await fromEndpoint(accrualPath,()=>readAccrualDay(day,last_id=>ozon(store,accrualPath,{date:day,last_id})));
  const finance:Line[]=[],feeCodes:string[]=[],feeOriginals:Record<number,string>={};
  const settledUnits:Record<number,number>={},financeIssues:Record<number,string>={};
  for(const e of entries){
@@ -97,12 +141,11 @@ export async function collectDay(store:Store,day:string,kind:'seller'|'ads',tick
  }
  const feeNames:Record<string,string>={};
  if(feeCodes.some((code,i)=>code&&!feeOriginals[i])){
+  await renew?.();
   const names=await feeDictionary(store,ticket);
+  await renew?.();
   for(const code of new Set(feeCodes))if(Object.hasOwn(names,code))feeNames[code]=names[code];
  }
- const returnPath='/v1/returns/list';
- const rows=await fromEndpoint(returnPath,()=>fullReport('returns',async cursor=>decodeReportPage('returns',
-    await ozon(store,returnPath,reportBody('returns',day,day,cursor)))));
  const returns:Line[]=[],returnReviews:ReturnReview[]=[];
  for(const r of rows){
   // Keep conflicting versions for review without counting the same return twice.

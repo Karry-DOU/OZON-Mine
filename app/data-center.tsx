@@ -10,7 +10,7 @@ type ArchiveView={generated?:string;latest?:string;versions:number[];version?:nu
  periods?:{start:string;end:string;orders?:number;units?:number;sales?:number}[]};
 async function read<T>(url:string,signal:AbortSignal):Promise<T>{
  const r=await fetch(url,{signal,cache:'no-store'});
- if(!r.ok)throw Error(r.status===403?'仅管理员可维护日报和精简母版':'数据读取失败，请重试');
+ if(!r.ok)throw Object.assign(Error(r.status===403?'仅管理员可维护日报和精简母版':'数据读取失败，请重试'),{status:r.status});
  return r.json();
 }
 
@@ -48,12 +48,17 @@ export function DataCenter(){
   let timer:ReturnType<typeof setTimeout>;
   async function load(){
    try{
-    const progress=await read<Progress>(endpoint,controller.signal);
+    const progress=await read<Progress>(endpoint,AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]));
     if(controller.signal.aborted)return;
     set(progress);note('');
     timer=setTimeout(load,progress.job?.running?2400:60000);
    }catch(e){
-    if(!controller.signal.aborted){note(e instanceof Error?e.message:'读取失败');set(undefined)}
+    if(controller.signal.aborted)return;
+    if(e instanceof Error&&'status' in e&&(e.status===401||e.status===403)){
+     note(e.message);set(undefined);return;
+    }
+    note('状态读取失败，正在自动重连');
+    timer=setTimeout(load,4000);
    }
   }
   const changed=()=>bump(n=>n+1);
@@ -64,10 +69,11 @@ export function DataCenter(){
  const refresh=()=>bump(n=>n+1);
  const start=data&&data.latest<=data.today&&Date.parse(data.today)-Date.parse(data.latest)<=30*86400000?data.latest:data?.today;
  return <div className="data-center">
-  {error?<div role="alert">{error} <button className="text-button" onClick={refresh}>重新读取</button></div>:data&&start?<>
+  {error&&<div role="alert">{error} <button className="text-button" onClick={refresh}>重新读取</button></div>}
+  {data&&start?<>
    <LedgerSync data={data} initialStart={start} refresh={refresh}/>
    <LiteLedger start={start} end={data.today} published={data.published}/>
    {data.standalone&&<ArchivePanel/>}
-  </>:<PanelSkeleton cards={2} lines={5} label="正在读取数据中心"/>}
+  </>:!error&&<PanelSkeleton cards={2} lines={5} label="正在读取数据中心"/>}
  </div>;
 }
