@@ -1,23 +1,23 @@
 'use client';
 
-import {Activity, ChevronRight, Clock3, LayoutDashboard, PackageCheck, Plug, Power,
+import {Activity, RefreshCw, ChevronRight, Clock3, LayoutDashboard, PackageCheck, Plug, Power,
   ReceiptText, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, Tags,
   UserRound, X, type LucideIcon} from 'lucide-react';
-import {LedgerSync} from './ledger-sync';
+
 import {AppearanceSwitch} from './glass-layer';
 import {groups,parentView} from './operations-merge';
 
 type SidebarProps = {
   merged:boolean; railHidden:boolean; compactNav:boolean; narrowScreen:boolean;
   group:typeof groups[number]; lastTabs:Record<string,string>; tab:string;
-  accountEmail:string; storeCount:number; alertCount:number; generatedAt?:string;
-  hideRail:(hidden:boolean)=>void; toggleNav:()=>void; reload:()=>void;
+  accountEmail:string; storeCount:number; alertCount:number;
+  hideRail:(hidden:boolean)=>void; toggleNav:()=>void;
   selectView:(id:string)=>void; setView:(id:string)=>void;
 };
 
 export function DashboardSidebar({
   merged,railHidden,compactNav,narrowScreen,group,lastTabs,tab,accountEmail,
-  storeCount,alertCount,generatedAt,hideRail,toggleNav,reload,selectView,setView,
+  storeCount,alertCount,hideRail,toggleNav,selectView,setView,
 }:SidebarProps){
   return <>
     <aside className="sidebar" id="workbench-nav" inert={merged&&railHidden}>{merged&&<div className="console-id"><span className="brand-icon" role="img" aria-label="OZON"/>
@@ -33,7 +33,7 @@ export function DashboardSidebar({
         <Symbol size={19}/><span className="nav-title">{title}</span>
         {title==='库存'&&alertCount>0&&<span className="nav-count">{alertCount}</span>}
       </button>)}{label==='业务管理'&&<button className="rail-settings" title="设置" aria-label="设置" aria-current={group.title==='设置'?'page':undefined} onClick={()=>selectView(lastTabs['设置']||'accounts')}><SettingsIcon size={17}/><span className="nav-title">设置</span></button>}</section>):([['overview',LayoutDashboard,'库存总览'],['inactivity',Clock3,'滞销预警'],['advertising',Activity,'广告监控'],['prices',SlidersHorizontal,'价格监控'],['sku-categories',Tags,'货号管理'],['finance',ReceiptText,'订单监控'],['returns',PackageCheck,'退货情况'],['stopped',Power,'停售货号'],['stores',Plug,'店铺与接口'],['accounts',ShieldCheck,'网站设置']] satisfies [string,LucideIcon,string][]).map(([id,Icon,title])=><button key={id} title={title} aria-label={title} aria-current={parentView(tab)===id?'page':undefined} onClick={()=>setView(id)} className={parentView(tab)===id?'active':''}><Icon size={18}/><span className="nav-title">{title}</span>{id==='overview'&&<span className="nav-count">{alertCount}</span>}</button>)}</nav>{merged&&<div className="rail-foot">
-      <LedgerSync reload={reload} generatedAt={generatedAt}/>
+      <button className="ledger-trigger" type="button" onClick={()=>selectView('dataCenter')}><RefreshCw size={16}/><span className="ledger-copy"><b>数据中心</b><small>云端日报</small></span><ChevronRight size={15}/></button>
       <div className="rail-identity">
         <button className="account-link" title={accountEmail||'本地账号 · 网站权限'} aria-label={'账号信息 '+(accountEmail||'本地账号')} onClick={()=>selectView('accounts')}>
           <span className="rail-avatar">{accountEmail?accountEmail.slice(0,1).toUpperCase():<UserRound size={16}/>}</span>

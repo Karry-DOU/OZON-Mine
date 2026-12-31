@@ -306,7 +306,8 @@ footer button {color: var(--silver)}
   animation: glass-arrive .24s var(--ease);
 }
 .modal-head h2 {font-size: 24px; font-weight: 500; line-height: 1.35}
-.modal-head>button {display: grid; place-items: center; width: 40px; height: 40px; min-width: 40px; padding: 8px; border-radius: 50%; background: #ffffff0d; color: var(--ink)}
+.modal-head > button {display: grid; place-items: center; width: 40px; height: 40px; min-width: 40px; padding: 0; line-height: 0; border-radius: 50%; background: #ffffff0d; color: var(--ink)}
+.modal-head > button > svg {display: block; margin: 0}
 .modal-head>button:hover {background: #ffffff26}
 .form-grid, .rule-fields {gap: 20px}
 .form-grid label, .rule-fields label, .checkbox, .cost-fill label {font-size: 14px; color: var(--silver)}

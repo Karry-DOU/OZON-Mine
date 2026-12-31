@@ -1,6 +1,6 @@
 import {authorize,failure,getStores,reply,type Store} from '../../../../lib/server';
 import {editablePlanStores,type PlanStoreScope} from '../../../../lib/plan-status-access';
-import {changePlanStatus,planStatusHistory,PlanStatusConflict} from '../../../../lib/plan-status-server';
+import {setDeduction,changePlanStatus,planStatusHistory,PlanStatusConflict} from '../../../../lib/plan-status-server';
 
 function selectedStore(stores:Store[],storeId:unknown,clientId:unknown){
   return stores.find(s=>s.id===storeId&&s.client_id===clientId);
@@ -48,8 +48,13 @@ export async function POST(request:Request){
     if(!body||typeof body!=='object'||Array.isArray(body))return reply({error:'状态操作无效'},400);
     const store=selectedStore(stores,body.storeId,body.clientId);
     if(!store||!inScope(scopes,store))return reply({error:'当前账号没有该店铺的计划编辑权限'},403);
-    if(!validId(body.id)||!Number.isSafeInteger(body.revision)||Number(body.revision)<0||
-       (body.action!=='manual'&&body.action!=='restore')||
+    if(!validId(body.id)||!Number.isSafeInteger(body.revision)||Number(body.revision)<0)
+      return reply({error:'计划或版本无效'},400);
+    if(body.action==='deduction'){
+      if(typeof body.ignored!=='boolean')return reply({error:'抵扣设置无效'},400);
+      return reply(await setDeduction(store,body.id,Number(body.revision),body.ignored));
+    }
+    if((body.action!=='manual'&&body.action!=='restore')||
        (body.action==='restore'&&body.status!==undefined))
       return reply({error:'计划或状态版本无效，请重新打开计划'},400);
     const plan=await changePlanStatus(store,body.id,body.action,body.status,Number(body.revision),user);

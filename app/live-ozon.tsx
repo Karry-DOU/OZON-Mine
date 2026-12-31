@@ -5,7 +5,7 @@ import './live-ozon.css';
 import {IssueFold} from './issue-fold';
 import {refreshClusters} from '../lib/cluster-refresh';
 import {SyncButton} from './sync-button';
-const kinds:Record<string,string>={sales:'seller',finance:'seller',adReport:'ads',advertising:'ads',overview:'stock',clusters:'stock',alerts:'stock',plans:'stock',skuReport:'products',returnReport:'seller',returns:'seller',storage:'seller',dataCenter:'all'};
+const kinds:Record<string,string>={sales:'seller',finance:'seller',adReport:'ads',advertising:'ads',overview:'stock',clusters:'stock',alerts:'stock',plans:'stock',skuReport:'products',returnReport:'seller',returns:'seller',storage:'seller'};
 const labels:Record<string,string>={seller:'销售、计费与退货',ads:'广告',all:'全部报表',stock:'库存与销量',products:'商品'};
 type Job={ticket:string;kind:string;running:boolean;failed:boolean;percent:number;message:string;start:string;end:string;at:number};
 const endpoint='/api/ledger-sync?ozon=1';

@@ -14,3 +14,9 @@
 .plan-status-button span{font-size:.875rem;color:var(--accent)}
 .plan-panel .plan-status-button:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .plan-panel .plan-status-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.deduction-control{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.deduction-control .text-button{font-size:12px;font-weight:550;transition:color .18s var(--ease-apple)}
+.deduction-tag{display:inline-flex;border-radius:5px;font-size:11px;line-height:18px;padding:0 5px;color:#99550e;background:#fff2d8}
+[data-theme=dark] .deduction-tag{color:#ffd695;background:#45341d}
+.plan-panel .wb-table-scroll{--wb-min:1200px}

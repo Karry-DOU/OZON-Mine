@@ -1,5 +1,8 @@
 'use client';
-import {useRef,useState} from 'react';
+import {useEffect,useState} from 'react';
+import {MergeTabs} from './merge-tabs';
+import {TableSkeleton} from './table-skeleton';
+import {MasterTable} from './master-table';
 import {columns,fields,type Change,type Fact,type Preview,type SheetRow,type Tab,type WindowData} from '../lib/lite-master';
 import {matchShops,type ShopIssue} from '../lib/lite-shops';
 import {importLite,exportLite} from '../lib/lite-files';
@@ -68,12 +71,12 @@ function Changes({items,history=false}:{items:Change[];history?:boolean}){
  })}</tbody></table></div>;
 }
 
-export function LiteLedger({start,end}:{start:string;end:string}){
- const panel=useRef<HTMLDialogElement>(null);
+export function LiteLedger({start,end,published}:{start:string;end:string;published?:string}){
+ const [source,setSource]=useState(published),[initial]=useState({start,end});
  const [data,setData]=useState<WindowData>(),[review,setReview]=useState<Review>();
- const [from,setFrom]=useState(''),[to,setTo]=useState('');
+ const [from,setFrom]=useState(start),[to,setTo]=useState(end);
  const [busy,lock]=useState(false),[message,note]=useState('');
- const [tab,choose]=useState<Tab>('产品参数'),[mode,view]=useState('明细');
+ const [tab,choose]=useState<Tab>('产品参数'),[mode,view]=useState('精简母版');
  const [field,setField]=useState('订单单价'),[query,search]=useState(''),[store,scope]=useState(''),[status,filter]=useState('');
  const [page,turn]=useState(0),[draft,edit]=useState<Draft>({value:'',reason:'',reset:false});
  const [issues,setIssues]=useState<ShopIssue[]>([]);
@@ -90,12 +93,19 @@ export function LiteLedger({start,end}:{start:string;end:string}){
  }
  async function reload(s:string,e:string){
   setData(undefined);setReview(undefined);setIssues([]);clear();
-  setData(await request<WindowData>(endpoint(s,e)));
+   setData(await request<WindowData>(endpoint(s,e)));setSource(published);
  }
- function begin(){
-  setFrom(start);setTo(end);view('明细');panel.current?.showModal();
-  void run(()=>reload(start,end));
- }
+ useEffect(()=>{
+   let mounted=true;
+   async function init(){
+     try{
+       const result=await request<WindowData>(endpoint(initial.start,initial.end));
+       if(mounted)setData(result);
+     }catch(e){if(mounted)note(e instanceof Error?e.message:'读取母版失败')}
+   }
+   void init();
+   return ()=>{mounted=false};
+ },[initial]);
  async function send(rows:SheetRow[],digest?:string,replace=false){
   if(!data)return;
   const options={rows,replace,revision:data.revision,digest,action:digest?'apply':'preview'};
@@ -128,16 +138,15 @@ export function LiteLedger({start,end}:{start:string;end:string}){
  }
  const stale=data&&(data.start!==from||data.end!==to);
  const change=(r:Fact,reset:boolean)=>{select(r.key);edit({value:'',reason:'',reset})};
- return <>
-  <button type="button" className="lite-open" onClick={begin}>精简母版与数据修正</button>
-  <dialog className="ledger-dialog lite-panel" ref={panel} onCancel={e=>{if(busy)e.preventDefault()}} aria-label="精简母版与数据修正">
-   <div className="ledger-body">
-    <header><h2>精简母版与数据修正</h2><button type="button" disabled={busy} aria-label="关闭修正窗口" onClick={()=>panel.current?.close()}>×</button></header>
-    <p>仅影响工作台的云端日报。原账本、Ozon 在售价格和结算流水保持原样。订单日期按 UTC，退货按莫斯科时间。</p>
-    <div role="status" data-warning={!!message}>{busy?'正在核对数据…':message}</div>
-    <fieldset disabled={busy}>
+ return <section className="dc-card lite-panel">
+    <div className="dc-line"><h2>参数与修正</h2>
+     {data&&<span className="dc-state">{data.standalone?'精简母版已启用':'待启用精简母版'}</span>}
+    </div>
+    {data&&source!==published&&<p role="status">云端日报已更新，请重新读取后核对。当前修改保留在本页。</p>}
+    {(busy||message)&&<div role="status" data-warning={!!message}>{busy?'正在核对数据…':message}</div>}
+    {!data&&!message&&!busy?<TableSkeleton columns={6} rows={5} label="正在读取母版与日报"/>:<fieldset disabled={busy}>
     {review?<section>
-     <h3>{review.replace?'整本切换至精简母版':'确认调整'} · {review.changes.length} 项变更</h3>
+     <h3>{review.replace?'整本替换精简母版':'确认调整'} · {review.changes.length} 项变更</h3>
       {review.replace&&<>
        <p>产品参数 {review.rows.filter(r=>r.tab==='产品参数').length} 行，费用映射 {review.rows.filter(r=>r.tab==='费用映射').length} 行。确认后停用旧母版及旧报表入口，保留历史归档、API 流水和数据修正。未列入本次工作簿的参数和规则将移出当前母版。</p>
        {!!review.retired?.length&&<details><summary>将移出 {review.retired.length} 行，点击核对</summary>
@@ -149,7 +158,7 @@ export function LiteLedger({start,end}:{start:string;end:string}){
      <ShopPreview rows={review.rows}/>
      <Changes items={review.changes}/>
      <div className="lite-bar"><button onClick={()=>setReview(undefined)}>返回修改</button>
-      <button className="ledger-action" onClick={()=>run(()=>send(review.rows,review.digest,review.replace))}>{review.replace?'确认整本替换并停用旧母版':'确认保存 '+review.changes.length+' 项'}</button></div>
+      <button className="ledger-action" onClick={()=>run(()=>send(review.rows,review.digest,review.replace))}>{review.replace?'确认整本替换':'确认保存 '+review.changes.length+' 项'}</button></div>
     </section>:<>
      <div className="lite-bar">
       <label>开始 <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>
@@ -158,33 +167,31 @@ export function LiteLedger({start,end}:{start:string;end:string}){
       {stale?'日期已改变，请重新读取':data?.coverage}
      </div>
      {data&&!stale&&<>
-      <div className="lite-bar">{['明细','费用待确认','分类汇总','母版与导入','修改历史'].map(t=><button key={t} aria-pressed={mode===t} onClick={()=>{view(t);clear();note('')}}>{t}{t==='费用待确认'?'（'+data.totals.unmatched+'）':''}</button>)}</div>
-      {mode==='费用待确认'?<FeeReview data={data} run={run} send={send}/>:mode==='分类汇总'?<Breakdown data={data}/>:mode==='母版与导入'?<>
-       <h3>{data.standalone?'精简母版已启用 · 旧母版已停用':'整本切换至精简母版'}</h3>
-       <p>同时读取产品参数和费用映射。按名称匹配已绑定店铺，费用先匹配代码，再精确匹配俄文原名。预览后确认才会替换。</p>
+      <MergeTabs label="数据维护" items={[['精简母版','精简母版'],['费用待确认','费用待确认 · '+data.totals.unmatched],['明细','明细修正'],['分类汇总','分类汇总'],['修改历史','修改历史']]} active={mode}
+        onSelect={t=>{view(t);clear();note('')}}/>
+      {mode==='费用待确认'?<FeeReview data={data} run={run} send={send}/>:mode==='分类汇总'?<Breakdown data={data}/>:mode==='精简母版'?<>
+       <details className="dc-replace"><summary>整本替换精简母版</summary>
+         <p>同时读取产品参数和费用映射，按已绑定店铺名称匹配 ID。预览后确认替换，未列出的旧规则将移出。日报和纠偏记录保留。</p>
        <div className="lite-bar"><label>整本导入预览 <input type="file" accept=".xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(()=>upload(file,true))}}/></label></div>
-       <h3>单表更新</h3>
-       <p>只更新所选工作表中的记录，保留未列出的行。俄文原名请保留大小写、空格和标点。</p>
+       </details>
        <div className="lite-bar"><select aria-label="选择导入表" value={tab} onChange={e=>{choose(e.target.value as Tab);setIssues([]);note('')}}>{Object.keys(columns).map(t=><option key={t}>{t}</option>)}</select>
-        <label>选择文件预览 <input type="file" accept=".xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(()=>upload(file))}}/></label>
+        <label>单表更新预览 <input type="file" accept=".xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(()=>upload(file))}}/></label>
         <button onClick={()=>run(()=>exportLite(data.master))}>导出当前母版</button>
        </div>
-       {tab==='产品参数'&&<p>已绑定店铺　{data.stores.filter(s=>s.bound).map(s=>s.name+'（'+s.id+'）').join('，')||'暂无'}</p>}
+       <p>单表更新只修改文件中列出的记录。点击修订可逐行调整，保存前会显示变更预览。</p>
        {!!issues.length&&<section><h3>店铺待确认 · {issues.length} 行</h3>
         <div className="lite-scroll"><table><thead><tr><th>原表行</th><th>店铺名称</th><th>SKU</th><th>原因</th></tr></thead>
         <tbody>{issues.map(i=><tr key={i.line}><td>{i.line}</td><td>{i.name||'—'}</td><td>{i.sku}</td><td>{i.reason}</td></tr>)}</tbody></table></div>
        </section>}
        {tab==='费用映射'&&<p>新版按归属方式核算。费用代码优先，其次逐字匹配俄文原名。旧版空白归属只保留流水。可在「分类汇总」查看分摊结果。</p>}
-       {tab==='数据修正'?<p>在「明细」筛选并导出，仅填写操作、修正值和原因。恢复时请将修正值留空。修正日期须在读取范围内。</p>:<>
-        <b>{tab}　{data.master.filter(r=>r.tab===tab).length} 条</b>
-        <div className="lite-scroll"><table><thead><tr>{columns[tab].map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>
-        {data.master.filter(r=>r.tab===tab).map((r,i)=><tr key={i}>{r.cells.map((c,j)=><td key={j}>{show(c)}</td>)}</tr>)}</tbody></table></div>
+       {tab==='数据修正'?<p>在「明细修正」筛选并导出，仅填写操作、修正值和原因。恢复时请将修正值留空。修正日期须在读取范围内。</p>:<>
+         <MasterTable key={tab} tab={tab} rows={data.master.filter(r=>r.tab===tab)} onPreview={row=>run(()=>send([row]))}/>
        </>}
       </>:mode==='修改历史'?<>
        <p>最近 100 条修改，含所有日期。要恢复原值，请在明细中找到对应记录并选择「恢复」。</p>
        <Changes items={data.history} history/>
       </>:<>
-       <p>全部已同步店铺合计，筛选仅作用于下方明细。订单成本按业务日期取三项单件成本。广告花费单列，避免重复计费。</p>
+       <p>订单日期按 UTC，退货按莫斯科时间。全部已同步店铺合计，筛选仅作用于下方明细。订单成本按业务日期取三项单件成本。广告花费单列，避免重复计费。</p>
        <Summary totals={data.totals}/>
        <div className="lite-bar">
         <select aria-label="店铺" value={store} onChange={e=>{scope(e.target.value);clear()}}><option value="">全部店铺</option>{data.stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
@@ -213,8 +220,6 @@ export function LiteLedger({start,end}:{start:string;end:string}){
       </>}
      </>}
     </>}
-    </fieldset>
-   </div>
-  </dialog>
- </>;
+    </fieldset>}
+ </section>;
 }

@@ -129,7 +129,10 @@ export function InventoryPanel({
       '商品名',
       '分类',
       '可售库存',
-      '调拨在途',
+      '在途',
+      '申请中',
+      '在途抵扣',
+      '申请中抵扣',
       '近期订单件数',
       '同期订单件数',
       '预测日销',
@@ -137,12 +140,11 @@ export function InventoryPanel({
       '建议补货',
       '状态',
       '库存同步时间',
-      '可信度',
       '原始日销',
       '修正近期日销',
       '有效采样天数',
-      '计划待入库',
-      '有日期在途',
+      '抵扣合计',
+      '目标期内已排期',
       '逾期未入库',
       '到货前缺口',
       '首次预计缺口日',
@@ -163,7 +165,10 @@ export function InventoryPanel({
         r.name,
         categories.label(r.storeId, r.offer),
         r.available,
-        r.transit,
+        r.transitPending,
+        r.requestedPending,
+        r.transitDeducted,
+        r.requestedDeducted,
         r.recent,
         r.comparison,
         r.daily,
@@ -171,7 +176,6 @@ export function InventoryPanel({
         r.quantity,
         statuses[r.status][0],
         r.stockAt,
-        r.demand?.confidence === 'medium' ? '中等' : '低',
         r.demand?.rawDaily,
         r.demand?.adjustedDaily,
         r.demand?.qualifiedDays,
@@ -298,7 +302,7 @@ export function InventoryPanel({
           <ChevronDown size={14} />
         </summary>
         <p>
-          按到货日期抵扣补货计划。Ozon 无日期在途仅展示，避免重复抵扣。
+          在途和申请中均抵扣建议量，无需到货日期。可在补货计划中忽略或恢复抵扣。
           {scope === 'store'
             ? '整店汇总使用默认补货规则，不做断货修正；合计库存充足仍可能存在局部集群缺货，发货前请切回分集群核对。'
             : settings.direction === 'to'
@@ -548,7 +552,7 @@ export function InventoryPanel({
                 <th className="num">近期日销</th>
                 <th className="num">可售天数</th>
                 <th>库存状态</th>
-                <th className="num">建议补货 / 待入库</th>
+                <th className="num">建议补货 / 抵扣合计</th>
                 <th>详情</th>
               </tr>
             </thead>
@@ -601,9 +605,9 @@ export function InventoryPanel({
                     <StockStatus row={r} />
                   </td>
                   <td className="num">
-                    <b className={r.quantity ? 'accent-text' : ''}>{fmt(r.quantity)}</b>
+                    <b className={r.quantity ? 'accent-text' : ''}>{fmt(r.quantity)}</b> / {fmt(r.plannedInbound)}
                     <small>
-                      待入库 {fmt(r.plannedInbound)} · 目标期内 {fmt(r.datedInbound)}
+                      在途 {fmt(r.transitPending)} · 申请中 {fmt(r.requestedPending)}
                       {r.overdue > 0 ? ' · 有逾期' : ''}
                     </small>
                   </td>

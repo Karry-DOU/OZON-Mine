@@ -1,5 +1,5 @@
 // The React host owns routing, authentication and the business scope.
-window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,registry,signal,upload,loadExcel,returnUI){
+window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,registry,signal,loadExcel,returnUI){
  const el=id=>reportRoot.getElementById(id),main=el('main'),filters=el('filters');
  const loadingSlot='<slot name="report-loading"></slot>';
  let csrf=X.csrf;
@@ -267,7 +267,7 @@ const Compare=(()=>{
      editVer=data.editVer;columns=data.periods;returnIssues=data.unresolved||[];paint();
      if(cloudMode()){
        const info=document.createElement('p');info.className='stockRule';
-       info.textContent='云端日报 · '+columns.map(p=>p.cloudNote).join(' / ')+(page===0?' · 订单不含取消，结算按已拆分流水。成本和分摊请查账本同步中的分类汇总。':page===5?' · 按广告活动统计，不分摊到 SKU。':'');
+       info.textContent='云端日报 · '+columns.map(p=>p.cloudNote).join(' / ')+(page===0?' · 订单不含取消，结算按已拆分流水。成本和分摊请查看数据中心的分类汇总。':page===5?' · 按广告活动统计，不分摊到 SKU。':'');
        el('modules').before(info)
      }
      enterContent(el('modules'))
@@ -938,15 +938,8 @@ const Compare=(()=>{
    }
    if(page===5&&!detailsOnly){
      const bar=host.querySelector('header'),info=document.createElement('button');
-     info.textContent='广告导入';info.className='push';info.onclick=()=>{
-       const last=columns.at(-1),weekly=mode==='week';if(typeof reportRoot!=='undefined'){navigate(3,weekly?last:null);return}navigate(3);
-       if(weekly&&last){
-         const end=el('dc-end'),start=el('dc-start');
-         start.value=last.start;end.value=last.end>rule.today?rule.today:last.end;
-         for(const field of [start,end])field.dispatchEvent(new Event('change',{bubbles:true}))
-       }
-       el('adFetch')?.focus()
-     };bar.append(info);
+     info.textContent='打开数据中心';info.className='push';info.onclick=()=>navigate(3);
+     bar.append(info);
    }
    if(page===5&&(!split||monitor)){
      fold('推广明细','截至 店铺 SKU 品名 工具 花费 展示 点击 原表行 活动ID',p=>p.adLines);
@@ -1113,72 +1106,16 @@ const Compare=(()=>{
 
 
 // Shared root and authenticated transport. No global handlers or executable HTML attributes.
-function mountManagement(initial,openRoute,notifyRegistry,onVersion,signal,upload){
- let X,page=initial,seq=0;
- const center=()=>[2,3,4].includes(page);
- const fetch=reportRequest,icon=()=>'',sendView=notifyRegistry;
+function mountManagement(initial,openRoute,notifyRegistry,onVersion,signal){
+ let page=initial;
+ const fetch=reportRequest,sendView=notifyRegistry;
  const warn=v=>'<div class="warn" role="alert">'+esc(v)+'</div>';
  const card=(title,html)=>'<section class="box"><h2>'+esc(title)+'</h2>'+html+'</section>';
- const wrapper=el('bodyContent');
- wrapper.insertAdjacentHTML('afterbegin','<div class="admin-head"><div id="subtabs" class="seg" role="tablist" aria-label="数据中心页签" hidden></div><div id="adminFilters" hidden><select id="cut" aria-label="截止日"></select><select id="mode" aria-label="周期"><option value="0">自然周</option><option value="1">月累计</option></select><select id="scope" aria-label="店铺"></select><select id="basis" aria-label="结算口径"><option value="1">AO · 原表口径</option><option value="0">AH · 需求口径</option></select><select id="exclude" aria-label="取消订单"><option value="0">含取消</option><option value="1">排除取消</option></select></div></div><section id="coverage-notice" aria-live="polite" hidden></section>');
- const scope=el('scope'),mode=el('mode'),basis=el('basis'),exclude=el('exclude'),tabs=el('subtabs');
  const modal=el('modal'),inside=el('inside');
  function show(html){inside.innerHTML=html;modal.showModal();modal.scrollTop=0}
  modal.querySelector('button').onclick=()=>modal.close();
  modal.addEventListener('close',()=>inside.replaceChildren());
- function navigate(i){
-  if([2,3,4].includes(i)&&center()){if(page!==i){page=i;draw()}return}
-  openRoute(i)
- }
- function frame(){
-  main.dataset.page=String(page);
-  tabs.hidden=!center();el('adminFilters').hidden=page!==2;
-  if(center())setSegment(tabs,page-2);
- }
- function draw(){
-  if(signal.aborted)return;
-  frame();Coverage.display();
-  if(page===12){FeeSettings.open();return}
-  if(page===7){storesPage();return}
-  const issues=X.issues.filter(r=>!scope.value||r[0]===scope.value);
-  let h='';
-   if(page==2){h+=card('已取消订单 · 合并表原始记录',table('店铺 日期 SKU 行号 金额',X.cancelled.filter(r=>!scope.value||r.s==scope.value).map(r=>[r.s,r.d,r.k,r.i,fmt(r.a)])))+'<br>'+card('待核记录 · 金额保留来源符号',table('店铺 工作表 行号 SKU或货号 原因 金额或库存 类型',issues.map(r=>r.map((v,i)=>i==5?fmt(v):v))))+'<article>'+card('汇率证据 · 原表相关参数',table('公布日 RUB/CNY',Object.entries(X.rates).sort()))+'</article><article>'+card('合并表质量提示 · 全部来源',X.warnings.map(w=>'<p>'+esc(w)+'</p>').join(''))+'</article>'}
- if(page==2){
- const asRows=v=>Array.isArray(v)?v:v&&typeof v==='object'?Object.values(v):[];
- const latest=asRows(X.api?.latest).filter(r=>Array.isArray(r)&&r.length>=4).map(([s,k,t,b])=>[s,k,t,asRows(b).filter(v=>v&&typeof v==='object')]);
- h+='<article>'+card('后台同步 · 最新快照独立于历史报表',latest.length?table('店铺 类型 最近成功 记录数',latest.map(([s,k,t,b])=>[s,k,t,Object.keys(b).length])):'尚无成功记录 · 国际在途未知')+'</article>'+card('同步失败记录',table('来源 类型 时间 原因',asRows(X.api?.errors).filter(Array.isArray)))+card('仓库快照 · 国际在途未知',table('店铺 SKU 仓库 可用 在途字段 供货字段',latest.filter(r=>r[1]=='库存'&&(!scope.value||r[0]==scope.value)).flatMap(([s,,,b])=>b.map(v=>[s,v.sku,v.warehouse_id,v.available_stock_count,v.transit_stock_count,v.supply_stock_count]))))+card('退货状态 · 待核实',table('店铺 SKU 件数 状态 变更时间',latest.filter(r=>r[1]=='退货'&&(!scope.value||r[0]==scope.value)).flatMap(([s,,,b])=>b.map(v=>[s,v.sku,v.quantity,v.status,v.date]))))}
- if(page==2)h=DataCenter.summary()+'<details class="dc-fold"><summary>对账明细与快照</summary>'+h+'</details>';
- if(page==3)h=DataCenter.form();
- else if(page==4) h=DataCenter.history()+card('版本记录 · UTC',X.versions.map(v=>'<div class=pair>#'+v[0]+'　'+esc(v[1])+'　'+esc(v[2])+'　<a href="/api/report/audit?version='+v[0]+'" target="_blank" rel="noopener">动态核对</a>'+(v[0]==X.ver?'　当前':'<button data-command="undo('+v[0]+')">恢复此版本</button>')+'</div>').join(''))+'<article>'+card('最近操作',table('时间 事件',X.events))+'</article>'
-  main.innerHTML=h
- }
- const timers=new Set();
- function setTimeout(fn,ms){
-  if(signal.aborted)return;
-  const id=window.setTimeout(()=>{timers.delete(id);if(!signal.aborted)fn()},ms);
-  timers.add(id);return id
- }
- signal.addEventListener('abort',()=>{page=-1;timers.forEach(clearTimeout);if(modal.open)modal.close()},{once:true});
- async function loadData(skip=false){
-  const request=++seq;
-  try{
-   const q=new URLSearchParams({m:mode.value,ao:basis.value,end:el('cut').value,exclude:exclude.value});
-   const r=await fetch('/data?'+q);
-   if(!r.ok)throw Error('读取失败，请重试');
-   const data=await r.json();
-   if(request!==seq||signal.aborted)return;
-   if(X&&X.ver!==data.ver)onVersion();
-   X=data;
-   for(const field of [basis,exclude]){field.hidden=!!X.publication.issue;if(field.hidden)field.value='1'}
-   el('cut').replaceChildren(...X.periods.map(v=>new Option(v,v)));el('cut').value=X.end;
-   const shop=scope.value;
-   scope.replaceChildren(new Option('全部店铺',''),...Array.from(new Set(X.items.map(p=>p.s)),v=>new Option(v,v)));scope.value=shop;
-   if(skip==='preserve-upload'&&page===3){Coverage.display();return}
-   if(skip!==true||page!==12)draw()
-  }catch(e){if(!signal.aborted&&seq===request)main.innerHTML=warn(e.message)+'<button data-command="reload()">重试</button>'}
- }
- async function act(op,f=new FormData()){f.set('op',op);f.set('csrf',csrf);let r=await fetch('/action',{method:'POST',body:f});if(r.redirected)return location.reload();if(r.status==413)throw Error('本次上传超过 64 MB');let v=await r.json();if(v.error)throw Object.assign(Error(v.error),{problems:v.problems});return v}
-async function undo(i){if(confirm('恢复批次 #'+i+' 的全部数据？当前版本仍会保留。')){let f=new FormData();f.set('id',i);await act('undo',f);el('cut').innerHTML='';loadData()}}
+ signal.addEventListener('abort',()=>{page=-1;if(modal.open)modal.close()},{once:true});
 let storeList=[],storesRequest=0;
 const removalText='此操作仅停止系统使用该店铺的凭据，不等于在 Ozon 撤销密钥。历史数据仍会保留，其他店铺不受影响。';
 async function storeApi(form){
@@ -1213,7 +1150,7 @@ function showStores(message=''){
    return '<tr><td><div class="storeIdentity"><span aria-hidden="true">'+esc(r.name.slice(0,1).toUpperCase())+'</span><div><b>'+esc(r.name)+'</b><small>'+r.skus+' 个 SKU · '+source+'</small></div></div></td>'
      +api(false)+api(true)+'<td><button class="danger dropShop" data-command="removeStore('+i+',false,true)">删除店铺</button></td></tr>'
  }).join('');
- main.innerHTML='<section class="box registry"><div class="row spread"><h2>统一 API 配置 <small>'+storeList.length+' 家店铺</small></h2><button class=primary data-command="editStore(-1)">'+icon('plus')+'新增店铺</button></div><p role=status id=storeNotice>'+esc(message)+'</p><div class=scroll><table><thead><tr><th>店铺名称</th><th>Seller API</th><th>Performance API</th><th>操作</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'
+ main.innerHTML='<section class="box registry"><div class="row spread"><h2>统一 API 配置 <small>'+storeList.length+' 家店铺</small></h2><button class=primary data-command="editStore(-1)">新增店铺</button></div><p role=status id=storeNotice>'+esc(message)+'</p><div class=scroll><table><thead><tr><th>店铺名称</th><th>Seller API</th><th>Performance API</th><th>操作</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'
 }
 function editStore(i,ad=false){
  const item=storeList[i],create=i===-1;
@@ -1235,423 +1172,7 @@ function removeStore(i,ad=false,del=false){
  try{storeList=await storeApi(data);modal.close();showStores(del?'店铺已删除，历史保留。':'已移除所选接口凭据。')}catch(e){btn.disabled=false;if(el('storeError'))el('storeError').textContent=e.message}
  }
 }
-
-
-const Coverage=(()=>{
-  let saved=null,timer=0;
-  const move=(s,n)=>new Date(Date.parse(s)+n*86400000).toISOString().slice(0,10);
-  function values(a,b){
-    if(!saved||saved[1]>X.publication.today)saved=[a,b];
-    return saved
-  }
-  function set(a,b){
-    saved=[a,b];
-    if(!el('dc-start'))return;
-    el('dc-start').value=a;el('dc-end').value=b;describe()
-  }
-  function preset(n){
-    const today=X.publication.today;
-    let a=today,b=today;
-    if(n===7)a=move(today,-6);
-    if(n===30)a=move(today,-29);
-    if(n===1)a=today.slice(0,7)+'-01';
-    if(n===-1){b=move(today.slice(0,7)+'-01',-1);a=b.slice(0,7)+'-01'}
-    set(a,b);el('dc-start').dispatchEvent(new Event('change',{bubbles:true}))
-  }
-  function describe(){
-    if(!el('dc-start'))return;
-    const a=el('dc-start'),b=el('dc-end'),today=X.publication.today;
-    a.max=b.max=today;
-    const valid=a.value&&b.value&&a.value<=b.value&&b.value<=today;
-    if(valid)saved=[a.value,b.value];
-    const span=el('cover-span');
-    if(!span)return;
-    const x=X.bizCalendar?.[a.value],y=X.bizCalendar?.[b.value];
-    const week=x&&y?(x===y&&a.value.slice(0,4)===b.value.slice(0,4)?x:x+' – '+y):'';
-    span.textContent=valid?[week,((Date.parse(b.value)-Date.parse(a.value))/86400000+1)+' 天'].filter(Boolean).join(' · '):'请检查覆盖日期';
-    span.classList.toggle('bad',!valid)
-  }
-  function controls(){
-    return '<div class="coverage-tools">'+[[0,'今天'],[7,'近 7 天'],[30,'近 30 天'],[1,'本月'],[-1,'上月']].map(([n,name])=>'<button type="button" data-run data-command="Coverage.preset('+n+')">'+name+'</button>').join('')+'<strong id="cover-span"></strong></div>'
-  }
-  function display(){
-    clearTimeout(timer);
-    const box=el('coverage-notice'),r=X?.coverage;
-    const show=!!(r?.canCheck&&(center()||r.status!=='ok'));
-    box.hidden=!show;
-    if(!show){box.replaceChildren();return}
-    const pending=r.status==='checking',issues=r.problems||[],count=issues.length;
-    const title=!r.current?'数据已修改，需重新核查':pending?'已更新，正在核查':count?'已更新 · '+count+' 项待核查':'已更新 · 核查通过';
-    const detail=issues.join(' ');
-    const links=(/计费类型未匹配/.test(detail)?FeeSettings.link:'')+(/汇率/.test(detail)?'<button type="button" data-command="navigate(11)">修改汇率</button>':'');
-    const actions=(pending?'':'<button type="button" data-command="Coverage.review(this)">重新核查</button>')+
-      (count&&r.current?'<button type="button" data-command="DataCenter.resume('+r.hist+',this)">调整来源</button>':'')+
-      (r.current&&!pending&&r.previous!==r.ver?'<button type="button" data-command="Coverage.restore(this)">回退至 #'+r.previous+'</button>':'');
-    box.className='coverage-notice '+(count||!r.current?'attention':pending?'pending':'passed');
-    const result=center()&&r.details?.length?'<details><summary>查看覆盖前后数据</summary>'+table('区域 范围 旧行 新行 旧额 新额',r.details)+'</details>':'';
-    box.innerHTML='<div class="coverage-head"><div><strong>'+esc(title)+'</strong><span>'+esc(r.start+' 至 '+r.end)+' · #'+r.ver+'</span></div><div class="row">'+links+actions+'</div></div>'+
-      result+(count?'<details><summary>查看异常明细</summary><ol class="dc-issues">'+issues.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details>':'')+'<div class="coverage-message" role="status"></div>';
-    if(parent!==window&&!center()){
-      const fold=document.createElement('details'),caption=document.createElement('summary');
-      caption.textContent=pending?'核查中':count?count+' 项待核查':'重新核查';
-      fold.append(caption,...box.childNodes);
-      box.replaceChildren(fold);
-      box.classList.add('compact-review');
-    }
-    if(pending){
-      timer=setTimeout(async()=>{
-        try{
-          const res=await fetch('/update/review',{cache:'no-store'});
-          if(!res.ok||res.redirected)return;
-          const data=await res.json();
-          if(X.coverage===r&&data.review?.hist===r.hist){
-            if(data.review.status==='checking')timer=setTimeout(display,1800);
-            else{X.coverage=data.review;display()}
-          }
-          else if(X.coverage===r)await loadData()
-        }catch{if(X.coverage===r)display()}
-      },2000)
-    }
-  }
-  async function review(btn){
-    const r=X.coverage;btn.disabled=true;btn.textContent='正在核查…';
-    const body=new FormData();
-    for(const [k,v] of Object.entries({csrf,hist:r.hist,ver:X.ver}))body.set(k,v);
-    try{
-      const res=await fetch('/update/review',{method:'POST',body});
-      if(res.redirected)return location.reload();
-      const data=await res.json();if(!res.ok)throw Error(data.error);
-      if(X.coverage===r){X.coverage=data.review;display()}
-    }catch(e){btn.disabled=false;btn.textContent='重新核查';el('coverage-notice').querySelector('.coverage-message').textContent=e.message}
-  }
-  async function restore(btn){
-    const r=X.coverage;
-    if(!r?.current||r.ver!==X.ver||!confirm('将网页与母版一起恢复到覆盖前版本 #'+r.previous+'？本次覆盖记录仍保留在历史批次中。'))return;
-    btn.disabled=true;
-    const body=new FormData();body.set('id',r.previous);body.set('expected',X.ver);
-    try{await act('undo',body);el('cut').innerHTML='';await loadData()}
-    catch(e){btn.disabled=false;el('coverage-notice').querySelector('.coverage-message').textContent=e.message}
-  }
-  return {values,set,preset,describe,display,controls,review,restore}
-})();
-
-const DataCenter=(()=>{
-  let stage=null, planToken=null, loading=false;
-  const reportNames=['订单详情','库存管理','经济状况','超时存储费','周推广','月推广','按订单推广','退货详情'];
-  const label=j=>reportNames[j]||'未知类型';
-  const heading=(title,text)=>`<div class="dc-title"><h2>${esc(title)}</h2><span>${esc(text)}</span></div>`;
-  const fold=(title,body,open=false)=>`<details class="dc-fold" ${open?'open':''}><summary>${esc(title)}</summary>${body}</details>`;
-  const dateField=(id,text,value)=>`<label>${esc(text)} <input type="date" id="${id}" aria-label="${esc(text)}" value="${esc(value)}" required></label>`;
-  const note=t=>`<p class="dc-note">${esc(t)}</p>`;
-  const check=(id,t,disabled=false)=>`<label class="dc-check"><input type="checkbox" id="${id}" ${disabled?'disabled':''}>${esc(t)}</label>`;
-  const stats=a=>table('区域 业务周 行数 核对结果 金额或库存',a.stats);
-  const sourceTable=a=>table('报表 来源 状态 读取 有效 过滤零费用 覆盖期间 财务店铺',a.sources.map(s=>[label(s.j),s.fn,s.status,s.count,s.valid,s.zero,s.period.join(' 至 '),s.j===2&&s.valid?s.shop||'待确认':'—']));
-  const adTable=a=>!a.ads.length?'':fold('推广费用核对 · 周月独立',table('报表 期间 普通行 普通费用 SKU0行 SKU0费用 总费用 SKU0销售额 件数 展现 点击 加购 CTR',a.ads),true);
-  const auditContent=a=>{
-    const h=a.storage;
-    return (h?`<div class="dc-metrics">${[['分仓明细',h[0]+' 条'],['日 SKU',h[1]+' 个'],['仓储费',fmt(h[2])+' ₽'],['跳过重复',h[3]+' 条 · '+fmt(h[4])+' ₽']].map(([k,v])=>`<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>`:'')+
-    (a.actions||[]).map(note).join('')+
-    (a.conflicts.length?fold('分仓冲突 · 这些日 SKU 保留原值',table('日期及SKU 仓库 原数量与金额 新数量与金额',a.conflicts),true):'')+
-    (a.pending.length?fold('财务暂存 · '+a.held+' 行未写入',table('店铺 业务周 计费日期 暂存行 暂存额 历史行 历史额',a.pending),true):'')+
-    adTable(a)+(a.zero.length?fold('推广SKU0统计 · 仅单列核对',table('类型 期间 工具 活动ID 费用 推广销售额 件数 展现 点击 加购 来源 原行号',a.zero)):'')+
-    (a.daily.length?fold('仓储日结 · 与分仓明细不重复计费',table('日期 SKU 分仓数 金额₽',a.daily)):'')+
-    fold('本批来源与业务周',stats(a)+sourceTable(a))+(a.warnings.length?fold('校验提示 · '+a.warnings.length,a.warnings.map(note).join('')):'');
-  };
-  function exceptions(a){
-    if(!a)return '';
-    const alerts=[...new Set([...(a.warnings||[]),...(a.exceptions||[])])],g=a.gaps||[];
-    const problems=g.length+alerts.length+(a.blocked?.length||0);
-    if(!problems)return '';
-    return fold('异常核对 · '+problems,(a.blocked?.length?warn('已暂停 '+a.blocked.map(label).join('、')):'')+(g.length?table('店铺 区域 原因',g):'')+alerts.map(note).join(''),!!g.length);
-  }
-  function overview(p){
-    if(!p.issue)return '';
-    const rows=[0,7,2].map(j=>p.totals[j]);
-    return card(p.issue.replace('_',' ')+'　截至 '+p.end,
-      '<div class="dc-metrics">'+rows.map(([name,count,total,unit])=>'<div><span>'+esc(name)+' · '+count+' 行</span><b>'+(total==null?'暂无数据':fmt(total)+' '+unit)+'</b></div>').join('')+'</div>'+
-      fold('六表核对',table('区域 行数 金额或数量 单位',p.totals.map(r=>[r[0],r[1],r[2]??'暂无数据',r[3]]))));
-  }
-  function summary(){
-    const a=X.audit;
-    return overview(X.publication)+exceptions({...a,exceptions:X.publication.exceptions})+(a?.controls?fold('分店财务',table('店铺 行数 净额₽',a.controls)):'')+(a?fold('批次详情',auditContent(a)):'');
-  }
-  function history(){
-    if(!X.archives.length)return '';
-    return card('来源与核对记录',X.archives.map(([id,stamp,ver,title])=>`<div class="dc-history"><div><b>${esc(title)}</b><span>${esc(stamp)} UTC · 版本 #${ver}</span></div><div class="row">${X.originals.includes(id)?`<button class="primary" data-command="DataCenter.download('original',this,${id})">导出原表</button>`:''}<button data-command="DataCenter.download('audit',this,${id})">核对表</button><button data-command="DataCenter.download('merged',this,${id})">合并表</button><button data-command="DataCenter.resume(${id},this)">继续核对</button></div></div>`).join(''));
-  }
-  function form(){
-    stage=null;
-    queueMicrotask(()=>{Coverage.describe();lastUpload()});
-    const {today}=X.publication;
-    let next=X.publication.next || {start:today,end:today};
-    if(next.start>today){
-      // The last day of an open week can be updated again until midnight.
-      const first=new Date(Date.parse(today)-6*86400000).toISOString().slice(0,10);
-      next={start:first,end:today,week:X.bizCalendar[today],issue:X.publication.issue}
-    }
-    const [start,selectedEnd]=Coverage.values(next.start,next.end<today?next.end:today);
-    return `<section class="box dc-import"><div class="dc-title"><h2>按日期覆盖更新</h2><button type="button" title="当前版本 · 全部店铺和已同步周期 · Excel" data-command="DataCenter.download('current',this)">导出云端账本</button></div>
-      <div id="export-status" role="status" aria-live="polite"></div>
-      <form id="dc-upload" >
-      ${Coverage.controls()}
-      <div class="dateRange">${dateField('dc-start','覆盖开始',start)}${dateField('dc-end','覆盖结束',selectedEnd)}</div><div class="row"><button type="button" class="primary" data-run data-command="DataCenter.startJob('all')">覆盖销售、退货和广告</button><button type="button" data-run data-command="DataCenter.startJob('seller')">仅覆盖销售与退货</button><button id="adFetch" type="button" data-run data-command="DataCenter.startJob('ads')">仅覆盖广告</button></div>
-      <p id="dc-status" role="status">${X.publication.end?'当前版本截止 '+esc(X.publication.end):''}</p>
-      <div id="updateTask" aria-live="polite"></div><details class="dc-fold" id="dc-more"><summary>上传原始报表</summary>
-      <div id="dc-last" hidden><button type="button" id="dc-reread">重新读取上次上传</button><span></span></div>
-      <div id="dc-file-progress" role="status" hidden><progress aria-label="报表上传进度" max="100"></progress> <span></span></div>
-      <div class="row"><input type="file" aria-label="来源文件" name="file" multiple required accept=".xlsx,.csv"><button id="dc-read" class="primary">读取并核对</button></div>
-      ${X.hasBase?'':'<label>W51 母版<input type="file" id="dc-base" accept=".xlsx"></label>'}</details>
-      </form></section><div id="dc-stage"></div>`;
-  }
-  function syncWriteButton(){
-    const btn=el('dc-confirm');
-    if(!btn||btn.dataset.saving)return;
-    const stale=planToken&&Number(btn.dataset.base)<Number(btn.dataset.latest||0);
-    btn.disabled=false;
-    btn.textContent=stale?'按新版本重新预览':btn.dataset.label
-  }
-  function updateUploadControls(){
-    reportRoot.querySelectorAll('#dc-upload [data-run]').forEach(b=>b.disabled=loading);
-    reportRoot.querySelectorAll('#cover-span').forEach(s=>s.parentElement.querySelectorAll('[data-run]').forEach(b=>b.disabled=loading));
-    if(el('dc-reread'))el('dc-reread').disabled=loading;
-    syncWriteButton()
-  }
-  function problems(errors){
-    if(!errors?.length)return '';
-    return fold('查看异常明细 · '+errors.length,
-      '<ol class="dc-issues">'+errors.map(msg=>'<li>'+esc(msg)+'</li>').join('')+'</ol>')
-  }
-  function repairLinks(text,ready=false){
-    let h='';
-    if(!ready&&/计费类型未匹配|计费类型未映射/.test(text))h+=FeeSettings.link;
-    if(/汇率|日历报价/.test(text))h+='<button type="button" data-command="navigate(11)">修改汇率</button>';
-    if(/授权|凭据|密钥|401|403|店铺配置/.test(text))h+='<button type="button" data-command="navigate(7)">检查店铺授权</button>';
-    if(/SKU|历史成本|毛利润/.test(text))h+='<button type="button" data-command="DataCenter.download(\'current\',this)">导出云端账本</button>';
-    return h
-  }
-  async function startJob(kind,previous=null){
-    if(loading)return;
-    const a=previous?.start||el('dc-start').value,b=previous?.end||el('dc-end').value;
-    if(!a||!b||b<a||b>X.publication.today){el('dc-status').textContent='请检查日期，结束日不能晚于今天';return}
-    const what={seller:'销售与退货',ads:'广告',all:'销售、退货和广告'}[kind];
-    if(!confirm(a+' 至 '+b+' · '+what+'\n从 Ozon 读取并更新云端日报，原账本保留。每批最多 31 天。'))return;
-    Coverage.set(a,b);
-    window.dispatchEvent(new CustomEvent('ozon:report',{detail:{kind,start:a,end:b}}));
-  }
-  function reset(e){
-    Coverage.describe();
-    if(e.target.name==='file'&&stage?.mode.includes('API'))return;
-    if(e.target.name==='file')el('dc-last').hidden=true;
-    else if(!el('dc-upload').querySelector('[name=file]').files.length)lastUpload()
-    stage=null;el('dc-stage').replaceChildren();el('dc-status').textContent='';el('dc-read').textContent='读取并核对';el('adFetch').textContent='仅覆盖广告'
-  }
-  function upload(op,data,origin){
-    data.set('op',op);data.set('csrf',csrf);
-    const panel=origin.querySelector('#dc-file-progress'),bar=panel.querySelector('progress'),title=panel.querySelector('span');
-    panel.hidden=false;bar.value=0;title.textContent='正在上传';
-    return new Promise((resolve,reject)=>{
-      const xhr=new XMLHttpRequest();
-      xhr.open('POST','/api/report?path=/action');xhr.responseType='json';xhr.timeout=600000;
-      xhr.upload.onprogress=e=>{
-        if(e.lengthComputable){bar.value=Math.round(100*e.loaded/e.total);title.textContent='正在上传 '+bar.value+'%'}
-      };
-      xhr.upload.onload=()=>{bar.removeAttribute('value');title.textContent=op==='reread'?'正在重新解析报表…':'上传完成，正在解析报表…'};
-      xhr.onerror=()=>reject(Error('上传连接中断，请重新读取'));
-      xhr.ontimeout=()=>reject(Error('解析超时，请分批上传'));
-      xhr.onload=()=>{
-        const a=xhr.response;
-        if(xhr.status===413)return reject(Error('本次上传超过 64 MB'));
-        if(xhr.status!==200||!a?.stage)return reject(Object.assign(Error(a?.error||'未能读取报表，请检查登录状态'),{problems:a?.problems}));
-        resolve(a)
-      };
-      xhr.send(data)
-    }).finally(()=>{panel.hidden=true})
-  }
-  async function lastUpload(){
-    const wrap=el('dc-last');
-    if(!wrap)return;
-    try{
-      const res=await fetch('/update/last-upload',{cache:'no-store'});
-      if(!res.ok||res.redirected)return;
-      const saved=(await res.json()).upload;
-      if(!wrap.isConnected||!saved||loading)return;
-      wrap.hidden=false;
-      wrap.querySelector('span').textContent=saved.name+(saved.count>1?' 等 '+saved.count+' 份':'');
-      wrap.querySelector('button').onclick=()=>{
-        const form=el('dc-upload');
-        if(loading)return;
-        form.querySelector('[name=file]').value='';
-        stage=null;
-        read({target:form,preventDefault(){}},saved.ref)
-      }
-    }catch{}
-  }
-  async function read(e,ref=null){
-    e.preventDefault();const origin=e.target;
-    if(loading)return;
-    if(stage?.repair&&!confirm('更正报表将替换同类来源，财务仅替换对应店铺。请确认已选齐该范围的完整报表。'))return;
-    loading=true;updateUploadControls();el('dc-read').disabled=true;if(!stage?.repair)el('dc-stage').replaceChildren();
-    el('dc-status').textContent='';
-    const data=new FormData(origin);data.set('start',el('dc-start').value);data.set('end',el('dc-end').value);
-    origin.querySelectorAll('input').forEach(input=>input.disabled=true);
-    if(ref)data.set('ref',ref);
-    const supplement=stage?.mode.includes('API')&&stage.cover===data.get('start')&&stage.end===data.get('end');
-    if(supplement)data.set('token',stage.stage);
-    try{const a=await upload(ref?'reread':supplement?'supplement':'inspect',data,origin);if(origin.isConnected&&el('dc-end').value===a.end)render(a)}
-    catch(err){if(origin.isConnected){
-      const target=el('dc-status');target.textContent=err.message;
-      target.insertAdjacentHTML('beforeend',repairLinks(err.message)+problems(err.problems));
-      el('dc-more').open=true
-    }}
-    finally{loading=false;origin.querySelectorAll('input,#dc-read').forEach(input=>input.disabled=false);updateUploadControls()}
-  }
-  async function resume(id,btn){
-    btn.disabled=true;
-    const f=new FormData();f.set('id',id);
-    try{const a=await act('resume',f);if(!btn.isConnected)return;if(page!==3)navigate(3);render(a)}
-    catch(e){alert(e.message)}finally{btn.disabled=false}
-  }
-  function render(a){
-    stage=a;planToken=null;el('dc-more').open=true;el('dc-last').hidden=true;
-    el('dc-read').textContent=a.gaps?.length||a.mode.includes('API')?'补传并核对':'读取并核对';
-    Coverage.set(a.cover,a.end);
-    el('dc-status').textContent=a.mode+' · '+a.sources.length+' 份来源 · '+a.week+'　覆盖 '+a.cover+' 至 '+a.end;
-    if((a.gaps||[]).some(row=>/排队|生成中|429/.test(row[2])))el('dc-status').textContent+=' · 有任务未完成，稍后点击「继续查询广告」';
-    const pending=(a.gaps||[]).some(row=>/排队|生成中|429/.test(row[2]));
-    el('adFetch').textContent='仅覆盖广告';
-    const sources=a.sources,exists=j=>sources.some(s=>s.j===j&&s.valid&&s.covered!==0);
-    const unavailable=j=>a.blocked.includes(j);
-    const options=(j,title,extra='')=>exists(j)?`<div class="dc-block">${check('dc-b'+j,title,unavailable(j))}${unavailable(j)?note('存在异常，已暂停该区域。'):extra}</div>`:'';
-    const dates=sources.filter(s=>s.j===0&&s.valid).map(s=>s.period).flat().sort();
-    let h=(a.repair?note('补传会替换同类来源，财务按店铺替换。未勾选的区域保留原值。'):'')+exceptions(a)+card('来源核对 · '+a.issue+' · '+a.week,
-      (a.blocked.length?warn('以下区域暂停更新　'+a.blocked.map(label).join('、')+'。异常明细可在核对表查看。'):'')+
-      (a.missing.length?note('未提供，保留历史　'+a.missing.join('、')):'')+stats(a)+
-      
-      fold('来源文件 · '+sources.length,sourceTable(a))+
-      (a.warnings.length?fold('校验提示 · '+a.warnings.length,a.warnings.map(note).join(''),a.blocked.length>0):'')+adTable(a));
-    const span=(prefix,start,end)=>`<div class="row dc-dates">${dateField(prefix+'-a','从',start)}${dateField(prefix+'-b','至',end)}</div>`;
-    const scopes=options(0,'确认订单在所选期间完整',span('dc-orders',dates[0]>a.cover?dates[0]:a.cover,dates.at(-1)<a.end?dates.at(-1):a.end))+
-      options(1,'确认库存为 '+a.week+' 的完整快照')+
-      options(4,'确认各业务周推广累计数据完整')+
-      options(5,'确认各自然月推广累计数据完整')+
-      options(6,'确认按订单推广明细完整，按 BH 日期覆盖')+
-      options(7,'确认退货明细完整，按 P 顾客发起时间覆盖并保留手工良品数量')+
-      options(3,'按日期、SKU 和仓库核对仓储费',
-        (a.baseline&&a.cover<='2026-12-01'&&a.end>='2026-12-06'?check('dc-past','一并核对已验证的 W49 十二月分仓历史'):'')+
-        
-        fold('指定完整日快照或确认更正',a.keys.map((k,i)=>`<div class="dc-key"><b>${esc(k)}</b><select id="dc-key${i}" aria-label="${esc(k)} 的处理方式"><option value="">部分来源，保留其他仓库</option><option value="correct">确认同仓更正</option><option value="whole">确认整日 SKU 快照</option></select></div>`).join('')));
-    if(scopes)h+=card('确认更新范围',scopes);
-    if(exists(2)){
-      let shops='<option value="">待确认 · 仅暂存</option>'+a.shops.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
-      h+=card('财务来源与店铺',
-        sources.map((s,i)=>{
-          if(s.j!==2||!s.valid)return '';
-          const id='dc-fin'+i,choice=s.fixed_shop?`<b class="dc-shop">${esc(s.shop)}</b>`:`<select id="${id}-shop" aria-label="财务来源 ${i+1} 店铺">${shops}</select>`;
-          const from=s.period[0]<a.cover?a.cover:s.period[0],to=s.period[1]<a.end?s.period[1]:a.end;
-          return `<div class="dc-fin"><div><b>${esc(s.fn)}</b><p>${s.valid} 行 · ${esc(s.period.join(' 至 '))} ${s.legacy?'· 旧版无 Q 列':''}</p></div><div class="row">${choice}${span(id,from,to)}${check(id,'确认期间完整',unavailable(2)||from>to)}</div></div>`
-        }).join(''));
-    }
-    const usable=sources.some(s=>s.valid&&!unavailable(s.j));
-    if(usable)h+=`<div class="dc-footer"><span role="status" id="dc-message">预览有效期 30 分钟</span><button class="primary" data-command="DataCenter.preview(this)">预览写入差异</button></div>`;
-    else h+=note(pending?'广告数据尚未齐全，已保留历史。':'暂无可写入明细，可补传原始报表。');
-    el('dc-stage').innerHTML=h;
-    sources.filter(s=>s.api&&!unavailable(s.j)).forEach(s=>{const box=el('dc-b'+s.j);if(box)box.checked=true});
-    if(a.repair)sources.forEach((s,i)=>{const box=el('dc-fin'+i);if(s.api&&s.j===2&&box&&!box.disabled)box.checked=true});
-    if(el('dc-past'))el('dc-past').checked=false;
-    sources.forEach((s,i)=>{const box=el('dc-fin'+i+'-shop');if(box&&s.shop)box.value=s.shop});
-  }
-  async function preview(btn){
-    const checked=id=>Boolean(el(id)?.checked),val=id=>el(id)?.value;
-    const span=id=>[val(id+'-a'),val(id+'-b')];
-    const opts={blocks:[0,1,3,4,5,6,7].filter(j=>checked('dc-b'+j)),orders:span('dc-orders'),finance:{},whole:[],correct:[],baseline:checked('dc-past')};
-    stage.sources.forEach((s,i)=>{
-      if(s.j!==2||!s.valid)return;const id='dc-fin'+i;
-      opts.finance[i]={shop:val(id+'-shop')??s.shop,complete:checked(id),range:span(id)}
-    });
-    stage.keys.forEach((k,i)=>{const type=val('dc-key'+i);if(type)opts[type].push(k)});
-    const f=new FormData();if(el('dc-base')?.files[0])f.set('base',el('dc-base').files[0]);f.set('token',stage.stage);f.set('options',JSON.stringify(opts));
-    const status=el('dc-message');
-    if(stage.mode.includes('API')&&!opts.blocks.length&&!stage.sources.some(s=>s.j===2)){status.textContent='请选择要保存的报表';return}
-    btn.disabled=true;status.textContent='正在生成原表副本并逐项重读，请稍候…';
-    try{
-      const data=await act('preview',f);if(!btn.isConnected)return;
-      planToken=data.token;
-      const a=data.audit;
-      status.textContent='预览已生成，修改后请重新预览';
-      const info=data.changed?'确认后仅写入下列范围，旧版本保留。':'没有管理明细变化，可单独保存本批核对和暂存记录。';
-      show(`<div class="dc-preview">${heading('核对写入差异',a.week)}${note(info)}
-        ${a.workbook?.length?'<h2>原工作簿覆盖预览</h2>'+table('区域 范围 旧行 新行 清空 新增',a.workbook)+'':''}
-        ${a.details.length?table('区域 确认范围 旧行 新行 旧额 新额',a.details):''}
-        ${a.totals?overview({issue:a.published,end:a.asof,next:a.next,totals:a.totals}).replace('已确认原表','待确认原表'):''}
-        ${exceptions(a)}${auditContent(a)}
-        <div class="dc-files"><h2>下载与复核</h2>
-        <div class="row"><button data-command="DataCenter.download('audit',this)">下载核对表</button><button data-command="DataCenter.download('merged',this)">下载合并表</button></div>
-        ${a.hasOriginal?`<p>Excel 汇总待重算。</p><button data-command="DataCenter.download('original',this)">下载原表预览</button>`:''}
-        <p id="dc-download" role="status"></p></div>
-        <div class="dc-footer"><button data-command="modal.close()">返回调整</button><button id="dc-confirm" class="primary" data-base="${data.base}" data-label="${data.changed?'确认覆盖并核查':'仅保存核对记录'}" data-command="DataCenter.save(this)"></button></div></div>`);
-      syncWriteButton()
-    }catch(e){
-      status.textContent=e.message;
-      if(/失效|版本已变/.test(e.message)){el('dc-more').open=true;lastUpload()}
-      status.insertAdjacentHTML('beforeend',problems(e.problems)+repairLinks([e.message,...(e.problems||[])].join(' '))+'<button type="button" id="dc-correct">更正来源</button>');
-      el('dc-correct').onclick=()=>{el('dc-more').open=true;el('dc-upload').querySelector('[name=file]').focus()}
-    }finally{btn.disabled=false}
-  }
-  async function download(kind,btn,id){
-    const f=new FormData();f.set('op','download');f.set('csrf',csrf);f.set('kind',kind);
-    if(id)f.set('id',id);else f.set('token',planToken);
-    const status=(kind==='current'&&el('export-status'))||el('dc-download')||el('dc-status');
-    if(kind==='management'){
-      const file=el('dc-template').files[0];
-      if(!file){status.textContent='请先选择 W50 布局的管理表。';return}
-      f.set('template',file)
-    }
-    const ledger=kind==='current'?X:null;
-    btn.disabled=true;if(status)status.textContent=ledger?'正在导出全部店铺和已同步周期…':'正在生成并重读校验，请稍候…';
-    try{
-      const result=ledger
-        ?await fetch('/ledger/export?'+new URLSearchParams({head:ledger.ver,revision:ledger.revision}))
-        :await fetch('/action',{method:'POST',body:f});
-      if(result.redirected)return location.reload();
-      if(!result.ok)throw Error(result.status===413?'文件超过 64 MB':(await result.json()).error);
-      const blob=ledger?await (await loadExcel()).ledgerWorkbook(await result.json(),ledger):await result.blob();
-      if(signal.aborted)return;
-      const link=document.createElement('a');link.href=URL.createObjectURL(blob);
-      link.download=({original:'OZON_更新原表',current:'OZON_云端账本',management:'管理表副本_待重算',audit:'核对与暂存',merged:'合并总表'})[kind]+'_'+(ledger?'版本'+ledger.ver:id?'记录'+id:stage.cover+'_至_'+stage.end)+'.xlsx';
-      const fileName=result.headers.get('Content-Disposition')?.match(/filename\*=UTF-8''([^;]+)/i);
-      if(fileName)link.download=decodeURIComponent(fileName[1]);
-      if(status){
-        status.textContent=kind==='management'?'副本已重读。Excel 汇总仍需重算核验。':'文件已生成 ';
-        link.textContent='下载 '+link.download;
-        status.append(link)
-      }
-      link.click();
-      window.setTimeout(()=>{URL.revokeObjectURL(link.href);link.remove()},120000);
-    }catch(e){if(status)status.textContent=e.message;else alert(e.message)}finally{btn.disabled=false}
-  }
-  async function save(btn){
-    if(Number(btn.dataset.base)<Number(btn.dataset.latest||0)){
-      modal.close();return preview(el('dc-stage').querySelector('.dc-footer button'))
-    }
-    const f=new FormData();f.set('token',planToken);btn.disabled=true;btn.dataset.saving='1';
-    try{btn.textContent='正在覆盖更新…';const result=await act('commit',f);modal.close();stage=null;
-      // Release the tall upload subtree before the history view receives focus.
-      main.replaceChildren();page=4;main.dataset.page='4';
-      window.scrollTo({top:0,behavior:'instant'});el('cut').innerHTML='';
-      await loadData();
-      if(page===4){
-        main.insertAdjacentHTML('afterbegin',note(result.msg));
-        reportRoot.querySelector('#subtabs [aria-selected=true]')?.focus({preventScroll:true})
-      }}
-    catch(e){delete btn.dataset.saving;btn.disabled=false;btn.textContent='重试写入';alert(e.message)}
-  }
-  return {startJob,reset,form,history,summary,read,resume,preview,save,download}
-})();
-
-
-
 const FeeSettings=(()=>{
- const link='<button type="button" class="feeJump" data-command="navigate(12)">设置计费映射 →</button>';
  let seq=0,saving=false;
  async function api(op,fields={}){
    const opts={cache:'no-store'};
@@ -1724,7 +1245,7 @@ const FeeSettings=(()=>{
        try{
          const saved=await api('edit',fields);
          if(form.isConnected)modal.close();
-         await loadData(true);
+         await onVersion();
          if(page===12)await open(null,'已更新母版 #'+saved.ver+' · '+term,drafts,state());
        }catch(e){
          notice.textContent=hint.textContent=e.message;
@@ -1753,10 +1274,7 @@ const FeeSettings=(()=>{
    const forms=Array.from(main.querySelectorAll('.termEdit'));
    const readDrafts=()=>forms.map(f=>[data.pending[+f.dataset.index].term,f.elements.cn.value,f.elements.kind.value]);
    el('feeScan').onclick=()=>open('scan','',readDrafts(),state());
-   if(data.failed)el('feeBatch').onclick=()=>{
-     navigate(3);
-     Coverage.set(...data.failed)
-   };
+    if(data.failed)el('feeBatch').onclick=()=>openRoute(3);
    for(const form of main.querySelectorAll('.termEdit')){
      const r=data.pending[+form.dataset.index],kind=form.elements.kind,cn=form.elements.cn;
      const hint=form.querySelector('.termHint');
@@ -1777,8 +1295,8 @@ const FeeSettings=(()=>{
          const saved=await api('apply',fields);
          const text='已同步至母版 #'+saved.ver+' · '+fields.term+' → '+fields.cn+' / '+fields.kind;
          const drafts=readDrafts();
-         await loadData(true);
-         if(page===12){frame();await open(null,text,drafts,state())}
+         await onVersion();
+         if(page===12)await open(null,text,drafts,state())
        }catch(err){
          hint.textContent=err.message;
          button.disabled=kind.disabled=cn.disabled=false;
@@ -1805,13 +1323,9 @@ const FeeSettings=(()=>{
      }
    }catch(e){if(id===seq&&page===12)main.innerHTML=card('计费类型映射',warn(e.message)+'<button data-command="FeeSettings.open()">重试</button>')}
  }
- return {open,link}
+ return {open}
 })();
-
- const actions={editStore,removeStore,undo,navigate,'modal.close':()=>modal.close(),
-  'FeeSettings.open':FeeSettings.open,'Coverage.preset':Coverage.preset,'Coverage.review':Coverage.review,'Coverage.restore':Coverage.restore,
-  'DataCenter.preview':DataCenter.preview,'DataCenter.download':DataCenter.download,'DataCenter.save':DataCenter.save,
-  'DataCenter.startJob':DataCenter.startJob,'DataCenter.resume':DataCenter.resume,reload:()=>loadData()};
+ const actions={editStore,removeStore,'modal.close':()=>modal.close(),'FeeSettings.open':FeeSettings.open};
  reportRoot.addEventListener('click',async event=>{
   const button=event.target.closest('button[data-command]');
   if(!button||button.disabled)return;
@@ -1827,33 +1341,9 @@ const FeeSettings=(()=>{
   }
   try{await actions[match[1]](...args)}catch(e){if(!signal.aborted)alert(e.message)}
  });
- reportRoot.addEventListener('submit',e=>{if(e.target.id==='dc-upload'){e.preventDefault();DataCenter.read(e)}});
- reportRoot.addEventListener('change',e=>{
-  if(e.target.closest('#dc-upload'))DataCenter.reset(e);
-  else if(e.target===scope)draw();
-  else if(e.target.closest('#adminFilters'))loadData()
- });
- tabs.innerHTML=['对账','数据导入','历史批次'].map(t=>'<button role="tab" type="button">'+t+'</button>').join('');
- tabs.onclick=e=>{const b=e.target.closest('button');if(b&&X)navigate(2+[...tabs.children].indexOf(b))};
- tabs.onkeydown=e=>{
-  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)||!X)return;
-  e.preventDefault();
-  const index=e.key==='Home'?0:e.key==='End'?2:(page-2+(e.key==='ArrowRight'?1:2))%3;
-  navigate(index+2);tabs.children[index].focus()
- };
- if(initial===7){frame();storesPage();return}
- if(initial===2&&upload)page=3;
- main.innerHTML=loadingSlot;
- loadData().then(()=>{
-   if(!X||signal.aborted)return;
-   if(page===3&&upload){
-    for(const k of ['start','end']){
-      const input=el('dc-'+k);
-      if(input&&upload[k]){input.value=k==='end'&&upload[k]>X.publication.today?X.publication.today:upload[k];input.dispatchEvent(new Event('change',{bubbles:true}))}
-    }
-    el('adFetch')?.focus()
-   }
- })
+ main.dataset.page=String(page);
+ if(initial===7)storesPage();
+ else FeeSettings.open();
 }
 
 function demo(){page=0;main.innerHTML="<div class=\"samplebar\"><b>\u793a\u4f8b\u6570\u636e</b><div class=\"seg\"><button aria-pressed=\"true\" data-unit=\"week\">\u6309\u5468</button><button aria-pressed=\"false\" data-unit=\"month\">\u6309\u6708</button></div><a href=\"/#sales\" >\u767b\u5f55\u5de5\u4f5c\u53f0 \u2197</a></div>\n<div id=\"compare\"><div id=\"modules\"></div></div>";function show(unit){
@@ -1878,14 +1368,14 @@ show('week');
    exclude.value=X.issue?'1':'0';
    if(next===-1){demo();return}
    if(next===6){main.textContent='库存已迁移至库存总览，请在工作台打开周期对比。';return}
-   if(X.standalone&&[2,10,12].includes(next)){
+   if([2,3,4].includes(next)){navigate(3);return}
+   if(X.standalone&&[10,12].includes(next)){
      page=next;
-     main.textContent=next===12?'费用规则已迁移。请在「账本同步」中打开「费用待确认」。':
-       next===10?'旧母版超时仓储报表已归档。请在「账本同步」的分类汇总中核对已同步的仓储费用，缺少明细时无法还原历史分摊。':
-       '已停用旧母版。请在「账本同步」中查看云端日报、精简母版和数据修正。';
+     main.textContent=next===12?'请在数据中心的「费用待确认」中维护精简母版。':
+       '旧母版超时仓储报表已归档。请在数据中心的分类汇总中核对仓储费用。';
      return;
    }
-   if([2,7,12].includes(next)){if(page===next)return;page=next;mountManagement(next,navigate,registry,loadData,signal,upload);return}
+   if([7,12].includes(next)){if(page===next)return;page=next;mountManagement(next,navigate,registry,loadData,signal);return}
    const {shop,...values}=choice;
    if(next!==page){main.replaceChildren();page=next}
    scope.value=shop;Compare.setScope(values);Compare.setMonitor(monitor,false);

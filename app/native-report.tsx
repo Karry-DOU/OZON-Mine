@@ -34,7 +34,7 @@ function stylesheet(root:ShadowRoot,href:string){
  });
 }
 type ReportEngine={update(index:number,monitor:boolean,choice:Choice,ctx:Context):void};
-declare global {interface Window {createReportView(root:ShadowRoot,ctx:Context,request:(path:string,opts:RequestInit)=>Promise<unknown>,navigate:(index:number,period?:string|{start:string;end:string})=>void,reload:()=>void,registry:()=>void,signal:AbortSignal,upload:unknown,excel:()=>Promise<unknown>,returns:typeof returnDisplay & {render:(value:ReturnBreakdownProps|null)=>void}):ReportEngine}}
+declare global {interface Window {createReportView(root:ShadowRoot,ctx:Context,request:(path:string,opts:RequestInit)=>Promise<unknown>,navigate:(index:number,period?:string|{start:string;end:string})=>void,reload:()=>void,registry:()=>void,signal:AbortSignal,excel:()=>Promise<unknown>,returns:typeof returnDisplay & {render:(value:ReturnBreakdownProps|null)=>void}):ReportEngine}}
 type Props={ctx:Context;choice:Choice;tab:string;reload:()=>void;go:(tab:string)=>void;registry:()=>void};
 export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
  const host=useRef<HTMLDivElement>(null);
@@ -59,16 +59,14 @@ export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
    if(ac.signal.aborted)return;
    const styles=['native-report.css','unified.css','report-layout.css'].map(name=>stylesheet(root,url(name,manifest)));
    await Promise.all([loadRenderer(manifest),...styles]);
-   const {tab,ctx}=latest.current;
+   const {ctx}=latest.current;
    if(ac.signal.aborted)return;
-   const upload=tab==='dataCenter'?sessionStorage.getItem('report-import'):null;
-   if(upload)sessionStorage.removeItem('report-import');
    const runtime=window.createReportView(root,ctx,request,(index,period)=>{
     if(index===-2&&typeof period==="string"&&monitorViews.includes(period)){latest.current.go(period);return}
-    if(index===3)sessionStorage.setItem('report-import',JSON.stringify(period&&typeof period!=="string"?{start:period.start,end:period.end}:{}));
-    const dest=Object.keys(operations).find(name=>operations[name]===(index===3?2:index));
+    if(index===3||index===2){latest.current.go('dataCenter');return}
+    const dest=Object.keys(operations).find(name=>operations[name]===index);
     if(dest)latest.current.go(dest)
-   },()=>latest.current.reload(),()=>latest.current.registry(),ac.signal,upload?JSON.parse(upload):null,()=>import('./fx-excel'),
+   },()=>latest.current.reload(),()=>latest.current.registry(),ac.signal,()=>import('./fx-excel'),
     {...returnDisplay,render:setBreakdown});
    setEngine(runtime)
   }).catch(e=>{if(!ac.signal.aborted)setError(e.message)});

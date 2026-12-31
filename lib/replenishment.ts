@@ -6,10 +6,12 @@ export const shiftDay = (day: string, n: number) => new Date(Date.parse(day + 'T
 export type Observation = { offer: string; cluster: string; min: number | null; first: string; last: string; samples: number };
 export type DailySnapshot = { date: string; items: Observation[] };
 export type PlanState='arranged'|'shipped'|'received'|'cancelled';
-export type Plan = { id: string; version: number; storeId: string; storeName: string; offer: string; skus?: string[]; cluster: string; quantity: number; received: number; eta: string; status: PlanState; note: string; externalBatch?:string; source?:'fbo'; createdAt: string; updatedAt: string;
+export type Plan = { id: string; version: number; storeId: string; storeName: string; offer: string; skus?: string[]; cluster: string; quantity: number; received: number; eta: string; status: PlanState; note: string; externalBatch?:string; source?:'fbo'|'stock'; inboundKind?:InboundKind; ignored?:boolean; deductionRevision?:number; createdAt: string; updatedAt: string;
   statusKey?:string; statusMode?:'manual'|'auto'; statusRevision?:number; syncedStatus?:PlanState|null;
   baseStatus?:PlanState; statusStoreClientId?:string; fboOrderId?:string; fboOrderNumber?:string; fboSupplyId?:string; linkedLocalPlanId?:string; sourceUnavailable?:boolean;
 };
+export type InboundKind='transit'|'requested';
+export const inboundKind=(p:Plan):InboundKind=>p.statusMode!=='manual'&&p.inboundKind?p.inboundKind:p.status==='shipped'?'transit':'requested';
 export const pending = (p: Plan) => !p.sourceUnavailable&&(p.status === 'arranged' || p.status === 'shipped') ? Math.max(0, p.quantity - p.received) : 0;
 
 // Aggregate warehouse rows before taking the minimum across observations.
@@ -74,17 +76,34 @@ export function forecastIssue(basis:string,source:{
   return '';
 }
 
+export const deduction=(p:Plan)=>p.ignored?0:pending(p);
+export function inboundTotals(plans:Plan[]){
+  let transitPending=0,requestedPending=0,transitDeducted=0,requestedDeducted=0;
+  for(const p of plans){
+    const remaining=pending(p);
+    if(inboundKind(p)==='transit'){
+      transitPending+=remaining;
+      if(!p.ignored)transitDeducted+=remaining;
+    }else{
+      requestedPending+=remaining;
+      if(!p.ignored)requestedDeducted+=remaining;
+    }
+  }
+  return {transitPending,requestedPending,transitDeducted,requestedDeducted,plannedInbound:transitDeducted+requestedDeducted};
+}
+
 export function projectInventory(stock: number | null, daily: number | null, rule: Rule, plans: Plan[], reliable: boolean, today = moscowDay()) {
-  const active = plans.filter(p => pending(p) > 0);
+  const active = plans.filter(p => deduction(p) > 0);
+  const inbound=inboundTotals(plans);
   const overdue = active.filter(p => p.eta && p.eta < today).reduce((n, p) => n + pending(p), 0);
   const end = shiftDay(today, rule.target);
   const eligible = active.filter(p => p.eta >= today && p.eta <= end);
   const datedInbound = eligible.reduce((n, p) => n + pending(p), 0);
-  const position = stock === null ? null : stock + datedInbound;
+  const position = stock === null ? null : stock + inbound.plannedInbound;
   const coverage = stock === null || daily === null || daily <= 0 ? null : stock / daily;
   const timeline: { date: string; day: number; incoming: number; balance: number; beforeArrival: number }[] = [];
-  if (stock === null || daily === null || !reliable) return { daily, coverage, position, quantity: null, status: 'unknown', datedInbound, overdue, firstShortage: null, leadBalance: null, beforeLeadGap: null, timeline };
-  let balance = stock, firstShortage: string | null = null, minBeforeLead = stock, leadBalance = stock, needed = 0;
+  if (stock === null || daily === null || !reliable) return { ...inbound, daily, coverage, position, quantity: null, status: 'unknown', datedInbound, overdue, firstShortage: null, leadBalance: null, beforeLeadGap: null, timeline };
+  let balance = stock, firstShortage: string | null = null, minBeforeLead = stock, leadBalance = stock;
   for (let i = 0; i <= rule.target; i++) {
     const date = shiftDay(today, i), incoming = eligible.filter(p => p.eta === date).reduce((n, p) => n + pending(p), 0);
     // ETA is end-of-day. Negative balance is cumulative uncovered demand, not literal negative physical stock.
@@ -94,13 +113,13 @@ export function projectInventory(stock: number | null, daily: number | null, rul
     balance = beforeArrival + incoming;
     if (i === rule.lead) leadBalance = balance;
     timeline.push({ date, day: i, incoming, balance, beforeArrival });
-    if (i >= rule.lead && i <= rule.target - rule.safety) needed = Math.max(needed, daily * rule.safety - balance);
   }
   const reorder = daily > 0 && (leadBalance <= daily * rule.safety || firstShortage !== null);
-  const quantity = reorder ? Math.max(0, Math.ceil(needed)) : 0;
+  // ETAs describe when a shortage may occur, never whether to buy the same stock twice.
+  const quantity = reorder ? Math.max(0, Math.ceil(daily * rule.target - stock - inbound.plannedInbound)) : 0;
   const beforeLeadGap = Math.max(0, Math.ceil(-minBeforeLead));
   const status = daily === 0 ? 'quiet' : stock === 0 ? 'out' : beforeLeadGap > 0 ? 'urgent' : reorder ? 'low' : 'healthy';
-  return { daily, coverage, position, quantity, status, datedInbound, overdue, firstShortage, leadBalance, beforeLeadGap, timeline };
+  return { ...inbound, daily, coverage, position, quantity, status, datedInbound, overdue, firstShortage, leadBalance, beforeLeadGap, timeline };
 }
 
 export function validatePlan(input: Pick<Plan,'id'|'offer'|'cluster'|'quantity'|'received'|'eta'|'note'|'storeName'|'storeId'> & {status:string;version?:number}, previous: Plan | null, now = new Date()): Plan {

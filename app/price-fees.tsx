@@ -17,7 +17,7 @@ export function FeeDialog({title,onClose,locked,children}:{title:string;onClose:
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const dialog=ref.current!;dialog.showModal();return ()=>dialog.close();},[]);
   return <dialog ref={ref} className="modal fee-dialog" aria-label={title} onCancel={e=>{e.preventDefault();if(!locked)onClose();}}>
-    <div className="modal-head"><h2>{title}</h2><button className="fee-close" type="button" aria-label="关闭" disabled={locked} onClick={onClose}><X size={20} aria-hidden/></button></div>{children}
+    <div className="modal-head"><h2>{title}</h2><button className="fee-close" type="button" aria-label="关闭" disabled={locked} onClick={onClose}><X size={18} aria-hidden="true" /></button></div>{children}
   </dialog>;
 }
 type CardProps={row:PriceRow;record?:FeeRecord;required:number|null;target:number|null;onClose:()=>void;onSave:(updates:FeeRecord[])=>Promise<void>};

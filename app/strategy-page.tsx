@@ -28,7 +28,7 @@ function RuleFields({ value, onChange }: { value: Rule; onChange: (r: Rule) => v
           />
         </label>
       ))}
-      <p className="muted-text full">在途抵扣由补货计划的预计到货日期决定，Ozon 无日期在途不抵扣。</p>
+      <p className="muted-text full">在途和申请中余量全部抵扣，忽略的计划除外。预计到货日期只用于缺货时间预测。</p>
     </div>
   );
 }
@@ -159,7 +159,7 @@ export function StrategyPage({
           <div className="formula">
             按日期逐日预测库存；预计常规到货日低于安全库存或目标期内出现缺口时提示补货。
             <br />
-            数量覆盖常规到货日至目标期的最大需求缺口，并保留安全天数。逾期和目标期外计划不抵扣。
+            触发补货后，用目标天数的预计需求减去可售库存和有效抵扣量，向上取整，最低为 0 件。
           </div>
         </details>
         <h3 className="form-section-title">

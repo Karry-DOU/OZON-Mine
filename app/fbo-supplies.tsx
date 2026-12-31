@@ -9,7 +9,8 @@ import {useCallback,useEffect,useEffectEvent,useRef,useState,type ReactNode} fro
 import {clusterLabel} from '../lib/cluster-label';
 import {supplyStatus} from '../lib/fbo-supplies';
 import type {SyncedOrder} from '../lib/fbo-sync';
-import type {Plan} from '../lib/replenishment';
+import {deduction,inboundKind,type Plan} from '../lib/replenishment';
+type DeductionProps={apiPlans:Plan[];renderControl:(plan:Plan)=>ReactNode};
 type Store={id:string;name:string;enabled:boolean;supplyClusters:Record<string,string>};
 type View={at:string|null;total:number;orders:SyncedOrder[];next:string};
 const time=(s:string)=>s?new Date(s).toLocaleString('zh-CN',{timeZone:'Europe/Moscow',hour12:false}):'未预约';
@@ -17,14 +18,14 @@ function plannedTotal(order:SyncedOrder){
   if(!order.supplies.length||order.supplies.some(s=>!Array.isArray(order.items[s.id])))return '待提供';
   return order.supplies.reduce((total,s)=>total+order.items[s.id].reduce((n,item)=>n+item.quantity,0),0);
 }
-export function FboSupplies({stores,plans,onRefresh}:{stores:Store[];plans:Plan[];onRefresh:()=>Promise<void>}){
+export function FboSupplies({stores,plans,onRefresh,apiPlans,renderControl}:DeductionProps&{stores:Store[];plans:Plan[];onRefresh:()=>Promise<void>}){
   const [choice,setChoice]=useState('');const active=stores.filter(s=>s.enabled),store=active.find(s=>s.id===choice)||active[0];
   if(!store)return null;
   const storePicker=<FilterSelect aria-label="FBO 供货店铺" value={store.id} onValueChange={nextValue=>setChoice(nextValue)}>{active.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</FilterSelect>;
   return <section className="panel fbo-panel"><div className="panel-head"><div><h2>Ozon FBO 供货单</h2></div></div>
-    {active.map((s,slot)=><StoreOrders slot={slot} key={s.id} id={s.id} name={s.name} visible={store.id===s.id} storePicker={storePicker} clusters={s.supplyClusters||{}} onRefresh={onRefresh} plans={plans.filter(p=>p.storeId===s.id)} />)}</section>;
+    {active.map((s,slot)=><StoreOrders slot={slot} key={s.id} id={s.id} name={s.name} visible={store.id===s.id} storePicker={storePicker} clusters={s.supplyClusters||{}} onRefresh={onRefresh} plans={plans.filter(p=>p.storeId===s.id)} apiPlans={apiPlans.filter(p=>p.storeId===s.id)} renderControl={renderControl} />)}</section>;
 }
-function StoreOrders({slot,id,name,visible,storePicker,plans,onRefresh,clusters}:{slot:number;id:string;name:string;visible:boolean;storePicker:ReactNode;plans:Plan[];clusters:Record<string,string>;onRefresh:()=>Promise<void>}){
+function StoreOrders({slot,id,name,visible,storePicker,plans,onRefresh,clusters,apiPlans,renderControl}:DeductionProps&{slot:number;id:string;name:string;visible:boolean;storePicker:ReactNode;plans:Plan[];clusters:Record<string,string>;onRefresh:()=>Promise<void>}){
   const categories=useSkuCategories();
   const [category,setCategory]=useState('');
   const [view,setView]=useState<View|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[count,setCount]=useState(0);
@@ -94,9 +95,14 @@ function StoreOrders({slot,id,name,visible,storePicker,plans,onRefresh,clusters}
       const items=o.items[s.id]??[];
       const matching=items.filter(item=>categories.matches(category,id,item.offer,item.sku));
       return <div key={s.id}><h4>送仓编号 {s.id} · {supplyStatus(s.state)}</h4><p>{s.warehouse||'仓库待分配'}{s.clusterId?' · '+(clusterLabel(clusters[s.clusterId])||'集群待匹配')+'（'+s.clusterId+'）':''}</p>
-    {matching.length?<div className="table-scroll"><table><thead><tr><th>卖家货号</th><th>Ozon SKU</th><th>分类</th><th className="num">计划件数</th><th className="num">本地计划件数（按货号）</th><th>计划集群</th></tr></thead><tbody>{matching.map(item=>{
+    {matching.length?<div className="table-scroll"><table><thead><tr><th>卖家货号</th><th>Ozon SKU</th><th>分类</th><th className="num">计划件数</th><th className="num">本地计划件数（按货号）</th><th>计划集群</th><th>类型 / 抵扣</th></tr></thead><tbody>{matching.map(item=>{
       const matched=plans.filter(p=>p.offer===item.offer&&(p.externalBatch===s.id||(o.supplies.length===1&&p.externalBatch===o.number))&&p.status!=='cancelled');
-      return <tr key={item.sku||item.offer}><td>{item.offer||'未匹配货号'}</td><td>{item.sku||'待同步'}</td><td>{categories.label(id,item.offer,item.sku)}</td><td className="num">{item.quantity}</td><td className="num">{matched.length?matched.reduce((sum,p)=>sum+p.quantity,0):'未关联'}</td><td>{clusterLabel(clusters[s.clusterId])||[...new Set(matched.map(p=>clusterLabel(p.cluster)))].join('、')||'—'}</td></tr>;
+      const inbound=apiPlans.filter(p=>p.fboOrderId===o.id&&p.fboSupplyId===s.id&&
+        (item.offer?p.offer===item.offer:p.skus?.includes(item.sku)));
+      const first=matching.find(i=>item.offer?i.offer===item.offer:i.sku===item.sku)===item;
+      return <tr key={item.sku||item.offer}><td>{item.offer||'未匹配货号'}</td><td>{item.sku||'待同步'}</td><td>{categories.label(id,item.offer,item.sku)}</td><td className="num">{item.quantity}</td><td className="num">{matched.length?matched.reduce((sum,p)=>sum+p.quantity,0):'未关联'}</td><td>{clusterLabel(clusters[s.clusterId])||[...new Set(matched.map(p=>clusterLabel(p.cluster)))].join('、')||'—'}</td><td>{!inbound.length?'—':!first?'同货号合并':inbound.map(p=><div key={p.id}>
+        {inboundKind(p)==='transit'?'在途':'申请中'} · {deduction(p)} / {p.quantity-p.received} 件{renderControl(p)}
+      </div>)}</td></tr>;
     })}</tbody></table></div>:<p>{items.length?'该分类暂无商品':s.bundle?'商品包为空':'平台尚未提供商品包'}</p>}</div>;})}</div>)}
     <div className="table-foot"><span>第 {cursors.length} 页</span><div><button disabled={busy||cursors.length===1} onClick={()=>setCursors(c=>c.slice(0,-1))}>上一页</button><button disabled={busy||!view.next} onClick={()=>setCursors(c=>[...c,view.next])}>下一页</button></div></div></>}
     <p className="muted-text fbo-controls">待入库不含已完成、取消或逾期单据</p></>;
