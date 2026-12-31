@@ -6,14 +6,14 @@ window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,re
  const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
  const fmt=v=>v==null?'待核':Number(v).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
  const scope={value:''},basis={value:'1'},exclude={value:X.issue?'1':'0'};
- const analysis=()=>main.isConnected&&[0,5,6,8,10].includes(page);
+ const analysis=()=>main.isConnected&&[0,5,8,10].includes(page);
  const quietMotion=matchMedia('(prefers-reduced-motion: reduce)');
  let page=-1;
  const sortTables=(()=>{
  const collator=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'});
  function key(cell){
    const v=(cell.dataset.raw??cell.textContent).trim();
-   if(!v||/^(—|暂无数据|待核|暂无记录|该周期无库存快照)$/.test(v))return null;
+   if(!v||/^(—|暂无数据|待核|暂无记录)$/.test(v))return null;
    const s=v.replace(/[,%₽¥\s]/g,'');
    if(/^[+-]?\d+(\.\d+)?$/.test(s)&&s.length<16)return Number(s);
    return v
@@ -1108,7 +1108,7 @@ const Compare=(()=>{
    };
    syncPeriod(host,columns.length-1);chartReadouts(host)
  }
- return {setScope(values){Object.assign(filter,values)},sample,mount,setMonitor,ratesPage,settings,switchMode,choose,drop,syncStock}
+ return {setScope(values){Object.assign(filter,values)},sample,mount,setMonitor,ratesPage,settings,switchMode,choose,drop}
 })();
 
 

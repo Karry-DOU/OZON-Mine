@@ -1,6 +1,7 @@
 // Synthetic stock only. All HTTP goes to the local Worker and temporary D1.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {runInNewContext} from 'node:vm';
 import {randomUUID} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
@@ -79,6 +80,27 @@ test('SKU categories, valuation, consecutive deltas and explicit unknowns',async
   const costRows=['2026-12-01','2027-01-05'].map((when,i)=>({tab:'产品参数',cells:[a.id,'42',when,null,null,null,null,null,2+i,0,0]}));
   const dated=compareStock({...input,costRows,categoryId:'toys'}).periods;
   assert.deepEqual(dated.map(x=>x.totalValue),[12,24,0]);
+});
+
+test('Shared report engine still initializes sales, ads, returns and storage without the retired stock view',async()=>{
+  const window={};
+  runInNewContext(readFileSync('public/native-report.js','utf8'),{
+    window,matchMedia:()=>({matches:true}),localStorage:{getItem:()=>null},setTimeout:()=>0
+  });
+  const requests=[];
+  for(const page of [0,5,8,10,6]){
+    const nodes={main:{isConnected:true,replaceChildren(){}},period:{},compare:{isConnected:true}};
+    const root={getElementById:id=>nodes[id],addEventListener(){}};
+    const report=window.createReportView(root,{},async path=>{
+      requests.push(path);
+      return {ok:false,json:async()=>({error:'offline fixture'})};
+    });
+    report.update(page,false,{},{});
+    await new Promise(resolve=>setImmediate(resolve));
+    if(page===6)assert.match(nodes.main.textContent,/库存已迁移/);
+    else assert.equal(nodes.compare.textContent,'offline fixture');
+  }
+  assert.deepEqual(requests,Array(4).fill('/period-rule'));
 });
 
 test('Authenticated D1 read retains first writer, lists missing enabled shops, and handles a later retry',async()=>{
