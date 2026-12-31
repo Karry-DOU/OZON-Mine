@@ -4,6 +4,7 @@ import {columns,fields,type Change,type Fact,type Preview,type SheetRow,type Tab
 import {matchShops,type ShopIssue} from '../lib/lite-shops';
 import {importLite,exportLite} from '../lib/lite-files';
 import {FeeReview} from './fee-review';
+import {PeriodBreakdown} from './period-breakdown';
 import './lite-ledger.css';
 
 type Review=Preview&{rows:SheetRow[]};
@@ -42,6 +43,7 @@ function Summary({totals:t}:{totals:WindowData['totals']}){
 function Breakdown({data}:{data:WindowData}){
  const store=(id:string)=>data.stores.find(s=>s.id===id)?.name??id;
  return <>
+  <PeriodBreakdown key={JSON.stringify([data.revision,data.start,data.end])} data={data}/>
   <h3>商品分类</h3>
   <p>按订单日的商品档案计算。成本未填齐的组暂不展示成本合计。</p>
   <div className="lite-scroll"><table><thead><tr>{['店铺','一级分类','二级分类','件数','订单金额 ₽','成本 ¥','成本缺失行'].map(s=><th key={s}>{s}</th>)}</tr></thead>
@@ -162,7 +164,7 @@ export function LiteLedger({start,end}:{start:string;end:string}){
         <div className="lite-scroll"><table><thead><tr><th>原表行</th><th>店铺名称</th><th>SKU</th><th>原因</th></tr></thead>
         <tbody>{issues.map(i=><tr key={i.line}><td>{i.line}</td><td>{i.name||'—'}</td><td>{i.sku}</td><td>{i.reason}</td></tr>)}</tbody></table></div>
        </section>}
-       {tab==='费用映射'&&<p>“平摊”和“超时另计”若归属留空，仅分类并保留原流水归属，暂不分摊或另加费用。历史日报没有原名时需重新同步。</p>}
+       {tab==='费用映射'&&<p>新版按归属方式核算。费用代码优先，其次逐字匹配俄文原名。旧版空白归属只保留流水。可在「分类汇总」查看分摊及原表复算。</p>}
        {tab==='数据修正'?<p>在「明细」筛选并导出，仅填写操作、修正值和原因。恢复时请将修正值留空。修正日期须在读取范围内。</p>:<>
         <b>{tab}　{data.master.filter(r=>r.tab===tab).length} 条</b>
         <div className="lite-scroll"><table><thead><tr>{columns[tab].map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>

@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import {methods} from '../lib/period-accounting';
 import {groups,type WindowData,type SheetRow} from '../lib/lite-master';
 import {pendingFees,type PendingFee} from '../lib/fee-review';
 import {exportPending} from '../lib/lite-files';
@@ -22,7 +23,7 @@ function Rule({item,onPreview,close}:{item:PendingFee;onPreview:(row:SheetRow)=>
    <label>一级分类 <select value={category} onChange={e=>setCategory(e.target.value)}>
     <option value="">请选择</option>{groups.slice(1).map(g=><option key={g}>{g}</option>)}</select></label>
    <label>二级分类 <input maxLength={240} value={sub} onChange={e=>setSub(e.target.value)}/></label>
-   <label>归属 <select value={owner} onChange={e=>setOwner(e.target.value)}><option>按流水</option><option>店铺</option></select></label>
+   <label>归属 <select value={owner} onChange={e=>setOwner(e.target.value)}>{methods.map(m=><option key={m}>{m}</option>)}</select></label>
   </div>
   <p>规则适用于全部店铺，生效日留空表示基础规则。{byName?'仅在代码未命中时按原名匹配。':'同一代码的所有原名均会生效。'} 保存前请核对影响范围。</p>
   <div className="lite-bar"><button onClick={close}>取消</button>
