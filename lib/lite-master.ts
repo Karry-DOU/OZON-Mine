@@ -73,7 +73,7 @@ export function validateRow(input:SheetRow,stores:Set<string>){
  return c;
 }
 
-function productIndex(records:RecordRow[]){
+export function productIndex(records:RecordRow[]){
  const rows=new Map<string,Line[]>();
  for(const record of records)if(record.tab==='产品参数'){
   const c=record.cells,id=keyOf(c[0],c[1]);
@@ -93,12 +93,15 @@ type ProductSummary={store:string;category:string;sub:string;units:number;sales:
 type FeeSummary={store:string;category:string;sub:string;lines:number;original:number;effective:number;shopAmount:number};
 type Target={cells:Line;label:string;apply:(v:number)=>void;category?:string;via?:FeeMatch;originalName?:string;locked?:boolean};
 
+export type FinanceSource={storeId:string;rule?:Line;code:string;label:string;units?:number;issue?:string};
+
 // Operate only on an in-memory clone. The published daily partitions stay untouched.
 export function projectDays(raw:CloudDay[],records:RecordRow[]){
  const days=structuredClone(raw),product=productIndex(records),fee=feeMatcher(records);
  const edits=new Map(records.filter(r=>r.tab==='数据修正'&&r.cells[8]==='修正').map(r=>[rowKey(r.tab,r.cells),r]));
  const targets:Target[]=[],facts:Fact[]=[],totals=emptyTotals();
  const products=new Map<string,ProductSummary>(),expenses=new Map<string,FeeSummary>();
+ const financeSources=new Map<Line,FinanceSource>();
  const finish:(()=>void)[]=[];
  for(const block of days){
   const {day,storeId}=block;
@@ -143,11 +146,15 @@ export function projectDays(raw:CloudDay[],records:RecordRow[]){
   }
   const match=fee(day);
   for(const [i,r] of block.finance.entries()){
-   if(['销售入账','销售冲回'].includes(String(r[5])))continue;
-   if(r[5]==='未拆分流水 · 待核实'){totals.unresolved++;continue}
    const code=String(block.feeCodes?.[i]||'');
+   // Sidecar keyed by the cloned row preserves rule identity without changing Excel's 10 columns.
+   const source:FinanceSource={storeId,code,label:String(r[5]),units:block.settledUnits?.[i],issue:block.financeIssues?.[i]};
+   financeSources.set(r,source);
+   if(['销售入账','销售冲回'].includes(source.label))continue;
+   if(source.label==='未拆分流水 · 待核实'){totals.unresolved++;continue}
    const originalName=russian(block.feeOriginals?.[i])||russian(block.feeNames?.[code])||russian(r[5]);
    const {rule,via}=match(code,originalName);
+   source.rule=rule;
    if(via==='费用代码')totals.byCode++;
    else if(via==='俄文原名')totals.byName++;
    else totals.unmatched++;
@@ -193,7 +200,7 @@ export function projectDays(raw:CloudDay[],records:RecordRow[]){
  }
  for(const calc of finish)calc();
  for(const k of ['sales','fees','ads','costCny','unassigned'] as const)totals[k]=money(totals[k]);
- return {days,facts,totals,products:[...products.values()],expenses:[...expenses.values()]};
+ return {days,financeSources,facts,totals,products:[...products.values()],expenses:[...expenses.values()]};
 }
 
 export function plan(rows:SheetRow[],current:RecordRow[],facts:Fact[],stores:Set<string>,start:string,end:string,by:string,at:string,replace=false){

@@ -1,9 +1,9 @@
 import {amountPreview} from './cloud-diagnostics.ts';
 
-export type Charge = {code?:string; originalName?:string; name:string; sku:string; amount:number; offer?:string};
+export type Charge = {settledUnits?:number; code?:string; originalName?:string; name:string; sku:string; amount:number; offer?:string};
 export type Entry = {
   id:string; serial:string; day:string; currency:string; total:number; charges:Charge[];
-  unresolved?:boolean; relatedSkus?:string[];
+  unresolved?:boolean; unresolvedReason?:string; relatedSkus?:string[];
 };
 export type Statement = {storeId:string; store:string; entries:Entry[]};
 export type Policy = {multiple:number};

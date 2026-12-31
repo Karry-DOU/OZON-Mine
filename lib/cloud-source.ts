@@ -84,10 +84,13 @@ export async function collectDay(store:Store,day:string,kind:'seller'|'ads',tick
  const accrualPath='/v1/finance/accrual/by-day';
  const entries=await fromEndpoint(accrualPath,()=>readAccrualDay(day,last_id=>ozon(store,accrualPath,{date:day,last_id})));
  const finance:Line[]=[],feeCodes:string[]=[],feeOriginals:Record<number,string>={};
+ const settledUnits:Record<number,number>={},financeIssues:Record<number,string>={};
  for(const e of entries){
   if(e.currency!=='RUB')throw Error(accrualPath+' · accrual_id='+safeField(e.serial)+' · total_amount.currency · 计费币种非 RUB');
   for(const c of e.charges){
    finance.push([day,shop,c.sku,'',e.id,c.name,c.amount/100,c.amount/100,'AO',e.serial]);
+   if(c.settledUnits!=null)settledUnits[feeCodes.length]=c.settledUnits;
+   if(e.unresolvedReason)financeIssues[feeCodes.length]=e.unresolvedReason;
    if(c.originalName)feeOriginals[feeCodes.length]=c.originalName;
    feeCodes.push(c.code??'');
   }
@@ -113,6 +116,6 @@ export async function collectDay(store:Store,day:string,kind:'seller'|'ads',tick
   returns.push([r.time,shop,r.sku,r.productName||'',returnType(r.returnType),r.posting,r.returnBarcode,r.quantity,
     returnStatus(r.statusLabel||r.statusCode),r.reason||r.rawReason,null,r.number,returns.length+1]);
  }
- return {kind,day,shop,orderLines,finance,returns,returnReviews,storeId:store.id,prices,feeCodes,feeNames,feeOriginals};
+ return {kind,day,shop,orderLines,finance,returns,returnReviews,storeId:store.id,prices,feeCodes,feeNames,feeOriginals,settledUnits,financeIssues};
 }
 export type CloudDay=Awaited<ReturnType<typeof collectDay>>;

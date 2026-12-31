@@ -199,7 +199,7 @@ try{
   await json(apply,entry('12.3',oldDay,imported.revisions[oldDay]));
   assert.equal((await json(fxPath)).rates[oldDay],12.3);
   cloud=true;
-  const cloudMeta={...meta,versions:[28],filters:[['','','','',0]],'/period-rule':{latest:'2026-01-01'},'/workbench-context':{items:[],ver:28}};
+  const cloudMeta={...meta,'/fx':{rates:{'2026-12-15':9,'2026-12-16':12}},versions:[28],filters:[['','','','',0]],'/period-rule':{latest:'2026-01-01'},'/workbench-context':{items:[],ver:28}};
   await put('ledger:v1:next:meta',gzipSync(JSON.stringify(cloudMeta)).toString('base64'));
   const submitCloud=(kind,start='2026-01-02',end=start)=>JSON.stringify({kind,start,end});
   const advance=ticket=>json(endpoint,JSON.stringify({ticket,kind:'advance'}),headers);
@@ -457,6 +457,60 @@ try{
   assert.equal((await advance(resync.job.ticket)).job.failed,false);
   assert.equal((await json(standaloneCompare)).periods[0].sales,weekBefore);
   console.log('Full replacement, archived rules, retained corrections and independent cloud readback passed');
+  await test('page=0: compare signed fees and verified settlements in December across scopes and old partitions',async()=>{
+    const money=amount=>({amount:String(amount),currency:'rub'});
+    const fee=(type_id,amount)=>({type_id,accrued:money(amount)});
+    const entry=(accrual_id,value,parts)=>({accrual_id,total_amount:money(value),...parts});
+    const posting=(amount,commission,quantity,delivery)=>({posting:{products:[{sku:42,quantity,
+      commission:{sale_amount:money(amount),commission:money(commission),sale_commission:null},
+      delivery:{total_accrued:money(delivery),services:[]}}]}});
+    financeResponse={accruals:[
+      entry('s',840,posting(1000,-100,2,-60)),entry('r',-180,posting(-200,20,1,0)),
+      entry('stock',-12.34,{item_fees:{fees:[{sku:42,fees:[fee(46,-12.34)]}]}}),
+      entry('promo',-20,{non_item_fee:fee(41,-20)}),entry('credit',4,{non_item_fee:fee(10,4)}),
+      entry('box',-10,{container_fees:{fees:[fee(1011,-10)]}}),
+      entry('unknown',-3,{non_item_fee:fee(1,-2)})]};
+    const synced=await syncFbs();
+    financeResponse=undefined;
+    assert.equal(synced.failed,false,synced.message);
+    const block=JSON.parse(await postedDay());
+    assert.equal(block.finance.at(-1)[5],'未拆分流水 · 待核实');
+    // Shift only the mock partition, independent of the CI machine's current day.
+    const date='2026-12-15',key='cloud-day:next:'+date+':seller:';
+    block.day=date;block.returns=[];
+    for(const line of [...block.orderLines,...block.finance])line[0]=date;
+    await put(key+'a',JSON.stringify(block));
+    await put(key+'b',JSON.stringify({...block,storeId:'b',shop:'b',orderLines:[],prices:[],
+      finance:[[date,'b','42','Toy','','销售入账',17,17,'AO','legacy']],settledUnits:undefined}));
+    await put('workbench:fx:daily:'+date,JSON.stringify({day:date,rate:10,revision:'offline',history:[]}));
+    const url=standaloneCompare.replace('page=8','page=0').replace('mode=week','mode=month').replace('2025-12-29','2026-12-01');
+    const read=async (suffix='')=>(await json(url+suffix)).periods[0];
+    const p=await read('&shop=a');
+    assert.equal(p.rev,800);
+    assert.deepEqual(p.expenses,{lines:[['待分类 · 销售佣金',80],['待分类 · 配送服务合计',60],
+      ['待分类 · 点击广告',20],['待分类 · 仓储费',12.34],['平台费用',10],['待分类 · 赔偿',-4]],
+      positive:182.34,credit:-4,net:178.34});
+    assert.equal(p.expenseRows.length,2);
+    assert.deepEqual(p.expenseRows.find(r=>r[1]==='42'),['a','42','玩具',140,0,0,12.34,0,0,0,60,0,80,0,0,0]);
+    assert.deepEqual(p.expenseRows.find(r=>r[1]==='').slice(3),[null,0,0,0,0,20,-4,0,0,10,0,0,0]);
+    assert.equal(p.quoteThrough,date);assert.equal(p.quoteMean,10);
+    assert.equal(p.profit,null);assert.match(p.cloudNote,/含 1 条未拆分流水待核实/);
+    assert.match(p.problems[0][4],/total_amount/);
+    const scoped=await read('&project='+encodeURIComponent('一级'));
+    assert.equal(scoped.rev,800);assert.equal(scoped.expenses.net,152.34);
+    assert.equal(scoped.profit,507.66);assert.equal(scoped.margin,507.66/800);
+    assert.equal(scoped.skuRows.length,1);assert.equal(scoped.skuRows[0].length,10);
+    assert.equal((await read()).rev,817);
+    const legacy=await read('&shop=b');
+    assert.equal(legacy.rev,17);assert.equal(legacy.profit,null);
+    assert.match(legacy.cloudNote,/缺结算件数/);
+    const absent=await read('&shop=absent');
+    assert.equal(absent.rev,null);assert.equal(absent.expenses,null);
+    assert.equal(await stateValue(key+'a'),JSON.stringify(block));
+    await put('cloud-day:next:2026-12-16:seller:a',JSON.stringify({...block,day:'2026-12-16',orderLines:[],finance:[]}));
+    const twoDays=await read('&shop=a');
+    assert.equal(twoDays.quoteThrough,'2026-12-16');assert.equal(twoDays.quoteMean,11);
+  });
   const staff='reader@example.invalid';
   assert.equal((await call('/auth/create',new URLSearchParams({email:staff,password}))).status,303);
   const staffLogin=await call('/auth/login',new URLSearchParams({email:staff,password}));

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cents} from '../lib/order-finance.ts';
 import {decodeAccrual} from '../lib/finance-accrual.ts';
+import {cloudSettlement} from '../lib/cloud-settlement.ts';
+import {productIndex,projectDays} from '../lib/lite-master.ts';
 import {syncReason} from '../lib/cloud-diagnostics.ts';
 
 const day='2026-01-02';
@@ -49,4 +51,91 @@ test('accrual failures include the operation and exact failing money field',()=>
    return true;
   });
  }
+});
+
+const fee=(type_id,value)=>({type_id,accrued:money(value)});
+test('by-day expenses use realized amounts, service detail or its subtotal exactly once',()=>{
+ const product={sku:42,quantity:2,commission:{sale_amount:money('1000'),seller_price:money('500'),
+  commission:money('-100'),sale_commission:null,bonus:money('30'),coinvestment:money('4'),sale_price:money('450')},
+  delivery:{total_accrued:money('-60'),services:[fee(28,'-40'),fee(32,'-20')]}};
+ const posting={accrual_id:'sale',accrued_category:'POSTING',unit_number:'box',total_amount:money('840'),posting:{products:[product]}};
+ const lines=entry=>decodeAccrual(entry,day).charges.map(c=>[c.name,c.amount,c.sku,c.settledUnits??null]);
+ assert.deepEqual(lines(posting),[['销售入账',100000,'42',2],['销售佣金',-10000,'42',null],
+  ['最后一公里',-4000,'42',null],['物流费',-2000,'42',null]]);
+ product.delivery.services=[];
+ assert.deepEqual(lines(posting).at(-1),['配送服务合计',-6000,'42',null]);
+ product.delivery.services=[fee(28,-40)];
+ const mismatch=decodeAccrual(posting,day);
+ assert.equal(mismatch.unresolved,true);
+ assert.match(mismatch.unresolvedReason,/delivery.services.*total_accrued/);
+ assert.deepEqual(lines(posting),[['未拆分流水 · 待核实',84000,'42',null]]);
+ assert.deepEqual(lines({accrual_id:'reverse',total_amount:money(-180),posting:{products:[{
+  sku:42,quantity:1,commission:{sale_amount:money(-200),commission:money(20),sale_commission:money(30)}
+ }]}}),[['销售冲回',-20000,'42',-1],['销售佣金',2000,'42',null]]);
+ assert.deepEqual(lines({accrual_id:'old',total_amount:money(9),posting:{products:[{sku:42,
+   commission:{seller_price:money(10),sale_commission:money(-1)}}]}}),
+   [['销售入账',1000,'42',null],['销售佣金',-100,'42',null]]);
+});
+test('item, non-item and container charges preserve signs, codes and SKU attribution',()=>{
+ const rows=[
+  {item_fees:{fees:[{sku:42,quantity:3,fees:[fee(46,'-2'),fee(41,'-3')]}]}},
+  {non_item_fee:fee(10,'5')},
+  {container_fees:{fees:[fee(39,'-5')]}},
+  {item_fees:{fees:[{sku:42,...fee(46,'-5')}]}}
+ ];
+ const r=rows.map((row,i)=>decodeAccrual({...row,accrual_id:String(i+1),total_amount:money(i===1?5:-5)},day));
+ assert.deepEqual(r.flatMap(e=>e.charges.map(c=>[c.code,c.amount,c.sku])),
+  [['46',-200,'42'],['41',-300,'42'],['10',500,''],['39',-500,''],['46',-500,'42']]);
+ assert.throws(()=>decodeAccrual({...record,posting:{products:[{delivery:{total_accrued:money('')}}]}},day),/total_accrued.amount/);
+});
+
+const product=(since,purchase)=>({tab:'产品参数',cells:['A','42',since,'item','Toy','T','S',null,purchase,1,0]});
+const rule=(code,group,sub,method='按流水')=>({tab:'费用映射',cells:[code,sub,group,sub,method,null,null]});
+const products=[product('2025-01-01',5),product(day,9),product('2026-02-01',99)];
+const master=[...products,rule('69','平台费用','销售佣金'),rule('46','仓储费用','仓储费-具体'),
+ rule('10','赔偿与调整','赔偿费-具体'),rule('87','结算相关','非支出'),rule('9','退货费用','退货','仅核对')];
+const row=(type,amount,id)=>[day,'Shop','42','Toy','abc',type,amount,amount,'AO',id];
+const block={day,kind:'seller',storeId:'A',shop:'Shop',returns:[],prices:['100'],
+ orderLines:[[day,'Shop','42','Toy','order','p','delivered',5,500]],
+ finance:[row('销售入账',600,'sale'),row('销售冲回',-100,'refund'),row('销售佣金',-30,'sale'),row('退佣',6,'refund'),
+  row('仓储费',-9,'storage'),row('赔偿',5,'credit'),row('非支出',-500,'reconcile'),row('仅核对',-23,'exclude')],
+ feeCodes:['','','69','69','46','10','87','9'],settledUnits:{0:3,1:-1}};
+function summary(raw=block,records=master,rates={[day]:10}){
+ const {days:[d],financeSources}=projectDays([raw],records);
+ return cloudSettlement({finance:d.finance,orders:d.orderLines,product:productIndex(records),sources:financeSources,dates:new Set([day]),rates});
+}
+test('native expense columns, signed net subjects, overrides and settled cost use the effective version',()=>{
+ const corrected={tab:'数据修正',cells:['A',day,'storage','42','费用金额','46',-9,-9,'修正',-12,'checked']};
+ const result=summary(block,[...master,corrected]);
+ assert.equal(result.rev,500);
+ assert.deepEqual(result.expenses,{lines:[['平台费用',24],['仓储费',12],['赔偿费',-5]],positive:36,credit:-5,net:31});
+ assert.deepEqual(result.expenseRows,[['Shop','42','Toy',200,0,0,12,0,0,-5,0,0,24,0,0,0]]);
+ assert.deepEqual(result.skuRows,[['Shop','42','Toy',5,500,2,500,200,31,269]]);
+ assert.equal(result.profit,269);assert.equal(result.margin,269/500);
+ assert.equal(result.quoteMean,10);assert.equal(result.quoteThrough,day);
+ assert.equal(block.finance[4][7],-9);
+});
+test('incomplete costs, old partitions and unresolved charges never erase known settlement or invent profit',()=>{
+ const mixed=summary({...block,finance:[...block.finance,row('未拆分流水 · 待核实',-55,'bad')]});
+ assert.equal(mixed.rev,500);assert.equal(mixed.expenses.net,28);
+ assert.equal(mixed.profit,null);assert.equal(mixed.problems[0][2],'bad');
+ assert.match(mixed.notes.join(' '),/含 1 条未拆分流水待核实/);
+ for(const result of [summary(block,master,{}),summary(block,[product(day,null)]),summary({...block,settledUnits:undefined})]){
+  assert.equal(result.rev,500);assert.equal(result.profit,null);assert.equal(result.margin,null);
+  assert.equal(result.expenseRows[0][3],null);assert.equal(result.skuRows[0][9],null);
+ }
+ const onlyFees=summary({...block,finance:[row('其他',-10,'fee')]},[]);
+ assert.equal(onlyFees.rev,null);assert.equal(onlyFees.expenses.net,10);assert.match(onlyFees.expenses.lines[0][0],/待分类/);
+ const offset=summary({...block,finance:[row('销售入账',10,'s'),row('销售冲回',-10,'r')]});
+ assert.equal(offset.rev,0);assert.equal(offset.margin,null);
+ assert.throws(()=>summary({...block,finance:[row('销售入账',null,'bad')]}),/金额缺失/);
+});
+test('a posted zero is distinct from no settlement and fractional FX rounds once per line',()=>{
+ const free=decodeAccrual({accrual_id:'zero',total_amount:money(0),posting:{products:[{sku:42,
+  commission:{sale_amount:money('0.00'),seller_price:money(80)}}]}},day);
+ assert.equal(free.charges[0].amount,0);
+ assert.equal(free.charges[0].name,'销售入账');
+ const fractional=summary({...block,finance:[row('销售入账',12,'s')],settledUnits:{0:1}},[product(day,0)],{[day]:1.005});
+ assert.equal(fractional.expenseRows[0][3],1.01);
+ assert.equal(fractional.profit,10.99);
 });
