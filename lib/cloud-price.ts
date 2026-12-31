@@ -4,7 +4,7 @@ export type Posting={
  posting_number:string;order_number?:string;status:string;products:OrderProduct[];
  financial_data?:{products?:PriceField[]};
 };
-export type PostingEndpoint='/v3/posting/fbo/list'|'/v3/posting/fbs/list';
+export type PostingEndpoint='/v3/posting/fbo/list'|'/v4/posting/fbs/list';
 export class OrderPriceError extends Error {}
 
 const missing=(value:unknown)=>value==null||typeof value==='string'&&!value.trim();

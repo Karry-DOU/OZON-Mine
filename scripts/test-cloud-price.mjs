@@ -25,6 +25,17 @@ test('only missing prices use the unique financial product with matching SKU',()
  }
  assert.equal(parse(null,[{sku:42,price:0}]),0);
 });
+test('FBS v4 uses the matching financial price and identifies the endpoint on errors',t=>{
+ const fbs='/v4/posting/fbs/list';
+ const item={sku:42,quantity:2,name:'Toy'};
+ const p={posting_number:'fbs-1',status:'delivered',products:[item]};
+ const cents=()=>orderLineCents('Test shop',fbs,p,item,item.quantity);
+ const log=t.mock.method(console,'error',()=>{});
+ assert.throws(cents,error=>error instanceof OrderPriceError&&error.message.includes(fbs));
+ assert.equal(log.mock.calls[0].arguments[0].endpoint,fbs);
+ p.financial_data={products:[{sku:'42',price:'123.4567'}]};
+ assert.equal(cents(),24691);
+});
 test('rejected prices identify the posting and SKU without exposing credentials',t=>{
  const log=t.mock.method(console,'error',()=>{});
  function reject(raw,products=[],quantity=1){

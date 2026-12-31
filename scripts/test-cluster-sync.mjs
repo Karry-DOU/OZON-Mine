@@ -1,5 +1,6 @@
 // Run after npm run build. All outbound requests are handled by the mock below.
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
@@ -37,6 +38,7 @@ const origin='https://test.invalid';
 const files=readdirSync('dist/server',{recursive:true}).filter(x=>x.endsWith('.js')&&x!=='index.js');
 const modules=['index.js',...files].map(x=>({type:'ESModule',path:'dist/server/'+x.replaceAll('\\','/')}));
 const requested=[];
+const fbsRequests=[],fbsPages=[];
 let cloud=false,broken=false,badPrice=false,withFees=false;
 let incomplete=false,emptySales=false;
 const mf=new Miniflare({
@@ -50,7 +52,10 @@ const mf=new Miniflare({
     const body=await request.json();
     if(cloud){
       if(path==='/v3/posting/fbo/list')return Response.json({postings:[{posting_number:'cloud',status:'delivered',products:[{sku:42,offer_id:'toy',quantity:2,price:badPrice?'bad':null}],financial_data:{products:[{sku:'42',price:'123.4567'}]}}],has_next:false});
-      if(path==='/v3/posting/fbs/list')return Response.json({result:{postings:[],has_next:false}});
+      if(path==='/v4/posting/fbs/list'){
+        fbsRequests.push(body);
+        return Response.json(fbsPages.shift()??{postings:[],has_next:false});
+      }
       if(path==='/v1/finance/accrual/by-day'){
         const accrued={currency:'RUB',amount:'-5'};
         return Response.json({accruals:withFees?[1011,1012,1013].map(type_id=>({
@@ -194,6 +199,48 @@ try{
   const advance=ticket=>json(endpoint,JSON.stringify({ticket,kind:'advance'}),headers);
   const compare='/api/report?path=/compare&head=28&reportVersion=28&cloud=1&mode=week&start=2025-12-29&page=8';
   assert.equal((await call(endpoint,submitCloud('seller','2026-01-01','2026-02-01'),headers)).status,400);
+  const stateValue=async key=>(await db.prepare('SELECT value FROM monitor_state WHERE key=?').bind(key).first())?.value;
+  const postedDay=()=>stateValue('cloud-day:next:2026-01-02:seller:a');
+  const posting=number=>({posting_number:number,status:'delivered',products:[{sku:43,quantity:2}],
+    financial_data:{products:[{sku:'43',price:'12.3456'}]}});
+  const syncFbs=async(...pages)=>{
+    fbsRequests.length=0;
+    fbsPages.splice(0,fbsPages.length,...pages);
+    const {job}=await json(endpoint,submitCloud('seller'),headers);
+    return (await advance(job.ticket)).job;
+  };
+  await test('FBS v4 follows top-level cursors, requests financial data and stops at has_next=false',async()=>{
+    const result=await syncFbs(
+      {postings:[posting('first')],has_next:true,cursor:'token-A'},
+      {postings:[posting('last')],has_next:false,cursor:'unused'});
+    assert.equal(result.failed,false,result.message);
+    assert.deepEqual(fbsRequests,['','token-A'].map(cursor=>({
+      filter:{since:'2026-01-02T00:00:00.000Z',to:'2026-01-02T23:59:59.999Z'},
+      limit:100,cursor,sort_dir:'asc',with:{financial_data:true},
+    })));
+    const {orderLines,prices}=JSON.parse(await postedDay());
+    assert.deepEqual(orderLines.map(r=>[r[5],r[8]]),[['cloud',246.91],['first',24.69],['last',24.69]]);
+    assert.deepEqual(prices,['123.4567','12.3456','12.3456']);
+  });
+  const first={postings:[posting('first')],has_next:true,cursor:'token-A'};
+  for(const [reason,pages,message] of [
+    ['repeated cursor',[first,{postings:[posting('second')],has_next:true,cursor:'token-A'}],/订单分页不完整/],
+    ['repeated posting_number',[first,{postings:[posting('first')],has_next:false}],/订单分页重复/],
+    ['missing cursor',[{postings:[posting('first')],has_next:true}],/订单分页不完整/],
+    ['empty intermediate page',[{postings:[],has_next:true,cursor:'token-B'}],/订单分页不完整/],
+    ['missing has_next',[{postings:[]}],/订单响应异常/],
+    ['legacy envelope',[{result:{postings:[],has_next:false}}],/订单响应异常/],
+  ]){
+    await test('FBS v4 rejects '+reason+' without replacing a published day',async()=>{
+      const previous=await postedDay();
+      const result=await syncFbs(...pages);
+      assert.equal(result.failed,true);
+      assert.match(result.message,message);
+      assert.equal(fbsRequests.length,pages.length);
+      assert.equal(await postedDay(),previous);
+    });
+  }
+  fbsRequests.length=0;
   const {job}=await json(endpoint,submitCloud('seller'),headers);
   assert.equal(job.running,true);
   assert.equal((await call(endpoint,submitCloud('seller'),headers)).status,409);
@@ -201,6 +248,12 @@ try{
   const done=(await advance(job.ticket)).job;
   assert.equal(done.failed,false,done.message);
   assert.equal(done.percent,100);
+  await test('FBS v4 empty final page leaves only FBO sales',async()=>{
+    assert.deepEqual(fbsRequests.map(r=>r.cursor),['']);
+    const {orderLines,prices}=JSON.parse(await postedDay());
+    assert.deepEqual(orderLines.map(r=>r[5]),['cloud']);
+    assert.deepEqual(prices,['123.4567']);
+  });
   const period=(await json(compare)).periods[0];
   assert.equal(period.sales,246.91);
   assert.equal(period.customerRate,0.5);
@@ -311,7 +364,6 @@ try{
   const switchBody=full(workbook,matched.revision,activate.digest);
   assert.equal((await call(adjustments,full([...workbook,rules[2]],matched.revision,activate.digest),headers)).status,409);
   assert.equal((await call(adjustments,switchBody,{...headers,origin:'https://other.invalid'})).status,403);
-  const stateValue=async key=>(await db.prepare('SELECT value FROM monitor_state WHERE key=?').bind(key).first())?.value;
   const currentJob=await stateValue('cloud-report:job');
   await put('cloud-report:job',JSON.stringify({running:true}));
   assert.equal((await call(adjustments,switchBody,headers)).status,409);
