@@ -1,0 +1,24 @@
+.ledger-body .lite-open { background:#e8f0fd; color:#164da9; padding:11px; font-weight:600 }
+.ledger-dialog.lite-panel {
+  width:min(1180px,96vw);max-width:96vw;max-height:92dvh;overflow:auto;color-scheme:light;
+  & fieldset,& section {margin:0;padding:0;border:0;display:grid;gap:12px;min-width:0}
+  & .ledger-body { grid-template-columns:minmax(0,1fr);gap:10px }
+  & .lite-bar,& .lite-summary { display:flex;align-items:center;flex-wrap:wrap;gap:8px }
+  & .lite-edit,& .lite-summary {background:#f2f6fc;border-radius:12px;padding:12px}
+  & .lite-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-variant-numeric:tabular-nums}
+  & :is(select,input) {max-width:100%;min-height:34px;border-radius:7px;background:white;border:1px solid #c8d6e9;color:#153354;padding:5px 8px}
+  & .lite-bar button,& td button {background:#e5edf9;color:#1a4d93;padding:6px 12px;white-space:nowrap}
+  & .lite-bar :is(button[aria-pressed=true],.ledger-action) {background:#185cba;color:white}
+  & button:disabled {opacity:.5;cursor:default}
+  & .lite-scroll {max-height:42dvh;overflow:auto;border:1px solid #dbe4f2;border-radius:10px;min-width:0}
+  & table {width:100%;border-collapse:separate;border-spacing:0;text-align:left;line-height:1.5;font-size:13px;font-variant-numeric:tabular-nums}
+  & th,& td {padding:8px 10px;border-bottom:1px solid #e3eaf4;min-width:90px;overflow-wrap:anywhere}
+  & th {position:sticky;top:0;background:#eaf1fb;color:#1c426c;z-index:1}
+  & tbody tr[data-current=true] {background:#fff4d8}
+  & td button {padding:5px;margin:2px}
+  @media(max-width:768px){
+   & .lite-summary {grid-template-columns:1fr}
+   & .lite-bar>* { flex:1 1 145px;min-width:0 }
+   & .lite-scroll {max-height:55dvh}
+  }
+}

@@ -1,6 +1,5 @@
 import type {LedgerMeta} from './sites-reports';
-import {stateRange} from './server';
-import {prefix} from './cloud-ledger';
+import {reportSource} from './lite-server';
 import type {CloudDay,Line} from './cloud-source';
 import {addMetrics} from './ads-model';
 
@@ -18,10 +17,16 @@ export async function cloudView(id:string,meta:LedgerMeta,params:URLSearchParams
  const items=meta['/workbench-context'].items as {s:string;k:string;project:string;sub:string;name:string}[];
  const names=new Map((items||[]).filter(x=>(!project||project===x.project)&&(!sub||sub===x.sub)&&(!product||product===x.name))
    .map(x=>[x.s+'|'+x.k,x.name]));
+ const source=await reportSource(id,starts[0],bounds(starts[starts.length-1],monthly));
  const periods=[];
  for(const start of starts){
   const end=bounds(start,monthly);
-  const days=(await stateRange<CloudDay>(prefix(id),start,end+'~')).filter(d=>(!shop||d.shop===shop)&&d.kind===(ads?'ads':'seller'));
+  const report=await source.project(start,end);
+  const days=report.days.filter(d=>(!shop||d.shop===shop)&&d.kind===(ads?'ads':'seller'));
+  const impacted=report.facts.filter(f=>f.state!=='原始'&&(f.cells[4]==='广告花费')===ads&&
+    (!shop||days.some(d=>d.storeId===f.cells[0]))&&(!filtered||days.some(d=>d.storeId===f.cells[0]&&names.has(d.shop+'|'+f.cells[3]))));
+  const issues=impacted.filter(f=>f.locked||f.state==='平台变更').length;
+  const note=(impacted.some(f=>!!f.by)?' · 含人工修正':'')+(issues?' · '+issues+' 项待核对':'');
   const orderLines:Line[]=[],finance:Line[]=[],returns:Line[]=[],adLines:Line[]=[],campaignRows:Line[]=[];
   const match=(r:Line)=>!filtered||names.has(r[1]+'|'+r[2]);
   const campaigns=[];
@@ -39,7 +44,7 @@ export async function cloudView(id:string,meta:LedgerMeta,params:URLSearchParams
      }
     }else{
      for(const [src,dest] of [[block.orderLines,orderLines],[block.finance,finance],[block.returns,returns]] as const){
-      for(const r of src)if(match(r)){r[3]=names.get(r[1]+'|'+r[2])||r[3];dest.push(r)}
+      for(const r of src)if(match(r)){r[3]=r[3]||names.get(r[1]+'|'+r[2])||'';dest.push(r)}
      }
     }
   }
@@ -66,11 +71,12 @@ export async function cloudView(id:string,meta:LedgerMeta,params:URLSearchParams
   const gaps=covered&&Date.parse(until!)-Date.parse(days[0].day)!==(covered-1)*86400000;
   periods.push({start,end,until,coverage:until,ad,adLines,campaignRows,orderLines,finance,returns,mix,
    orders:has?new Set(orderLines.map(r=>r[1]+'|'+r[4])).size:null,units,sales:has?sum(orderLines,8):null,
-   rev:has&&charges.length&&!finance.some(r=>r[5]==='未拆分流水 · 待核实')?sum(charges,6):null,
+   rev:has&&charges.length&&!finance.some(r=>r[5]==='未拆分流水 · 待核实')?sum(charges,7):null,
    profit:null,margin:null,problems:[],skuRows:[],expenseRows:[],customer,refused,returned,
    unknown:returned===null?null:returned-Number(customer)-Number(refused),
    returnRate:units?Number(returned)/units:null,customerRate:units?Number(customer)/units:null,
-   cloudNote:covered?days[0].day+' 至 '+until+' · 已同步 '+covered+' 天 · '+coverage.size+' 家店铺'+(uneven?' · 店铺覆盖不一致':'')+(gaps?' · 日期不连续':''):'该周期暂无云端数据'});
+   cloudNote:covered?days[0].day+' 至 '+until+' · 已同步 '+covered+' 天 · '+coverage.size+' 家店铺'+(uneven?' · 店铺覆盖不一致':'')+(gaps?' · 日期不连续':'')+note:'该周期暂无云端数据'});
  }
+ await source.verify();
  return {periods,reportVersion:meta.versions[0],unresolved:[],editVer:null,latest:null};
 }

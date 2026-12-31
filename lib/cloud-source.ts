@@ -1,4 +1,4 @@
-import {orderLineCents,type Posting,type PostingEndpoint} from './cloud-price';
+import {orderPrice,type Posting,type PostingEndpoint} from './cloud-price';
 import {ozon} from './ozon';
 import type {Store} from './server';
 import {readAccrualDay} from './finance-accrual';
@@ -12,7 +12,7 @@ const limit=100;
 async function orders(store:Store,day:string,fbs:boolean){
  const endpoint:PostingEndpoint=fbs?'/v3/posting/fbs/list':'/v3/posting/fbo/list';
  const filter={since:day+'T00:00:00.000Z',to:day+'T23:59:59.999Z'};
- const rows:Line[]=[],seen=new Set<string>(),visited=new Set<string>();
+ const prices:string[]=[],rows:Line[]=[],seen=new Set<string>(),visited=new Set<string>();
  let cursor='',offset=0;
  for(let i=0;i<100;i++){
   const page:Page=fbs?(await ozon<{result:Page}>(store,endpoint,{filter,limit,offset,dir:'ASC'})).result:
@@ -26,13 +26,14 @@ async function orders(store:Store,day:string,fbs:boolean){
    for(const item of p.products){
     const q=Number(item.quantity);
     if(!item.sku||!Number.isSafeInteger(q)||q<=0)throw Error('订单 SKU 或件数无法确认');
-    const total=orderLineCents(store.name,endpoint,p,item,q);
+    const {unit,cents:total}=orderPrice(store.name,endpoint,p,item,q);
+    prices.push(unit);
     rows.push([day,store.name,String(item.sku),item.name||'',p.order_number||p.posting_number,p.posting_number,
       p.status==='delivered'?'已签收':p.status,q,total/100,rows.length+1]);
    }
   }
   const next=page.cursor||page.next_cursor||'';
-  if(page.has_next===false||(page.has_next==null&&!next&&page.postings.length<limit))return rows;
+  if(page.has_next===false||(page.has_next==null&&!next&&page.postings.length<limit))return {rows,prices};
   if(!page.postings.length||(!fbs&&(!next||visited.has(next))))throw Error('订单分页不完整');
   offset+=page.postings.length;cursor=next;visited.add(next);
  }
@@ -45,14 +46,18 @@ export async function collectDay(store:Store,day:string,kind:'seller'|'ads'){
   if(!auth)throw Error('广告凭据未配置');
   const ads=await readCampaignDays(auth,day);
   if(ads.some(r=>r.date!==day||r.spend===null))throw Error('广告日报日期不匹配');
-  return {kind,day,shop,ads};
+  return {kind,day,shop,ads,storeId:store.id};
  }
- const orderLines=[...await orders(store,day,false),...await orders(store,day,true)];
+ const fbo=await orders(store,day,false),fbs=await orders(store,day,true);
+ const orderLines=[...fbo.rows,...fbs.rows],prices=[...fbo.prices,...fbs.prices];
  const entries=await readAccrualDay(day,last_id=>ozon(store,'/v1/finance/accrual/by-day',{date:day,last_id}));
- const finance:Line[]=[];
+ const finance:Line[]=[],feeCodes:string[]=[];
  for(const e of entries){
   if(e.currency!=='RUB')throw Error('计费币种非 RUB');
-  for(const c of e.charges)finance.push([day,shop,c.sku,'',e.id,c.name,c.amount/100,c.amount/100,'AO',e.serial]);
+  for(const c of e.charges){
+   finance.push([day,shop,c.sku,'',e.id,c.name,c.amount/100,c.amount/100,'AO',e.serial]);
+   feeCodes.push(c.code??'');
+  }
  }
  const rows=await fullReport('returns',async cursor=>decodeReportPage('returns',
     await ozon(store,'/v1/returns/list',reportBody('returns',day,day,cursor))));
@@ -61,6 +66,6 @@ export async function collectDay(store:Store,day:string,kind:'seller'|'ads'){
   return [r.time,shop,r.sku,r.productName||'',returnType(r.returnType),r.posting,r.returnBarcode,r.quantity,
     returnStatus(r.statusLabel||r.statusCode),r.reason||r.rawReason,null,r.number,i+1];
  });
- return {kind,day,shop,orderLines,finance,returns};
+ return {kind,day,shop,orderLines,finance,returns,storeId:store.id,prices,feeCodes};
 }
 export type CloudDay=Awaited<ReturnType<typeof collectDay>>;

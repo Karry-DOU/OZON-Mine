@@ -22,7 +22,7 @@ function preview(value:unknown){
 }
 
 // Multiply the original decimal before rounding the line once, half up to kopecks.
-function lineCents(value:unknown,quantity:number){
+export function lineCents(value:unknown,quantity:number){
  const raw=typeof value==='string'?value.trim():
   typeof value==='number'&&Number.isFinite(value)&&value>=0?String(value):'';
  if(!/^(?:\d+|\d*\.\d+)$/.test(raw))throw Error('价格格式异常');
@@ -37,7 +37,8 @@ function lineCents(value:unknown,quantity:number){
  return cents;
 }
 
-export function orderLineCents(store:string,endpoint:PostingEndpoint,p:Posting,item:OrderProduct,quantity:number){
+export function orderLineCents(...args:Parameters<typeof orderPrice>){return orderPrice(...args).cents;}
+export function orderPrice(store:string,endpoint:PostingEndpoint,p:Posting,item:OrderProduct,quantity:number){
  let source='item.price';
  try{
   let field:PriceField=item;
@@ -50,7 +51,7 @@ export function orderLineCents(store:string,endpoint:PostingEndpoint,p:Posting,i
    field=matches[0];
   }
   if([item,field].some(v=>v.currency_code&&v.currency_code!=='RUB'))throw Error('订单币种非 RUB');
-  return lineCents(field.price,quantity);
+  return {unit:String(field.price).trim(),cents:lineCents(field.price,quantity)};
  }catch(error){
   const reason=error instanceof Error?error.message:'订单价格无法核对';
   const context={store:safeField(store),endpoint,posting_number:safeField(p.posting_number),status:safeField(p.status),
