@@ -12,7 +12,7 @@ import { DailySnapshot, Plan, estimateDemand, forecastIssue, forecastSources, pr
 import {applyStop,type StopPolicy} from './operations';
 import {idleDefaults,idleWindow,salesCoverage,inactivityFor,coveredDaily,type IdleRules,type SalesWindow} from './inactivity';
 import {aggregateOffers,ALL_CLUSTERS} from './scope';
-export async function dashboardData(ops:Record<string,StockSnapshot>={}) {
+export async function dashboardData() {
   const [stores,settings,localPlans,stopped,savedIdleRules]=await Promise.all([getStores(),getSettings(),stateRange<Plan>('plan:'),stateRange<StopPolicy>('stop:'),readState<IdleRules>('idle-rules')]); const range=windows(settings);
   const minimums=new Map((await stateRange<DeliveryRule>(deliveryPrefix)).map(r=>[deliveryKey(r),r.minimum]));
   const storeIds=new Set(stores.map(s=>s.id));
@@ -22,7 +22,7 @@ export async function dashboardData(ops:Record<string,StockSnapshot>={}) {
   const rows:InventoryRow[]=[], aggregatedRows:InventoryRow[]=[], statuses:StoreStatus[]=[], daily:Daily[]=[];
   for(const store of stores) {
     const adviceDay=reportingPeriod(new Date(),store.timezone).day;
-    const [localStock,currentRecent,currentComparison,health,snapshots,orders,directory,advice,controls]=await Promise.all([
+    const [stock,currentRecent,currentComparison,health,snapshots,orders,directory,advice,controls]=await Promise.all([
       readState<StockSnapshot>('inventory:'+store.id),
       readState<SalesSnapshot>('sales:'+store.id+':'+range.recent.start+':'+range.recent.end),
       readState<SalesSnapshot>('sales:'+store.id+':'+range.comparison.start+':'+range.comparison.end),
@@ -33,9 +33,6 @@ export async function dashboardData(ops:Record<string,StockSnapshot>={}) {
       store.enabled?readState<Advice>(adviceKey(store,adviceDay)):null,
       storeStatusControls(store),
     ]);
-    // Never sum two feeds from different collection times.
-    const saved=Object.hasOwn(ops,store.name)&&stores.filter(s=>s.name===store.name).length===1?ops[store.name]:null;
-    const stock=saved&&(!localStock||Date.parse(saved.at)>=Date.parse(localStock.at))?saved:localStock;
     // On a day rollover the new window has its own key. Keep the last complete,
     // equal-length snapshot visible, with its actual dates, while a refresh fails.
     async function fallback(part:'recent'|'comparison',current:SalesSnapshot|null){

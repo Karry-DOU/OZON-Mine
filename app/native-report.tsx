@@ -77,13 +77,13 @@ export function NativeReport({ctx,choice,tab,reload,go,registry}:Props){
  useEffect(()=>{if(engine)engine.update(tab==="sample"?-1:operations[tab],monitorViews.includes(tab),choice,ctx)},[engine,choice,tab,ctx]);
  // Project light-DOM content into the report so it shares the theme and motion preference.
  const label=tab==='fx'?'正在读取汇率':tab==='opsStores'?'正在读取店铺':
-   tab==='fees'?'正在读取词条':tab==='overview'?'正在读取库存快照':'正在读取报表';
+   tab==='fees'?'正在读取词条':'正在读取报表';
  return <>
   {error?<div role="alert">{error}</div>:!engine&&<PanelSkeleton cards={3} label="正在加载报表"/>}
   <div className="native-report" ref={host}>
    {breakdown&&<div className="return-breakdown" slot="return-breakdown"><ReturnBreakdown {...breakdown}/></div>}
    {engine&&<div slot="report-loading">
-    {tab==='overview'||tab==='fees'?<TableSkeleton columns={tab==='overview'?8:4} rows={6} label={label}/>:
+    {tab==='fees'?<TableSkeleton columns={4} rows={6} label={label}/>:
       <PanelSkeleton cards={3} lines={4} label={label}/>}
    </div>}
   </div>

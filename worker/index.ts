@@ -18,7 +18,7 @@ const worker = {
     request=checked;
     if(path.startsWith('/api/')){
       const allow=request.method==='GET'
-        ? ['/api/lite-ledger','/api/price-updates','/api/fbo-supplies','/api/plans/status','/api/ads','/api/returns','/api/prices','/api/ledger-sync','/api/dashboard','/api/report','/api/report/audit','/api/sku-costs','/api/sku-categories','/api/page-visits','/api/settings','/api/access-log','/api/account-permissions'].includes(path)
+        ? ['/api/lite-ledger','/api/price-updates','/api/fbo-supplies','/api/plans/status','/api/ads','/api/returns','/api/prices','/api/ledger-sync','/api/dashboard','/api/stock-snapshots','/api/report','/api/report/audit','/api/sku-costs','/api/sku-categories','/api/page-visits','/api/settings','/api/access-log','/api/account-permissions'].includes(path)
         : request.method==='POST' && ((path==='/api/report' && ['/admin/stores','/fx/apply'].includes(new URL(request.url).searchParams.get('path')||'')) || ['/api/lite-ledger','/api/settings','/api/sku-costs','/api/sku-categories','/api/account-permissions','/api/ledger-sync','/api/python-sync','/api/page-visits'].includes(path));
       const tools=['/api/price-updates','/api/prices','/api/fbo-supplies','/api/inactivity','/api/order-finance','/api/plans/status','/api/ads','/api/ad-schedule','/api/plans','/api/stopped'];
       const localWrite=request.method==='POST'&&tools.includes(path)&&request.headers.get('origin')===new URL(request.url).origin&&request.headers.get('content-type')?.startsWith('application/json')&&request.headers.get('x-workbench-email')?.toLowerCase()===(env as typeof env & {LEDGER_OWNER_EMAIL?:string}).LEDGER_OWNER_EMAIL?.toLowerCase()&&!!(env as typeof env & {LEDGER_OWNER_EMAIL?:string}).LEDGER_OWNER_EMAIL;

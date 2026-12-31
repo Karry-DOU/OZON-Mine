@@ -6,14 +6,14 @@ window.createReportView=function(reportRoot,X,reportRequest,navigate,loadData,re
  const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
  const fmt=v=>v==null?'待核':Number(v).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
  const scope={value:''},basis={value:'1'},exclude={value:X.issue?'1':'0'};
- const analysis=()=>main.isConnected&&[0,5,6,8,10].includes(page);
+ const analysis=()=>main.isConnected&&[0,5,8,10].includes(page);
  const quietMotion=matchMedia('(prefers-reduced-motion: reduce)');
  let page=-1;
  const sortTables=(()=>{
  const collator=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'});
  function key(cell){
    const v=(cell.dataset.raw??cell.textContent).trim();
-   if(!v||/^(—|暂无数据|待核|暂无记录|该周期无库存快照)$/.test(v))return null;
+   if(!v||/^(—|暂无数据|待核|暂无记录)$/.test(v))return null;
    const s=v.replace(/[,%₽¥\s]/g,'');
    if(/^[+-]?\d+(\.\d+)?$/.test(s)&&s.length<16)return Number(s);
    return v
@@ -82,14 +82,14 @@ const Compare=(()=>{
  }
  const days=['周一','周二','周三','周四','周五','周六','周日'];
  const iso=d=>d.toISOString().slice(0,10), add=(s,n)=>iso(new Date(Date.parse(s)+n*86400000)), weekday=s=>(new Date(s).getUTCDay()+6)%7;
- let rule,mode=localStorage.getItem('ozon.mode')==='month'?'month':'week',pending,year,requestId=0,busy=false,notice='',columns=[],last=null,selected={month:[],week:[]};
+ let rule,mode=localStorage.getItem('ozon.mode')==='month'?'month':'week',pending,year,requestId=0,columns=[],selected={month:[],week:[]};
  const end=s=>mode==='week'?add(s,6):iso(new Date(Date.UTC(+s.slice(0,4),+s.slice(5,7),0)));
  const weekCode=s=>X.bizCalendar?.[add(s,3)]||X.bizCalendar?.[s]||'未配置编号';
- const cutoff=()=>page===6||rule.latest>rule.today?rule.today:rule.latest;
+ const cutoff=()=>rule.latest>rule.today?rule.today:rule.latest;
  const rangeTitle=s=>mode==='week'?weekCode(s)+'（'+s+' 至 '+end(s)+'）':s.slice(0,7);
  const label=s=>mode==='week'&&weekCode(s)!=='未配置编号'?weekCode(s):rangeTitle(s);
  const filter={project:'',sub:'',product:''};
- let editVer,returnIssues=[],liveStock=true,liveStamp='',fxBusy=false,fxMonth='',fxNotice='';
+ let editVer,returnIssues=[],fxBusy=false,fxMonth='',fxNotice='';
  function business(){
    if(typeof reportRoot!=='undefined')return;
    const bar=el('biz');if(!bar)return;
@@ -164,8 +164,7 @@ const Compare=(()=>{
  }
  async function mount(){
    const id=++requestId;
-   if(page===6){liveStamp='';notice=''}
-   el('period').textContent=page===6?'库存快照 · CNY · 北京时间':page===8?'周期对比':'周期对比 · RUB';
+   el('period').textContent=page===8?'周期对比':'周期对比 · RUB';
    if(!el('compare'))main.innerHTML='<div id="compare" aria-live="polite"></div>';
    const was=el('periodBody');
    if(was){if(was.dataset.view!==String(page))was.replaceChildren();was.inert=true;was.setAttribute('aria-busy','true')}
@@ -196,15 +195,6 @@ const Compare=(()=>{
    source.hidden=!cloudAvailable||!!rule.standalone;
    source.textContent=cloudMode()?'云端日报 · 切换原账本':'原账本 · 切换云端日报';
    if(cloudMode()){el('reportVersions').hidden=true;previousHead=null}
-   let stockMode=el('stockMode');
-   if(!stockMode){
-     stockMode=document.createElement('div');stockMode.id='stockMode';stockMode.className='seg';stockMode.setAttribute('role','group');stockMode.setAttribute('aria-label','库存视图');
-     stockMode.innerHTML='<button>库存快照</button><button>周期对比</button>';
-     el('compare').prepend(stockMode);
-     stockMode.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{liveStock=i===0;liveStamp='';notice='';render()})
-   }
-   stockMode.hidden=page!==6;setSegment(stockMode,liveStock?0:1);
-   el('periodSegment').parentNode.hidden=page===6&&liveStock;
    if(document.documentElement.classList.contains('merged')){
      const biz=el('biz');
      if(!biz.parentElement.classList.contains('merged-scope')){
@@ -213,7 +203,7 @@ const Compare=(()=>{
      }
      if(filters.parentElement!==biz.parentElement)biz.before(filters)
    }
-   business();if(page===6&&liveStock){liveView();return}
+   business();
    setSegment(el('periodSegment'),mode==='week'?0:1);
    el('pickPeriods').hidden=unset;
    el('pickPeriods').textContent='选择周期　'+seq.length+' ▾';
@@ -274,7 +264,7 @@ const Compare=(()=>{
      // Commit the matching labels and numbers in a single paint.
      if(html)region.innerHTML=html;
      if(data.reportVersion!==expected)throw Error('报表版本已变化，请刷新');
-     editVer=data.editVer;columns=data.periods;returnIssues=data.unresolved||[];last=data.latest;paint();
+     editVer=data.editVer;columns=data.periods;returnIssues=data.unresolved||[];paint();
      if(cloudMode()){
        const info=document.createElement('p');info.className='stockRule';
        info.textContent='云端日报 · '+columns.map(p=>p.cloudNote).join(' / ')+(page===0?' · 订单不含取消，结算按已拆分流水。成本和分摊请查账本同步中的分类汇总。':page===5?' · 按广告活动统计，不分摊到 SKU。':'');
@@ -290,7 +280,7 @@ const Compare=(()=>{
      if(requestId===id&&region.isConnected){region.inert=false;region.removeAttribute('aria-busy')}
    }
  }
- const nodata='暂无数据',noStock='该周期无库存快照';
+ const nodata='暂无数据';
  const number=(n,type='money')=>n===null||n===undefined?nodata:type==='pct'?fmt(n*100)+'%':type==='int'?Number(n).toLocaleString('zh-CN'):fmt(n);
  const rate=(v,den)=>den===0?'—':number(v,'pct');
  const cartRate=p=>{
@@ -311,7 +301,7 @@ const Compare=(()=>{
    const sales=page===0;
    const head=columns.map((p,i)=>'<th>'+('<button class="periodKey" '+periodAttr(i)+' title="'+esc(rangeTitle(p.start))+'">' +esc(sales?short(p):dateLabel(p))+'</button>')+(p.until?'<br><small>截至 '+p.until+'</small>':'')+'</th>').join('');
    return '<div class=hscroll><table class="salesMatrix"><thead><tr><th>指标</th>'+head+'</tr></thead><tbody>'+rows.map(([name,get,metric])=>'<tr><td>'+esc(name)+'</td>'+columns.map((p,i)=>{
-     const v=get(p),missing=[nodata,noStock,'—'].includes(v);
+     const v=get(p),missing=[nodata,'—'].includes(v);
      const link=typeof v==='string'&&!missing&&!/截至|汇率/.test(name);
      const target=sales?(metric?4:/实际|占比/.test(name)?1:0):page===8&&name==='同期实际销量'?1:0;
      const drill='<button type="button" class="drillLink" data-fold="'+target+'" data-col="'+i+'" title="查看明细" aria-label="'+esc(short(p)+' '+name+' 明细')+'">'+'↘</button>';
@@ -618,14 +608,6 @@ const Compare=(()=>{
  }
  const events=typeof reportRoot==='undefined'?document:reportRoot;
  events.addEventListener('scroll',()=>events.querySelector('#modules .warnDot[aria-expanded=true]')?.closeIssue(),{passive:true,capture:true});
- function stockAlerts(s){
-   if(!s)return ['该周期无库存快照'];
-   const msgs=[];
-   if(s.requested==null)msgs.push('供货申请数量缺失，申请中货值暂不可用');
-   if(s.transit==null)msgs.push('在途数量缺失，总货值暂不可用');
-   if(s.missingPrices?.length)msgs.push('货值单价缺失或重复匹配 · '+s.missingPrices.slice(0,6).join('、')+' 等 '+s.missingPrices.length+' 个 SKU');
-   return msgs
- }
  function periodAlerts(host){
    const all=[];
    for(const p of columns){
@@ -642,24 +624,10 @@ const Compare=(()=>{
        else if(p.ad.until<(p.until||p.end))add('推广报表仅截至 '+p.ad.until);
      }
      if(page===8&&p.unknown)add('有 '+p.unknown+' 件退货类型不明');
-     if(page===6)for(const msg of stockAlerts(p.stock))add(msg);
      if(page===10&&p.unassigned?.length)add('未匹配档案 '+p.unassigned.length+' 条，未计入汇总')
    }
    if(page===8&&returnIssues.length)all.push(returnIssues.length+' 条缺少顾客发起时间，未分配周期');
    warnings(host,all)
- }
- const stockHeads='店铺 SKU 品名 在库 在途 申请中 货值单价 在库货值 在途货值 申请中货值 总货值 待上架 买家退回';
- const quantities=[['在库','available'],['在途','transit'],['申请中','requested']];
- const values=[['总货值','totalValue'],['在库货值','onValue'],['在途货值','transitValue'],['申请中货值','requestValue']];
- const stockMatrix=(key)=>[...quantities,...values].map(([name,field],i)=>[name+(i<3?' · 件':' · CNY'),p=>p[key]?number(p[key][field],i<3?'int':'money'):key==='stock'?noStock:nodata]);
- function stockGraphs(key){
-   const live=key==='stock';
-   const group=(fields)=>fields.map(([name,f])=>[name,p=>p[key]?.[f]]);
-   return '<div class="inner vizGrid">'+graph('库存数量 · 件',group(quantities),live?'stock':'count')+graph('总货值 · CNY',[['在库与在途合计',p=>p[key]?.totalValue]],'money')+'</div>'
- }
- function liveInventory(s){
-   const metric=(name,v)=>'<div class=metric><span>'+name+'</span><strong class="'+(v===nodata?'missing':'')+'">'+v+'</strong></div>';
-   return '<div class="stockBand">'+[...quantities.map(([n,k])=>metric(n+' · 件',number(s[k],'int'))),metric('店铺 SKU 数',s.count),...values.map(([n,k])=>metric(n+' · CNY',number(s[k])))].join('')+'</div><p class="stockRule">总货值＝可售货值＋供货在途货值</p>'+table(stockHeads+' 采集时间',s.lines.map(row=>[...row.map((v,i)=>i<3?v:number(v,i<6||i>10?'int':'money')),stampText(s.collected?.[row[0]]||s.stamp)]))
  }
  function trafficNote(p){
    const c=p.ad.coverage;
@@ -675,7 +643,7 @@ const Compare=(()=>{
    return '<div class="metricBand adMetrics">'+vals.map(([k,v],n)=>'<div class=metric><span>'+k+((i===1?n<3:n===0)?' <small>RUB</small>':'')+'</span><strong class="'+(v===nodata?'missing':'')+'">'+esc(v)+'</strong></div>').join('')+'</div>'+trafficNote(p);
  }
  function panel(i,title,body,extra=''){
-   const label=i===3?'库存快照':title;
+   const label=title;
    return '<section class=panel data-module="'+i+'"><header><h2>'+label+'</h2><span class=summarydate></span>'+extra+'</header><div class=periodMetrics>'+metricBand(i)+'</div>'+body+'</section>'
  }
  let monitor=false;
@@ -711,7 +679,6 @@ const Compare=(()=>{
    if(detailsOnly)el('modules').replaceChildren();
    if(page===0&&!detailsOnly)el('modules').innerHTML=salesPanel()+matrix([['实际订单数（单）',p=>number(p.orders,'int')],['实际销量（件）',p=>number(p.units,'int')],['实际销售额 · RUB',p=>number(p.sales)],['结算销售额 · RUB',p=>number(p.rev)],['结算毛利润 · RUB',p=>number(p.profit)],['毛利率',p=>rate(p.margin,p.rev)],['净支出 · RUB',p=>number(p.expenses?.net)],...feeNames().map(name=>[name+' · RUB',p=>number(charge(p,name)),name]),['销售记录截至',p=>p.coverage||nodata],['汇率截至',p=>p.quoteThrough||nodata],['平均汇率 · RUB/CNY',p=>p.quoteMean==null?nodata:String(+p.quoteMean.toFixed(8))],...shareRows])+'</section>';
    if(page===5&&!detailsOnly)el('modules').innerHTML=panel(2,'广告数据','<div class="inner vizGrid">'+graph('广告花费 · RUB',[['广告花费',p=>p.ad.a]],'ads')+graph('展示与点击',[['展示量',p=>p.ad.views],['点击量',p=>p.ad.clicks]],'count')+graph('点击率',[['点击率',p=>p.ad.ctr]],'rate')+graph('加购率 · 加购量 ÷ 点击量',[['加购率',cartRate]],'rate')+'</div>'+matrix(ads)+'');
-   if(page===6)el('modules').innerHTML=panel(3,'库存数据','<div id=syncMsg class="hint msg" role=status>'+esc(notice)+'</div><p class="stockRule">总货值＝可售货值＋供货在途货值</p>'+stockGraphs('stock')+matrix([...stockMatrix('stock'),['店铺 SKU 数',p=>p.stock?number(p.stock.count,'int'):'—'],['实际快照时间',p=>p.stock?stampText(p.stock.stamp)+(p.stock.pinned?' · 已固定':''):'—']])+'','<small class=push>最近成功同步　'+(last?last.slice(0,19).replace('T',' '):'暂无记录')+'</small><button id=stockSync class=action disabled>离线快照</button>')
 
    const host=el('modules');
    const chips=host.parentElement.querySelector('.chips');
@@ -735,7 +702,7 @@ const Compare=(()=>{
        navigate(-2,page===5?'advertising':page===8&&!index?'returns':'finance');
        return
      }
-     const box=host.querySelectorAll('.trace')[page===6&&link.closest('.panel')!==host.querySelector('.panel')?1:+link.dataset.fold];if(!box)return;
+     const box=host.querySelectorAll('.trace')[+link.dataset.fold];if(!box)return;
      box.open=true;syncPeriod(host,+link.dataset.col);
      const active=box.querySelector('[aria-selected=true]');
      active?.focus({preventScroll:true});box.scrollIntoView({block:'start'});
@@ -921,7 +888,7 @@ const Compare=(()=>{
        if(b.offsetLeft<tabs.scrollLeft||b.offsetLeft+b.offsetWidth>tabs.scrollLeft+tabs.clientWidth)
          tabs.scrollLeft=b.offsetLeft+b.offsetWidth/2-tabs.clientWidth/2;
        box.querySelector('.traceScope').title=rangeTitle(p.start);
-       box.querySelector('.traceScope').textContent=dateLabel(p)+(p.until?' · 截至 '+p.until:'')+(page===6&&get(p)===p.stock?.lines&&p.stock?' · 采集 '+stampText(p.stock.stamp):'')+' · '+rows.length+' 条';
+       box.querySelector('.traceScope').textContent=dateLabel(p)+(p.until?' · 截至 '+p.until:'')+' · '+rows.length+' 条';
        if(page===5)box.querySelector('.traceScope').textContent+=' · 周期加购量 '+number(p.ad.carts,'int')+' · 加购率 '+cartLabel(p);
        panel.setAttribute('aria-label',short(p));
        const labels=heads.split(' ');
@@ -985,14 +952,6 @@ const Compare=(()=>{
      fold('推广明细','截至 店铺 SKU 品名 工具 花费 展示 点击 原表行 活动ID',p=>p.adLines);
      fold('广告活动','店铺 活动ID 工具 商品数 花费 展示 点击 CTR 有效行 总行',p=>p.campaignRows)
    }
-   if(page===6){
-     fold('采集快照 · CNY',stockHeads+' 采集时间',p=>p.stock?.lines.map(r=>[...r,stampText(p.stock.collected?.[r[0]]||p.stock.stamp)]));
-     if(columns.some(p=>p.bookValues)){
-       host.insertAdjacentHTML('beforeend','<section class="panel"><header><h2>母版库存周报</h2></header><p class="stockRule">在库含待上架 · 在途含退回、调拨</p>'+stockGraphs('bookValues')+matrix(stockMatrix('bookValues'))+'</section>');
-       fold('母版库存货值 · CNY',stockHeads,p=>p.bookValues?.lines);
-       fold('母版库存明细','周末 店铺 SKU 品名 区域 可售 待上架 供货运输 买家退回 调拨 申请中 原表行',p=>p.bookStock)
-     }
-   }
    if(page===8){
      if(!detailsOnly)host.innerHTML=panel(4,'退货','<div class="inner vizGrid">'+graph('逆向件数',[['顾客退货',p=>p.customer],['取消 / 拒收',p=>p.refused]],'count')+graph('顾客退货率',[['发起件数 / 同期销量',p=>p.customerRate]],'rate')+'</div>'+matrix([['顾客退货（件）',p=>number(p.customer,'int')],['取消 / 拒收（件）',p=>number(p.refused,'int')],['未分类（件）',p=>number(p.unknown,'int')],['母版逆向合计（件）',p=>number(p.returned,'int')],['同期实际销量',p=>number(p.units,'int')],['顾客退货率',p=>rate(p.customerRate,p.units)],['全部逆向件数 ÷ 同期销量',p=>rate(p.returnRate,p.units)]]));
      if(split&&!monitor)returnUI.render(null);
@@ -1036,40 +995,6 @@ const Compare=(()=>{
    chartReadouts(host)
  }
  const stampText=s=>s?s.split('+')[0].slice(0,23).replace('T',' '):'暂无记录';
- async function liveView(){
-   const id=++requestId,region=el('periodBody');
-   region.dataset.view=String(page);region.inert=false;region.removeAttribute('aria-busy');
-   region.innerHTML='<div id="modules"><section class=panel><header><h2>库存快照</h2><button class="action push" id=stockSync '+(busy?'disabled':'')+'>'+ (busy?'正在同步…':'同步库存')+'</button></header><div class="inner liveStock"><div id=syncMsg role=status>'+esc(notice)+'</div><div id=stockTable>' + loadingSlot + '</div></div></section></div>';
-   el('stockSync').hidden=true;el('stockSync').style.display='none';
-   const body=el('stockTable');
-   try{
-     const data=await api('/inventory/view?'+new URLSearchParams({shop:scope.value,...filter,stamp:liveStamp}));
-     if(id!==requestId||!body.isConnected)return;
-     const {stamp,stock,stamps,pins}=data;
-     if(!stamp){body.innerHTML='<div class="emptyLive">暂无库存快照</div>';return}
-     const day=stamp.slice(0,10),pin=pins[day],fixed=pin===stamp;
-     const options=stamps.map(t=>'<option value="'+esc(t)+'" '+(t===stamp?'selected':'')+'>'+esc(stampText(t))+(t===stamps[0]?' · 最新':'')+(pins[t.slice(0,10)]===t?' · 已固定':'')+'</option>').join('');
-     body.innerHTML='<div class="line snapshotBar"><span>采集时间</span><select id=stockWhen aria-label="采集时间">'+options+'</select><button id=fixStock>'+(fixed?'取消固定':pin?'改为当天快照':'固定为当天快照')+'</button>'+(stamp!==stamps[0]?'<button id=latestStock>返回最新</button>':'')+'</div>'+
-        '<p class=stockStatus>'+esc(pin?'当天已固定 '+stampText(pin):'当天按最后一次有效快照统计')+'</p>'+
-        (stock?liveInventory(stock):'<div class=emptyLive>当前筛选暂无库存数据</div>');
-     if(stock)warnings(el('modules'),stockAlerts(stock));
-     el('stockWhen').onchange=e=>{liveStamp=e.target.value;notice='';liveView()};
-     if(el('latestStock'))el('latestStock').onclick=()=>{liveStamp='';notice='';liveView()};
-     el('fixStock').onclick=async e=>{
-       if(pin&&!confirm(fixed?'取消固定，恢复按当天最后一次有效快照统计？':'将 '+stampText(pin)+' 更换为 '+stampText(stamp)+'？'))return;
-       e.target.disabled=true;
-       try{await api('/inventory/pin',{stamp,previous:pin||'',release:fixed?'1':'0'});notice=fixed?'已取消固定':'已固定 '+stampText(stamp)}
-       catch(err){notice=err.message}
-       if(page===6&&liveStock)liveView()
-     }
-   }catch(e){if(body.isConnected)body.textContent=e.message}
- }
- async function syncStock(){
-   if(busy)return;busy=true;notice='正在读取授权店铺的当前库存…';el('stockSync').disabled=true;el('stockSync').textContent='正在同步…';el('syncMsg').textContent=notice;
-   try{const v=await api('/inventory/sync',{});liveStamp='';notice='已保存 '+v.stores+' 家店铺的当前快照。'}
-   catch(e){notice='同步失败 · '+e.message+'。原快照已保留。'}
-   finally{busy=false;if(page===6&&active())render()}
- }
  async function ratesPage(){
    const seq=++requestId;
    el('period').textContent='1 CNY 折合 RUB';
@@ -1183,7 +1108,7 @@ const Compare=(()=>{
    };
    syncPeriod(host,columns.length-1);chartReadouts(host)
  }
- return {setScope(values){Object.assign(filter,values)},sample,mount,setMonitor,ratesPage,settings,switchMode,choose,drop,syncStock}
+ return {setScope(values){Object.assign(filter,values)},sample,mount,setMonitor,ratesPage,settings,switchMode,choose,drop}
 })();
 
 
@@ -1952,10 +1877,10 @@ show('week');
    csrf=X.csrf;
    exclude.value=X.issue?'1':'0';
    if(next===-1){demo();return}
-   if(X.standalone&&[2,6,10,12].includes(next)){
+   if(next===6){main.textContent='库存已迁移至库存总览，请在工作台打开周期对比。';return}
+   if(X.standalone&&[2,10,12].includes(next)){
      page=next;
      main.textContent=next===12?'费用规则已迁移。请在「账本同步」中打开「费用待确认」。':
-       next===6?'旧母版库存快照已归档。请在库存工作台查看 API 库存。':
        next===10?'旧母版超时仓储报表已归档。请在「账本同步」的分类汇总中核对已同步的仓储费用，缺少明细时无法还原历史分摊。':
        '已停用旧母版。请在「账本同步」中查看云端日报、精简母版和数据修正。';
      return;

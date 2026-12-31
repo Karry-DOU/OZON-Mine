@@ -7,7 +7,7 @@ import type {safeStore} from './server';
 
 export type CatalogItem={sku:string;offer:string;name:string};
 export type Catalog={at:number;clientId?:string;items:CatalogItem[]};
-export type StockItem={offer:string;name:string;clusterId:string;cluster:string;warehouse:string;available:number|null;transit:number|null};
+export type StockItem={sku?:string;requested?:number|null;offer:string;name:string;clusterId:string;cluster:string;warehouse:string;available:number|null;transit:number|null};
 export type StockSnapshot={at:string;items:StockItem[];productCount?:number};
 export type SalesLine=CatalogItem&{date:string;direction:string;cluster:string;quantity:number};
 export type SalesSnapshot={at:string;fullAt:string;clientId:string;window:{start:string;end:string};items:SalesLine[];count?:number;unmapped?:number};

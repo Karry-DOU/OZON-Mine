@@ -1,4 +1,6 @@
 import {getStores,readState,compareState,writeState,reply} from './server';
+import {freezeStockWeek} from './stock-weekly-snapshot';
+import type {StockItem} from './inventory-types';
 import {withShopKey} from './shop-vault';
 const modules=['products','stock','prices'];
 class Problem extends Error{}
@@ -19,7 +21,6 @@ async function ask<T>(url:string,headers:Record<string,string>,body?:unknown){
 async function collect(name:string,m:string){
 
  return withShopKey(name,m==='ads'?'performance':'seller',async(id,secret)=>{
-  const items=[];
   const post=<T=import('./seller-types').SellerPage>(path:string,b:unknown)=>ask<T>('https://api-seller.ozon.ru'+path,{'Client-Id':id,'Api-Key':secret},b);
   if(m==='products'||m==='stock'){
    let last_id='';
@@ -36,7 +37,8 @@ async function collect(name:string,m:string){
     if(!data.last_id||last_id===data.last_id||i>12)throw new Problem('商品分页异常');
     last_id=data.last_id;
    }
-   if(m==='products')return {items:[...products.values()]};
+   if(m==='products')return {items:[...products.values()],kind:'products' as const};
+   const items:StockItem[]=[];
    const ids=[...products.keys()];
    const seenStock=new Set();
    for(let i=0;i<ids.length;i+=25){
@@ -47,13 +49,14 @@ async function collect(name:string,m:string){
       const uid=JSON.stringify([r.sku,r.cluster_id??r.cluster_name,r.warehouse_id??r.warehouse_name]);
       if(seenStock.has(uid))throw new Problem('库存响应重复，保留上次快照');
       seenStock.add(uid);
-      items.push({...products.get(Number(r.sku)),clusterId:String(r.cluster_id??''),cluster:r.cluster_name||'未映射集群',warehouse:String(r.warehouse_id??r.warehouse_name??''),available:num(r.available_stock_count),transit:num(r.transit_stock_count??r.inbound_replenishment),requested:num(r.requested_stock_count)});
+      items.push({...products.get(Number(r.sku))!,clusterId:String(r.cluster_id??''),cluster:r.cluster_name||'未映射集群',warehouse:String(r.warehouse_id??r.warehouse_name??''),available:num(r.available_stock_count),transit:num(r.transit_stock_count??r.inbound_replenishment),requested:num(r.requested_stock_count)});
     }
    }
    if(ids.length&&!items.some(r=>r.available!=null))throw new Problem('没有有效库存');
-   return {items};
+   return {items,kind:'stock' as const};
   }
   if(m==='prices'){
+   const items=[];
    let cursor='';
    for(let i=0;;i++){
     const page=await post('/v5/product/info/prices',{filter:{visibility:'ALL'},limit:1000,cursor});
@@ -62,7 +65,7 @@ async function collect(name:string,m:string){
     if(!page.cursor||cursor===page.cursor||i>=12)throw new Problem('价格分页异常');
     cursor=page.cursor;
    }
-   return {items};
+   return {items,kind:'prices' as const};
   }
   throw new Problem('未知模块');
  });
@@ -76,11 +79,12 @@ export async function live(input:{id:string;m:string}){
  if((old?.until??0)>Date.now()||!await compareState(lock,lease,old))return reply({ok:true,error:'正在同步，请稍后刷新'});
  try{
   const result=await collect(task.name,task.m);
-  const at=new Date().toISOString(),value={...result,at,shop:task.name};
+  const at=new Date().toISOString(),value={items:result.items,at,shop:task.name};
   if(new TextEncoder().encode(JSON.stringify(value)).length>1750000)throw new Problem('快照过大，保留上次结果');
-  if(task.m==='stock'){
+  if(result.kind==='stock'){
     await writeState('inventory-history:'+task.id+':'+at,value);
     await writeState('inventory:'+task.id,value);
+    await freezeStockWeek(task,{at,items:result.items},compareState);
   }
   if(task.m==='products')await writeState('catalog:'+task.id,value);
   await writeState(k,value);

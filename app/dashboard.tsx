@@ -5,13 +5,14 @@ import type {DashboardData,InventoryRow} from '../lib/inventory-types';
 import {LiveOzon} from './live-ozon';
 import {DashboardSidebar} from './dashboard-sidebar';
 import {DashboardHeader} from './dashboard-header';
+import {StockPeriodCompare} from './stock-period-compare';
 import {InventoryPanel} from './inventory-panel';
 import {StrategyPage} from './strategy-page';
 import {DashboardDialog,InventoryDetail,useStockDetail} from './dashboard-dialogs';
 import {useInventoryFilters} from './use-inventory-filters';
 import {fmt,humanTime,statuses,isAlert} from './inventory-display';
 import {MergeTabs} from './merge-tabs';
-import {groups,localMerge,operations,parentView,stockViews} from './operations-merge';
+import {groups,localMerge,operations,parentView,stockPages,stockViews} from './operations-merge';
 import {IssueArea,IssueFold} from "./issue-fold";
 
 
@@ -57,7 +58,10 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
   const tool=view!==tab;
   const stageRef=useRef<HTMLDivElement>(null);
   const group=groups.find(g=>g.items.some(([id])=>id===parentView(view)))??groups[0];
-  const combinedStock=merged&&tab==='overview';
+  const overview=parentView(tab)==='overview';
+  const comparing=tab==='stock-period';
+  const clusterView=overview&&!comparing;
+  const [lastCluster,setLastCluster]=useState('overview');
   const reporting=merged&&Object.hasOwn(operations,tab);
   const sampleMode=false;
   const business=useWorkbench(merged&&!sampleMode,data?.stores||[]);
@@ -136,6 +140,8 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
     if(window.matchMedia('(max-width:768px)').matches)hideRail(true);
     if(id==='stores')id='opsStores';
     if(id==='sku-categories')id='skuReport';
+    if(id==='clusters')id='overview';
+    if(parentView(id)==='overview'&&id!=='stock-period')setLastCluster(id);
     setView(id);
     setError('');
     setMessage('');
@@ -184,7 +190,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       return ()=>clearTimeout(timer);
     }
   },[nextExpiry,issueTick]);
-  const inventoryTab=(!reporting||combinedStock)&&!(merged&&tab==='stores')&&!['advertising','prices','finance','returns','accounts','strategy','sku-categories'].includes(tab);
+  const inventoryTab=clusterView||tab==='inactivity'||tab==='stopped';
   const [notification,setNotification]=useState(false);const notified=useRef(new Set<string>());
   async function load(){
     const sequence=++loadSequence.current;
@@ -260,7 +266,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
   </div>;
   return <div className={merged?"app-shell merge-shell":"app-shell"} data-rail-hidden={merged&&railHidden} data-compact-nav={compactNav&&!(merged&&narrowScreen)}>{merged&&!railHidden&&<button className="rail-scrim" aria-label="关闭导航" onClick={()=>hideRail(true)}/>}<PageVisit module={navigationReady?tab:null}/>
     <DashboardSidebar merged={merged} railHidden={railHidden} compactNav={compactNav} narrowScreen={narrowScreen}
-      group={group} lastTabs={lastTabs} tab={tab} scope={scope} accountEmail={accountEmail}
+      group={group} lastTabs={lastTabs} tab={tab} accountEmail={accountEmail}
       storeCount={data?.stores.length??0} alertCount={rows.filter(isAlert).length}
       generatedAt={business.ctx?.synced} reload={business.reload}
       hideRail={hideRail} toggleNav={toggleNav} selectView={selectView} setView={setView}/>
@@ -268,16 +274,14 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       <main className="content" data-view={tab}><IssueArea>
       <DashboardHeader merged={merged} railHidden={railHidden} tab={tab} view={parentView(view)} group={group}
         scope={scope} accessLogVisible={accessLogVisible} loginAdmin={loginAdmin} business={business}
-        showScope={loggedIn&&!adminPage&&!preview} showSync={!merged&&inventoryTab&&!combinedStock}
+        showScope={loggedIn&&!adminPage&&!preview&&!comparing} showSync={!merged&&inventoryTab}
         busy={busy} syncDone={syncDone} syncProgress={syncProgress}
         selectView={selectView} changeScopeFilters={changeScopeFilters}
         onToggleRail={()=>{if(railHidden&&compactNav&&!narrowScreen)toggleNav();hideRail(!railHidden)}}
         onSync={()=>sync(store==='all'?undefined:store,true)}/>
       <div ref={stageRef} className="view-stage">
-      {loggedIn&&merged&&<LiveOzon stores={data?.stores} tab={tab} refresh={()=>{business.reload();void load()}}/>}
+      {loggedIn&&merged&&<LiveOzon stores={data?.stores} tab={overview?'overview':tab} refresh={()=>{business.reload();void load()}}/>}
       {loggedIn&&merged&&tab==='sales'&&<DailySales shop={opsShop} matches={business.matches} onRefresh={load}/>}
-      {combinedStock&&<div className="stock-section"><h2>快照与货值</h2>
-        <button className="button" onClick={()=>document.getElementById('cluster-stock')?.scrollIntoView({block:'start'})}>集群库存 ↓</button></div>}
       {merged&&reporting&&(!tool||!loggedIn)&&(
        preview||loggedIn
         ? tab!=='skuReport'&&<NativeReport key={adminPage||preview?tab+'-'+business.ctx?.revision:'analytics'} ctx={business.ctx||demoContext}
@@ -287,18 +291,22 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
           business.status==='loading'?<PanelSkeleton cards={4} lines={5} label="正在加载工作台"/>:<a href="/auth/login">重新登录</a>)
       )}
       {tab==='inactivity'&&<section className="scope-bar work-filter-surface"><ScopeLens scope={scope} onChange={changeScope}/></section>}
-      {parentView(tab)==='clusters'&&<div className="stock-views">
-        <MergeTabs label="库存与补货" items={stockViews} active={tab} onSelect={selectView}/>
+      {overview&&<div className="stock-views">
+        <MergeTabs label="库存总览" items={stockPages} active={comparing?'stock-period':'overview'}
+          onSelect={id=>selectView(id==='overview'?lastCluster:id)}/>
       </div>}
-      {merged&&inventoryTab&&<div id="cluster-stock" className="merge-stamps">
-        {combinedStock&&<h2>集群库存</h2>}
-        <span>最近库存快照 · {humanTime(selectedStores.flatMap(s=>s.at?[s.at]:[]).sort().at(-1))}（北京时间） · {inventory.activeCount}/{selectedStores.length} 家库存有效</span>
-        {!combinedStock&&<button onClick={()=>selectView('overview')}>查看库存总览 →</button>}
+      {clusterView&&<div className="stock-toolbar">
+        <div className="stock-subtabs" role="group" aria-label="库存与补货">
+          {stockViews.map(([id,label])=><button type="button" key={id} aria-pressed={(tab==='overview'?'clusters':tab)===id}
+            onClick={()=>selectView(id)}>{label}</button>)}
+        </div>
+        {data&&<span>最近库存 · {humanTime(selectedStores.flatMap(s=>s.at?[s.at]:[]).sort().at(-1))}（北京时间） · {inventory.activeCount}/{selectedStores.length} 家库存有效</span>}
       </div>}
+      {comparing&&<StockPeriodCompare version={data?.generatedAt} initialStore={store==='all'||store==='unmatched'?'':store}/>}
       {error&&<IssueFold label="异常"><div className="notice error" role="alert"><span>{error==='UNAUTHORIZED'?'请先登录后再访问。':error}</span><button onClick={()=>setError('')} aria-label="关闭错误"><X size={15}/></button></div></IssueFold>}
       {inventoryTab&&syncIssues.length>0&&<IssueFold dataIssue label="同步异常"><div className="notice error" role="alert"><div><strong>{limitedStock?'已限流，稍后重试':cachedStock?'上次数据已保留 · 可重试':'库存与销量同步失败 · 请重试'}</strong>{syncIssues.map((line,i)=><p key={i}>{line.until&&line.until<=Date.now()?line.text.split('：')[0]+' · 冷却结束':line.text}{line.until&&line.until>Date.now()?' · '+new Date(line.until).toLocaleString('zh-CN')+' 可重试':''}</p>)}</div><button onClick={()=>setSyncIssues(old=>old.filter(i=>store!=='all'&&i.storeId!==store))} aria-label="关闭同步提示"><X size={15}/></button></div></IssueFold>}
       {busy&&inventoryTab&&<div className="notice neutral"><span className="sync-rotor" aria-hidden="true"><RefreshCw size={15}/></span><span>同步中 · {progress}</span></div>}
-      {(!reporting||combinedStock)&&tab!=='stores'&&tab!=='plans'&&tab!=='stopped'&&tab!=='inactivity'&&tab!=='advertising'&&tab!=='prices'&&tab!=='finance'&&tab!=='returns'&&tab!=='accounts'&&tab!=='strategy'&&tab!=='sku-categories'&&(data||!error)&&<InventoryPanel
+      {clusterView&&tab!=='plans'&&(data||!error)&&<InventoryPanel
         inventory={inventory} tab={tab} data={data} loggedIn={loggedIn} constrained={business.constrained}
         categories={categories} changeScope={changeScope} changeScopeFilters={changeScopeFilters}
         setOpsShop={setOpsShop} selectView={selectView} openDetail={openDetail} setModal={setModal}

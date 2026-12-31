@@ -1,6 +1,7 @@
 import type {Health,SalesSnapshot,StockSnapshot,Catalog} from './inventory-types';
 import {acquire,compareState,getSettings,readState,removeState,writeState,type Store} from './server';
 import {windows} from './model';
+import {freezeStockWeek} from './stock-weekly-snapshot';
 import {inventory,sales} from './ozon';
 import {OzonRateLimitError} from './ozon-request';
 import {defaultZone,rankAdvice,reportingPeriod} from './operating-day';
@@ -63,7 +64,10 @@ export async function runPart(store:Store,part:Part,force=false){
       if(cached&&((part!=='recent'&&part!=='comparison')||cached.clientId===store.client_id))return {cached:true};
     }
     try{
-      if(part==='inventory')await inventory(store);
+      if(part==='inventory'){
+        const stock=await inventory(store);
+        await freezeStockWeek(store,stock,compareState);
+      }
       else if(part==='advice')await dailyAdvice(store,period!,range.recent);
       else await sales(store,range[part],defaultZone,true,part==='recent');
     }catch(e){

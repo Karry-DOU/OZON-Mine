@@ -1,6 +1,7 @@
 export const visitModules = {
   entry:'网站入口',
   overview:'库存总览',
+  'stock-period':'库存周期对比',
   alerts:'补货提醒',
   clusters:'集群 / 店铺分析',
   inactivity:'滞销预警',
