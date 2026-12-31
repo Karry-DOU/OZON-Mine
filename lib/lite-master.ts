@@ -1,10 +1,11 @@
 import {feeMatcher,russian,type FeeMatch} from './fee-rules.ts';
+import {methods} from './period-accounting.ts';
 import {lineCents} from './cloud-price.ts';
 import type {CloudDay,Line} from './cloud-source';
 
 export const columns={"产品参数":["店铺ID","Ozon SKU","生效日期","商家货号","中文品名","一级分类","二级分类","产品系列","采购费 CNY","包装费 CNY","头程费 CNY","长 cm","宽 cm","高 cm","毛重 kg"],"费用映射":["费用代码","中文名称","一级分类","二级分类","归属方式","生效日期","俄文原名"],"数据修正":["店铺ID","业务日期","业务编号","Ozon SKU","修正字段","费用代码","API原值","当前值","操作","修正值","修正原因"]};
 export const fields=["订单单价","订单件数","费用金额","退货件数","广告花费"];
-export const groups=["待分类","平台费用","物流费用","退货费用","仓储费用","推广费用","入库费用","赔偿与调整","罚款","店铺服务","其他"];
+export const groups=["待分类","平台费用","物流费用","退货费用","仓储费用","推广费用","入库费用","赔偿与调整","罚款","店铺服务","其他","结算相关"];
 export type Tab=keyof typeof columns;
 export type SheetRow={tab:Tab;line:number;cells:Line;storeName?:string};
 export type RecordRow={tab:Tab;cells:Line;at:string;by:string};
@@ -56,7 +57,7 @@ export function validateRow(input:SheetRow,stores:Set<string>){
   if(c[0]!==null&&!/^[1-9]\d{0,11}$/.test(String(c[0])))fail('费用代码须为正整数文本');
   text(1,true);text(3);text(6);
   const deferred=c[4]===null&&russian(c[6])&&/-(平摊|超时另计)$/.test(String(c[3]));
-  if(!groups.includes(String(c[2]))||(!deferred&&!['按流水','店铺'].includes(String(c[4]))))fail('请从下拉框选择分类和归属方式');
+  if(!groups.includes(String(c[2]))||(!deferred&&!methods.includes(String(c[4]))))fail('请从下拉框选择分类和归属方式');
   if(c[5]!==null&&!validDay(String(c[5])))fail('生效日期有误');
  }else{
   if(!validDay(String(c[1]))||!fields.includes(String(c[4])))fail('日期或修正字段有误');
