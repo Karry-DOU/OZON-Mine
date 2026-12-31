@@ -178,5 +178,5 @@ export async function adsData(days:number){
 }
 
 export async function readCampaignDays(credential:Credential,day:string){
- return parseDaily(await request('/api/client/statistics/daily/json?dateFrom='+day+'&dateTo='+day,credential));
+ return parseDaily(await request('/api/client/statistics/daily/json?dateFrom='+day+'&dateTo='+day,credential,undefined,'json','cloud-report'));
 }

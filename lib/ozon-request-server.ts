@@ -32,7 +32,7 @@ export async function priceRequestStats(clientId:string,days=1):Promise<SellerSt
     .bind(prefix,prefix+'\uffff',lower).all<{value:string}>();
   return rows.results.map(r=>JSON.parse(r.value) as SellerStats);
 }
-// Admit one Seller request per shop. On contention, short-lived tickets let
+// Serialize per shop, except for paired reads from one cloud day. On contention, tickets let
 // confirmed writes and verification pass background scans between HTTP calls.
 function priority(s:SellerScope){
   if(s.endpoint==='/v1/product/import/prices')return 0;
@@ -42,10 +42,12 @@ function priority(s:SellerScope){
   return 4;
 }
 const tickets=new WeakMap<SellerScope,string>();
+// Keep the per-attempt group out of persistent request statistics.
+const groups=new WeakMap<SellerScope,string>();
 async function take(scope:SellerScope,now:number):Promise<GateResult>{
   const key=gateKey(scope),token=crypto.randomUUID(),lease=now+35000;
   const gates='seller-gate:'+scope.clientId+':',queue='seller-queue:'+scope.clientId+':';
-  const rank=priority(scope),ticket=tickets.get(scope);
+  const rank=priority(scope),ticket=tickets.get(scope),group=groups.get(scope)??null;
   // Protect burst-prone endpoints across tabs and stores. Share only
   // the short request spacing. Each client's Retry-After remains independent.
   const shared=scope.endpoint==='/v1/analytics/stocks'||scope.endpoint==='/v1/report/products/create'||scope.endpoint==='/v3/posting/fbo/list';
@@ -57,12 +59,14 @@ async function take(scope:SellerScope,now:number):Promise<GateResult>{
   const state=await database().prepare(`INSERT INTO monitor_state(key,value,updated_at)
     SELECT ?,?,? WHERE NOT EXISTS (
       SELECT 1 FROM monitor_state WHERE key>=? AND key<? AND json_extract(value,'$.lease')>?
+        AND COALESCE(json_extract(value,'$.group'),'') IS NOT ?
     ) AND NOT EXISTS (
       SELECT 1 FROM monitor_state WHERE key>=? AND key<? AND json_extract(value,'$.expires')>?
     ) ${stagger}
-    ON CONFLICT(key) DO UPDATE SET value=json_set(monitor_state.value,'$.token',?,'$.lease',?),updated_at=excluded.updated_at
+    ON CONFLICT(key) DO UPDATE SET value=json_set(monitor_state.value,'$.token',?,'$.lease',?,'$.group',?),updated_at=excluded.updated_at
     WHERE max(json_extract(monitor_state.value,'$.lease'),json_extract(monitor_state.value,'$.next'),json_extract(monitor_state.value,'$.retryAt'))<=?
-    RETURNING value`).bind(key,JSON.stringify({token,lease,next:0,retryAt:0,streak:0,recent:{}}),new Date(now).toISOString(),gates,gates+'\uffff',now,queue,queue+rank,now,...(shared?[scope.endpoint,now]:[]),token,lease,now).first<{value:string}>();
+    RETURNING value`).bind(key,JSON.stringify({token,lease,group,next:0,retryAt:0,streak:0,recent:{}}),new Date(now).toISOString(),
+      gates,gates+'\uffff',now,group,queue,queue+rank,now,...(shared?[scope.endpoint,now]:[]),token,lease,group,now).first<{value:string}>();
   if(ticket&&state){
     await database().prepare('DELETE FROM monitor_state WHERE key=?').bind(ticket).run();
     tickets.delete(scope);
@@ -127,6 +131,7 @@ async function request(store:Store,path:string,body:unknown,source:string,mode:'
   if(!store.api_key)store=await (await import('./shop-vault')).sellerStore(store);
   let json=typeof body==='function'?'':JSON.stringify(body);
   const scope={clientId:store.client_id,endpoint:path,source};
+  if(source==='cloud-report'&&mode==='read'&&store.cloudGroup)groups.set(scope,store.cloudGroup);
   const fingerprint=mode==='read'?await readFingerprint(json):'';
   // One bounded last-result slot per shop. Only product identifiers are
   // reusable; never a sale price, a write, or the final pre-submit check.

@@ -23,6 +23,13 @@ export class OzonRateLimitError extends Error{
     this.name='OzonRateLimitError';this.endpoint=endpoint;this.retryAt=retryAt;this.sent=sent;
   }
 }
+export class OzonUnavailable extends Error{
+  readonly retryAt:number;
+  constructor(endpoint:string,status:number,retryAt:number){
+    super(endpoint+'：HTTP '+status+' · 服务暂不可用');
+    this.retryAt=retryAt;
+  }
+}
 export class OzonEndpointBusy extends Error {
   readonly sent=false;
   constructor(){super('同一接口正在处理其他请求，请稍后重试');}
@@ -97,6 +104,15 @@ export async function sellerAttempt(
           }
         }
         if(!again)throw new OzonRateLimitError(scope.endpoint,retryAt,true);
+      }else if(response.status>=500&&mode==='read'&&scope.source==='cloud-report'){
+        // Let the persisted slice budget own retries instead of sleeping inside a Worker.
+        const header=response.headers.get('Retry-After');
+        if(header&&[500,502,503,504].includes(response.status)){
+          const until=retryAfterAt(header,io.now(),0,io.random());
+          await response.body?.cancel();
+          throw new OzonUnavailable(scope.endpoint,response.status,until);
+        }
+        return response;
       }else if(response.status>=500&&mode==='read'&&attempt<2&&!recovering){
         const header=response.headers.get('Retry-After');
         retryAt=header?retryAfterAt(header,io.now(),attempt,io.random()):io.now()+Math.round(5000*2**attempt*(1+io.random()/4));
