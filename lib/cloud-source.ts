@@ -11,14 +11,13 @@ export type Line=(string|number|null)[];
 type Page={postings:Posting[];has_next?:boolean;next_cursor?:string;cursor?:string};
 const limit=100;
 async function orders(store:Store,day:string,fbs:boolean){
- const endpoint:PostingEndpoint=fbs?'/v3/posting/fbs/list':'/v3/posting/fbo/list';
+ const endpoint:PostingEndpoint=fbs?'/v4/posting/fbs/list':'/v3/posting/fbo/list';
  const filter={since:day+'T00:00:00.000Z',to:day+'T23:59:59.999Z'};
  const prices:string[]=[],rows:Line[]=[],seen=new Set<string>(),visited=new Set<string>();
- let cursor='',offset=0;
+ let cursor='';
  for(let i=0;i<100;i++){
-  const page:Page=fbs?(await ozon<{result:Page}>(store,endpoint,{filter,limit,offset,dir:'ASC'})).result:
-   await ozon<Page>(store,endpoint,{filter,limit,cursor,sort_dir:'asc',with:{financial_data:true}});
-  if(!Array.isArray(page?.postings))throw Error('订单响应异常');
+  const page=await ozon<Page>(store,endpoint,{filter,limit,cursor,sort_dir:'asc',with:{financial_data:true}});
+  if(!Array.isArray(page?.postings)||(fbs&&typeof page.has_next!=='boolean'))throw Error('订单响应异常');
   for(const p of page.postings){
    if(!p.posting_number||!p.status||!Array.isArray(p.products)||!p.products.length)throw Error('订单不完整');
    if(seen.has(p.posting_number))throw Error('订单分页重复');
@@ -33,10 +32,10 @@ async function orders(store:Store,day:string,fbs:boolean){
       p.status==='delivered'?'已签收':p.status,q,total/100,rows.length+1]);
    }
   }
-  const next=page.cursor||page.next_cursor||'';
+  const next=fbs?page.cursor:page.cursor||page.next_cursor;
   if(page.has_next===false||(page.has_next==null&&!next&&page.postings.length<limit))return {rows,prices};
-  if(!page.postings.length||(!fbs&&(!next||visited.has(next))))throw Error('订单分页不完整');
-  offset+=page.postings.length;cursor=next;visited.add(next);
+  if(!page.postings.length||typeof next!=='string'||!next.trim()||visited.has(next))throw Error('订单分页不完整');
+  cursor=next;visited.add(next);
  }
  throw Error('单日订单分页超限');
 }
