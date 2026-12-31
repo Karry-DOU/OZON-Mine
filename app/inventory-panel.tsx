@@ -363,7 +363,7 @@ export function InventoryPanel({
             </div>
             {groupStats.length ? (
               <div className="cluster-bars">
-                {groupStats.slice(0, tab === 'clusters' ? 30 : 6).map((g) => (
+                {groupStats.slice(0, 30).map((g) => (
                   <button
                     key={g.key}
                     onClick={() =>

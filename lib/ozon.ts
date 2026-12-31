@@ -45,23 +45,26 @@ export async function inventory(store: Store) {
   const stage='inventory-progress:'+store.client_id;
   const signature=JSON.stringify(products.map(p=>[p.sku,p.offer]));
   const saved=products.length>100?await readState<{signature:string;started:number;offset:number;items:StockItem[]}>(stage):null;
-  const resume=saved?.signature===signature&&Date.now()-saved.started<35*60000&&saved.offset<products.length;
+  const resume=saved?.signature===signature&&saved.items.every(r=>r.sku)&&
+    localDay(new Date(saved.started),defaultZone)===localDay(new Date(),defaultZone)&&Date.now()-saved.started<35*60000&&saved.offset<products.length;
   const started=resume?saved.started:Date.now(),items:StockItem[]=resume?saved.items:[];
   for(let i=resume?saved.offset:0;i<products.length;i+=100) {
     const response=await ozon<{items:import('./seller-types').StockInfo[]}>(store,'/v1/analytics/stocks',{skus:products.slice(i,i+100).map(p=>Number(p.sku))});
     if(!Array.isArray(response.items)) throw new OzonError('库存响应格式已变化，不能将缺失值当作零');
     for(const r of response.items) {
       const p=bySku.get(String(r.sku));
+      if(!p)throw new OzonError('库存 SKU 与请求的商品不一致');
       const offer=String(r.offer_id||p?.offer||'');
       if(!offer) throw new OzonError('库存商品缺少货号映射，已停止同步');
-      items.push({offer,name:String(r.name||p?.name||''),clusterId:String(r.cluster_id??''),cluster:String(r.cluster_name||'未映射集群'),warehouse:String(r.warehouse_id??r.warehouse_name??''),available:num(r.available_stock_count),transit:num(r.transit_stock_count ?? r.inbound_replenishment)});
+      items.push({sku:p.sku,requested:num(r.requested_stock_count),offer,name:String(r.name||p?.name||''),clusterId:String(r.cluster_id??''),cluster:String(r.cluster_name||'未映射集群'),warehouse:String(r.warehouse_id??r.warehouse_name??''),available:num(r.available_stock_count),transit:num(r.transit_stock_count ?? r.inbound_replenishment)});
     }
     // Checkpoint successful batches only. Partial results never replace the live snapshot.
     if(i+100<products.length)await writeState(stage,{signature,started,offset:i+100,items});
   }
   const seen = new Set<string>();
-  for(const r of items) { const key=JSON.stringify([r.offer,r.clusterId||r.cluster,r.warehouse]); if(seen.has(key)) throw new OzonError('库存存在重复仓库货号记录，需要核对映射'); seen.add(key); }
-  const snapshot={at:new Date(started).toISOString(),items,productCount:new Set(products.map(p=>p.offer)).size};
+  for(const r of items) { const key=JSON.stringify([r.sku,r.clusterId||r.cluster,r.warehouse]); if(seen.has(key)) throw new OzonError('库存存在重复仓库货号记录，需要核对映射'); seen.add(key); }
+  if(products.length&&!items.some(r=>r.available!==null))throw new OzonError('库存响应为空，保留上次有效数据');
+  const snapshot={at:new Date().toISOString(),items,productCount:new Set(products.map(p=>p.offer)).size};
   const date=moscowDay(new Date(snapshot.at)),prefix='snapshot:'+store.id+':';
   const previous=await readState<DailySnapshot>(prefix+date);
   await writeState(prefix+date,mergeSnapshot(previous,snapshot));

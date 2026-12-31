@@ -1,6 +1,6 @@
 /* Unified navigation rail & inset workspace frame (sole layout authority for merge-shell). */
 :root:has(.app-shell.merge-shell) { scrollbar-gutter: stable; }
-:root[data-theme=light] body .app-shell.merge-shell[data-compact-nav] {
+:root[data-theme] body .app-shell.merge-shell[data-compact-nav] {
   --head: 0px;
   --frame: 12px;
   --lane: clamp(174px, 11vw, 200px);
@@ -226,7 +226,7 @@
 }
 
 @media (max-height: 790px) {
-  :root[data-theme=light] body .app-shell.merge-shell[data-compact-nav] #workbench-nav.sidebar {
+  :root[data-theme] body .app-shell.merge-shell[data-compact-nav] #workbench-nav.sidebar {
     --row: 33px;
     & .rail-section { padding-bottom: 7px; gap: 1px; }
     & .rail-foot { padding-top: 7px; gap: 5px; }
@@ -234,7 +234,7 @@
 }
 
 @media (max-width: 1024px) {
-  :root[data-theme=light] body .app-shell.merge-shell[data-compact-nav] .main .content .page-heading {
+  :root[data-theme] body .app-shell.merge-shell[data-compact-nav] .main .content .page-heading {
     & .filter-toggle {
       display: inline-flex; align-items: center; gap: 4px; margin-left: auto;
       font-size: 13px; min-height: 34px; padding: 0 8px;
@@ -254,7 +254,7 @@
 }
 
 @media (max-width: 768px) {
-  :root[data-theme=light] body .app-shell.merge-shell[data-compact-nav] {
+  :root[data-theme] body .app-shell.merge-shell[data-compact-nav] {
     --frame: 7px;
     & > .main { margin-left: var(--frame); }
     & .rail-scrim {
@@ -294,11 +294,11 @@
     animation: work-appear .17s cubic-bezier(.2, .76, .24, 1);
   }
   @media (max-width: 768px) {
-    :root[data-theme=light] body .app-shell.merge-shell[data-compact-nav][data-rail-hidden] #workbench-nav.sidebar {
+    :root[data-theme] body .app-shell.merge-shell[data-compact-nav][data-rail-hidden] #workbench-nav.sidebar {
       display: flex; width: min(85vw, 174px);
       transition: transform .18s cubic-bezier(.2, .76, .24, 1), visibility 0s;
     }
-    :root[data-theme=light] body .app-shell.merge-shell[data-compact-nav][data-rail-hidden=true] #workbench-nav.sidebar {
+    :root[data-theme] body .app-shell.merge-shell[data-compact-nav][data-rail-hidden=true] #workbench-nav.sidebar {
       visibility: hidden; pointer-events: none; transform: translateX(-101%);
       transition-delay: 0s, .18s;
     }

@@ -127,6 +127,8 @@ export async function report(params:URLSearchParams){
  const path=params.get('path')||'';
  const {meta,id,revision}=await ledger();
  const reply=(val:unknown,status=200)=>Response.json(val,{status,headers:{'Cache-Control':'private, no-store'}});
+ if(path==='/inventory/view'||(path==='/compare'&&params.get('page')==='6'))
+   return reply({error:'母版库存周报已停用，请使用库存总览的周期对比'},410);
  if(path==='/data'){const data=meta[path];return reply({...data,revision,publication:{...data.publication,today:(await import('./report-jobs')).today()}})}
  if(path==='/workbench-context')return reply({...meta[path],synced:meta.generated,revision});
  if(path==='/period-rule'){
@@ -158,13 +160,6 @@ export async function report(params:URLSearchParams){
    if(!periods.length)return reply({error:'当前版本没有可导出的周期'},404);
    return reply({reportVersion,periods,unresolved});
  }
- if(path==='/inventory/view'){
-   const stock=await read<{stamp:string;stamps:string[]}>(id,'stock/'+(meta.has_inventory||Object.keys(meta.clusters).length?idx:0));
-   const stamp=params.get('stamp');
-   if(!stamp||stamp===stock.stamp)return reply(stock);
-   const pos=stock.stamps.indexOf(stamp);
-   return pos<0?reply({error:'未找到该快照'},404):reply(await read(id,'pin/'+idx+'/'+pos));
- }
  if(path!=='/compare')return reply({error:'工作台仅支持查询'},403);
  const ver=Number(params.get('reportVersion'));
  if(!meta.versions.includes(ver)||Number(params.get('head'))!==meta.versions[0])return reply({error:'账本已更新，请刷新'},409);
@@ -180,7 +175,6 @@ export async function report(params:URLSearchParams){
  if(page!=='8')data.unresolved=[];
  for(const p of data.periods){
    if(page==='5')p.until=p.ad.until!==p.end||p.end===today?p.ad.until:null;
-   if(page==='6')p.until=p.end>today?today:null;
  }
  return reply(data)
 }

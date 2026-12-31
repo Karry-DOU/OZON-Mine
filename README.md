@@ -51,7 +51,7 @@ npm run build
 npm exec --offline -- tsc --noEmit
 ```
 
-- `npm test` 会自动构建并在本地临时 D1 上运行 `scripts/test-*.mjs` 全部 6 组离线测试（覆盖登录、库存账本、集群同步、广告定时、商品关联与发货门槛），不连接线上账本或真实 Ozon 接口。
+- `npm test` 会自动构建并在本地临时 D1 上运行 `scripts/test-*.mjs` 全部离线测试（覆盖登录、库存账本、周一库存冻结、集群同步、广告定时、商品关联与发货门槛），不连接线上账本或真实 Ozon 接口。
 - 凡修改 `public/` 下受清单管理的静态资源（`native-report.js`、`native-report.css`、`unified.css`、`report-layout.css`），必须同步更新 `public/native-report.manifest.json` 对应的 SHA-256 前 12 位哈希，否则 `npm run check:manifest` 会报错。
 
 ## 协作流程与安全红线
@@ -62,6 +62,13 @@ npm exec --offline -- tsc --noEmit
 4. 发布后反向同步实际线上代码差异，保持 `main` 与已发布版本一致；发生冲突时通过 PR 合并，禁止强制推送覆盖未合并的修改。
 5. `.env.example` 仅为本地配置示例，**严禁提交** `.env`、`.dev.vars`、密钥、真实店铺凭据、数据库文件、Excel 账本或生产快照。
 6. `.openai/hosting.json` 仅保留服务绑定模板；发布时在授权部署工作区恢复原 Sites 项目标识，避免协作者无意指向生产站点。业务数据同步与代码版本同步分开管理。
+
+## 库存周期对比
+
+- 库存总览内可切换集群分析和周期对比。旧库存周报已停用，不从账本导入历史库存。
+- 每个启用店铺在莫斯科周一首次成功写入有效 API 库存后，通过 D1 原子插入冻结上一周一至周日的库存。失败或空结果可在当天重试，周二起不回填。本周实时列只读最新同步结果。
+- 按店铺和 SKU 读取成本，精简母版按周末或实时当天匹配有效期。成本纠偏和分类变更会更新展示，冻结数量和采集时间保持不变。缺少店铺时暂停合计，缺数量或成本时有关指标显示「—」，不跨缺失周计算环比。
+- 登录后可用 `GET /api/stock-snapshots` 查询，支持 `storeId`、`categoryId` 和 `weeks=4|8|all`。接口不会触发店铺同步。
 
 ## 独立账号登录与部署说明
 
