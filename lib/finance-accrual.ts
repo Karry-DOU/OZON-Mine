@@ -1,3 +1,4 @@
+import {safeField,syncReason} from './cloud-diagnostics.ts';
 import {russian} from './fee-rules.ts';
 import {cents,type Charge,type Entry} from './order-finance.ts';
 
@@ -38,38 +39,61 @@ type Accrual={accrual_id:string|number;unit_number?:string;total_amount:Money;no
  item_fees?:{fees:FeeGroup[]};container_fees?:{fees:FeeGroup[]}};
 export type AccrualPage={accruals:Accrual[];last_id?:string};
 export function decodeAccrual(a:Accrual,day:string):Entry{
-  const currency=String(a.total_amount?.currency||'').toUpperCase();
-  if(!/^[A-Z]{3}$/.test(currency)||!a.accrual_id||typeof a.accrual_id==='number'&&!Number.isSafeInteger(a.accrual_id))
-    throw new Error('Ozon 未提供可靠的流水编号或币种');
-  const total=cents(a.total_amount.amount),charges:Charge[]=[];
-  function add(name:string,value:Money|undefined,sku:unknown,code?:string,originalName?:string){
-    if(!value)return;
-    if(value.currency!==currency)throw new Error('费用与计费币种不一致');
-    const amount=cents(value.amount);
+  const id=a?.accrual_id;
+  const invalid=(field:string,reason:string)=>new Error('accrual_id='+String(safeField(id)||'未知')+' · '+field+' · '+reason);
+  if(!(typeof id==='string'&&id.trim()||typeof id==='number'&&Number.isSafeInteger(id)&&id>0))
+    throw invalid('accrual_id','Ozon 未提供可靠的流水编号');
+  const normalize=(value:unknown)=>typeof value==='string'?value.trim().toUpperCase():'';
+  const currency=normalize(a.total_amount?.currency);
+  if(!/^[A-Z]{3}$/.test(currency))throw invalid('total_amount.currency','币种缺失或格式异常');
+  function parse(value:Money|undefined,field:string){
+    if(!value)throw invalid(field+'.amount','金额缺失');
+    if(normalize(value.currency)!==currency)throw invalid(field+'.currency','费用与计费币种不一致');
+    try{return cents(value.amount)}
+    catch(error){throw invalid(field+'.amount',syncReason(error))}
+  }
+  function list<T>(rows:T[]|undefined,field:string):T[]{
+    if(rows==null)return [];
+    if(!Array.isArray(rows))throw invalid(field,'应为明细列表');
+    const bad=rows.findIndex(row=>!row||typeof row!=='object'||Array.isArray(row));
+    if(bad!==-1)throw invalid(field+'['+bad+']','明细格式异常');
+    return rows;
+  }
+  const total=parse(a.total_amount,'total_amount'),charges:Charge[]=[];
+  function add(name:string,amount:number,sku:unknown,code?:string,originalName?:string){
     if(amount)charges.push({name,amount,...(originalName?{originalName}:{}),...(code?{code}:{}),sku:String(sku??'')});
   }
-  function fee(f:Fee,sku?:unknown){
+  function fee(f:Fee,field:string,sku?:unknown){
+    const amount=parse(f?.accrued,field+'.accrued');
     const code=Number.isSafeInteger(Number(f.type_id))&&Number(f.type_id)>0?String(f.type_id):'';
     const original=russian(f.description)||russian(f.type_name)||russian(f.name);
-    add(labels[Number(code)]||('Ozon 费用 #'+(code||'未知')),f.accrued,sku,code,original);
+    add(labels[Number(code)]||('Ozon 费用 #'+(code||'未知')),amount,sku,code,original);
   }
-  for(const product of a.posting?.products??[]){
-    const c=product.commission;
+  for(const [i,product] of list(a.posting?.products,'posting.products').entries()){
+    const path='posting.products['+i+']',c=product.commission;
     if(c){
-      const sale=c.sale_amount??c.seller_price;
-      add(Number(sale?.amount)<0?'销售冲回':'销售入账',sale,product.sku);
-      add('销售佣金',c.commission??c.sale_commission,product.sku,'69');
+      const sale=c.sale_amount!=null?'sale_amount':'seller_price';
+      const commission=c.commission!=null?'commission':'sale_commission';
+      if(c[sale]!=null){
+        const amount=parse(c[sale],path+'.commission.'+sale);
+        add(amount<0?'销售冲回':'销售入账',amount,product.sku);
+      }
+      if(c[commission]!=null)add('销售佣金',parse(c[commission],path+'.commission.'+commission),product.sku,'69');
     }
-    for(const f of product.delivery?.services??[])fee(f,product.sku);
+    list(product.delivery?.services,path+'.delivery.services').forEach((f,j)=>fee(f,path+'.delivery.services['+j+']',product.sku));
   }
-  for(const group of a.item_fees?.fees??[])for(const f of group.fees??[])fee(f,group.sku);
-  if(a.non_item_fee)fee(a.non_item_fee);
-  for(const group of a.container_fees?.fees??[]){
-    if(group.accrued)fee(group);
-    for(const f of group.fees??[])fee(f,group.sku);
+  for(const [i,group] of list(a.item_fees?.fees,'item_fees.fees').entries()){
+    const path='item_fees.fees['+i+'].fees';
+    list(group.fees,path).forEach((f,j)=>fee(f,path+'['+j+']',group.sku));
+  }
+  if(a.non_item_fee)fee(a.non_item_fee,'non_item_fee');
+  for(const [i,group] of list(a.container_fees?.fees,'container_fees.fees').entries()){
+    const path='container_fees.fees['+i+']';
+    if(group.accrued)fee(group,path);
+    list(group.fees,path+'.fees').forEach((f,j)=>fee(f,path+'.fees['+j+']',group.sku));
   }
   // Never turn a reconciliation difference into an invented charge.
-  const unresolved=charges.reduce((sum,c)=>sum+c.amount,0)!==total;
+  const unresolved=charges.reduce((sum,c)=>sum+BigInt(c.amount),BigInt(0))!==BigInt(total);
   if(unresolved){
     // Retain item identities without allocating unexplained money across products.
     const products=[...(a.posting?.products??[]),...(a.item_fees?.fees??[]),...(a.container_fees?.fees??[])];
@@ -91,7 +115,7 @@ export async function readAccrualDay(day:string,fetchPage:(cursor:string)=>Promi
     for(const a of data.accruals){
       const row=decodeAccrual(a,day);
       const prev=rows.get(row.serial);
-      if(prev&&JSON.stringify(prev)!==JSON.stringify(row))throw new Error('相同流水存在冲突，需重新核对');
+      if(prev&&JSON.stringify(prev)!==JSON.stringify(row))throw new Error('accrual_id='+safeField(row.serial)+' · 相同流水存在冲突，需重新核对');
       rows.set(row.serial,row);
     }
     cursor=String(data.last_id??'');

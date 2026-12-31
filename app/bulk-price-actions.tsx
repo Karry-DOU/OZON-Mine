@@ -1,19 +1,20 @@
 'use client';
 import {useClock} from './use-clock';
-import {CalendarClock,ChevronRight,History} from 'lucide-react';
+import {CalendarClock,ChevronDown,ChevronRight,History} from 'lucide-react';
+import {Menu} from '@base-ui/react/menu';
 import {FilterSelect} from './filter-select';
 import {PRICE_HOUR,PRICE_CLOCK_GRACE,beijingDateTime,scheduledTime,type PriceClockRow} from '../lib/price-clock';
 import {inRange,validRange} from '../lib/daily-price';
 import {SyncButton} from './sync-button';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useId,useMemo,useRef,useState,type ReactNode} from 'react';
 import {LiquidButton} from './liquid-controls';
 import {FeeDialog} from './price-fees';
 import {PromoPrice} from './promo-price';
-import {priceCounts,selectionsMatchPreview,PRICE_SELECTION_LIMIT,type PricePick,type PricePlan} from '../lib/price-update';
+import {priceCounts,selectionsMatchPreview,PRICE_SELECTION_LIMIT,type PricePick,type PricePlan,type PriceState,type PriceUpdateItem} from '../lib/price-update';
 import {roundSalePrice,SALE_PRICE_ROUNDING} from '../lib/price-rounding';
 const amount=(n:number|null)=>n===null?'—':n.toLocaleString('zh-CN',{maximumFractionDigits:2});
 type UpdateResponse={canWrite?:boolean;isOwner?:boolean;allowedStoreIds?:string[];plan?:PricePlan;recent?:PricePlan[];error?:string;code?:string};
-const labels={ready:'待确认',sending:'提交中',success:'已同步',failed:'失败',skipped:'已跳过',pending:'待核实',expired:'未确认 · 可重新预览'};
+const labels={ready:'待确认',sending:'提交中',success:'已同步',failed:'失败',skipped:'跳过',pending:'待核实',expired:'未确认 · 可重新预览'};
 type ChangedProduct=Pick<PricePick,'storeId'|'offer'>;
 export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePick[];onRefresh:(items:ChangedProduct[])=>void;onLock:(value:boolean)=>void;onClear:()=>void}){
   const [permission,setPermission]=useState<boolean|null>(null),[plan,setPlan]=useState<PricePlan|null>(null);
@@ -149,9 +150,7 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
     <div className="price-bulk-actions">
       {picks.length>0&&<LiquidButton className="button clear-picks" disabled={busy} onClick={onClear}>清空选择</LiquidButton>}
       {plan&&<LiquidButton className="button" disabled={busy} onClick={()=>{setOpen(true);setError('');}}>查看{waiting?'定时计划':plan.status==='preview'?'上次预览':'改价结果'}</LiquidButton>}
-      {recent.length>1&&<select aria-label="历史改价结果" value="" disabled={busy} onChange={e=>{const p=recent.find(p=>p.id===e.target.value);if(p){setPlan(p);setOpen(true);setStale(false);setError('');}}}>
-        <option value="">历史改价结果</option>{recent.map(p=><option key={p.id} value={p.id}>{new Date(p.createdAt).toLocaleString('zh-CN')} · {p.items.length} 件</option>)}
-      </select>}
+      {recent.length>1&&<PriceHistory recent={recent} busy={busy} choose={p=>{setPlan(p);setOpen(true);setStale(false);setError('');}}/>}
       <LiquidButton className="button" disabled={busy} onClick={listClock}><History size={15}/>定时记录</LiquidButton>
       <LiquidButton className="button" disabled={busy||!permission||!picks.length||picks.length>PRICE_SELECTION_LIMIT} onClick={()=>run('preview',true)}><CalendarClock size={15}/>定时改价</LiquidButton>
       <LiquidButton className="button primary" title="先预览改价，确认后才提交到 Ozon" disabled={busy||!permission||!picks.length||picks.length>PRICE_SELECTION_LIMIT} onClick={()=>run('preview')}>按目标价改价<ChevronRight size={15} aria-hidden="true"/></LiquidButton>
@@ -178,7 +177,7 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
       </div>
     </FeeDialog>}
     {open&&plan&&counts&&<FeeDialog title={timed?'确认定时改价':reviewing?'确认按目标价改价':plan.scheduledAt?'定时改价 · '+clockName(plan.status):'批量改价结果'} locked={busy} onClose={()=>void close()}>
-      <div className="price-review">
+      <div className="price-review price-review-batch">
         {reviewing&&!timed&&<p>确认后将更新以下商品的 Ozon 销售价。</p>}
         {timed&&<div className="pc-setup">
           <div className="pc-line">
@@ -202,31 +201,12 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
           {waiting&&<p>{plan.daily?'已启用。每天根据最新折扣重新计算，仅在允许范围内提交。可在「定时记录」停用。':'已保存计划，尚未提交 Ozon。可在「定时记录」查看进度。'}</p>}
           {plan.scheduleError&&<p role="alert">{plan.scheduleError} · 请重新预览</p>}</div>}
         {reviewing&&picks.some(p=>!p.websiteAt||now-Date.parse(p.websiteAt)>=7200000)&&<p role="alert" className="notice amber-notice">部分网站价已超过 2 小时或缺少时间。折扣率可能已变化，建议先刷新网站价。</p>}
-        <div className="price-result-counts" aria-live="polite">
-          {reviewing||waiting?<><span>{dailyView?'已纳入':'将提交'} <b>{counts.ready}</b> 件</span><span>跳过 <b>{counts.skipped}</b> 件</span></>
-          :<><span>已同步 <b>{plan.items.filter(r=>r.state==='success').length}</b> 件</span><span>失败 <b>{counts.failed}</b> 件</span><span>跳过 <b>{counts.skipped}</b> 件</span><span>待核实 <b>{counts.pending}</b> 件</span>{counts.expired>0&&<span>超时未确认 <b>{counts.expired}</b> 件</span>}</>}
-        </div>
-        <div className="table-scroll price-review-scroll"><table><thead><tr><th>店铺</th><th>货号 / Ozon SKU</th><th className="num">当前销售价</th><th className="num">当前促销价</th><th className="num">{daily||plan.daily?'参考售价':plan.dailyParent?'当日计算价':'本次提交价'}</th>{dailyView&&<><th className="num">固定目标网站价</th><th className="num">允许售价范围</th></>}<th className="num">相对促销价涨跌</th><th>币种</th><th>状态</th></tr></thead>
-          <tbody>{plan.items.map(r=><tr key={r.key}><td data-label="店铺">{r.storeName}</td><td data-label="货号 / Ozon SKU"><strong>{r.offer||'缺少货号'}</strong><small>{r.sku||'SKU 未核对'}</small></td>
-            <td data-label="当前销售价" className="num">{r.currentSale==null?'未提供':amount(r.currentSale)}</td><td data-label="当前促销价" className="num">{amount(roundSalePrice(r.current))}</td>
-            <td data-label={daily||plan.daily?'参考售价':plan.dailyParent?'当日计算价':'本次提交价'} className="num">{r.state==='skipped'&&!plan.dailyParent?'—':plan.roundingRule===SALE_PRICE_ROUNDING?<PromoPrice current={r.current} required={r.submittedTarget??r.target} currency={r.currency}/>:<strong>{amount(r.submittedTarget??r.target)} {r.currency}</strong>}
-             {dailyView&&r.pick.site&&r.pick.promo?<small>折扣 {amount((1-r.pick.site/r.pick.promo)*100)}%</small>:null}</td>
-            {dailyView&&<><td className="num" data-label="固定目标网站价">{amount(r.pick.target)}</td>
-             <td className="num" data-label="允许售价范围">{daily&&r.state==='ready'?<>
-               <div className="pc-range">{limitBox(r.key,r.storeName+' '+r.offer,'min')}至{limitBox(r.key,r.storeName+' '+r.offer,'max')}</div>
-               {validRange(range(r.key))&&!inRange(r.target,range(r.key))&&<small>按当前折扣将跳过</small>}
-             </>:r.range?r.range.min+' – '+r.range.max:'—'}</td></>}
-            <td data-label="相对促销价涨跌"  className={'num '+('price-change '+(r.delta===null||r.delta===0?'':r.delta>0?'target-up':'target-down'))}>{r.delta===null?'—':(r.delta>0?'+':'')+amount(r.delta)}</td><td data-label="币种">{r.currency||'未提供'}</td>
-            <td data-label="状态" className="price-result-reason"><strong className={'price-state state-'+r.state}>{waiting&&r.state==='ready'?'待执行':labels[r.state]}</strong>
-              {/429|限流/.test(r.checkError||r.reason)&&<small>已限流，稍后重试</small>}
-              {r.reason&&<details className="operation-details"><summary>{r.state==='failed'||r.state==='skipped'?'查看原因':'查看详情'}</summary><p>{r.reason}</p></details>}
-              {r.refreshedAt&&<small>最近核实 {new Date(r.refreshedAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}</small>}</td></tr>)}</tbody>
-        </table></div>
+        <PriceRows key={plan.id+(reviewing?'preview':waiting?'waiting':'results')} plan={plan} daily={daily} dailyView={dailyView} limitBox={limitBox} range={range}/>
         {error&&<p className="notice error" role="alert">{error}</p>}
-        <details className="operation-details"><summary>改价与核实规则</summary><p>{dailyView?'当日售价 = 固定目标网站价 × 最新促销价 ÷ 最新网站价。仅最终结果四舍五入，超出范围不提交。':'本次提交价取自所需促销价，最终金额四舍五入到整数。'}工作台用平台销售价的整数值核实，待核实项仅查询。</p></details>
         {reviewing&&now>plan.expiresAt&&<p className="notice error">预览已过期，请关闭后重新预览。</p>}
         {(stale||selectionChanged||(plan.status==='stale'&&!plan.scheduleError))&&<p className="notice error" role="alert">预览已失效，请关闭后重新预览。</p>}
         {plan.status==='running'&&<p className="notice neutral" role="status">提交中 · 稍后刷新结果</p>}
+        <PriceRules daily={dailyView}>
         <div className="modal-actions">
           <LiquidButton className="button" disabled={busy} onClick={()=>void close()}>{reviewing?'取消':'关闭'}</LiquidButton>
           {reviewing?<LiquidButton className="button primary" disabled={busy||stale||selectionChanged||!counts.ready||now>plan.expiresAt||(timed&&invalidTime)||boundsNeeded>0} onClick={()=>run(timed?'schedule':'confirm')}>{busy?'处理中…':(daily?'确认每天自动改价 ':timed?'确认定时改价 ':'统一确认改价 ')+counts.ready+' 件'}</LiquidButton>
@@ -236,7 +216,161 @@ export function BulkPriceActions({picks,onRefresh,onLock,onClear}:{picks:PricePi
             {plan.status!=='cancelled'&&plan.status!=='stale'&&<SyncButton className="button primary" running={busy&&refreshing} success={!error} busyLabel="核对中" disabled={busy} onClick={()=>run('refresh')}>刷新结果</SyncButton>}
           </>}
         </div>
+        </PriceRules>
       </div>
     </FeeDialog>}
   </section>;
+}
+
+const dateFormat=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+function dateLabel(value:number|string){
+  const time=new Date(value);
+  return Number.isFinite(time.getTime())?dateFormat.format(time):'时间待核对';
+}
+type ResultGroup='all'|'ready'|'success'|'failed'|'skipped'|'pending';
+const groupOf=(state:PriceState):ResultGroup=>state==='sending'||state==='expired'?'pending':state;
+const rank=(state:PriceState)=>state==='failed'?0:groupOf(state)==='pending'?1:2;
+
+function PriceHistory({recent,busy,choose}:{recent:PricePlan[];busy:boolean;choose:(plan:PricePlan)=>void}){
+  return <Menu.Root modal={false}>
+    <Menu.Trigger type="button" disabled={busy} aria-label="历史改价结果" className="work-filter-trigger price-history-trigger">
+      <History size={15} aria-hidden="true"/><span>改价历史</span><ChevronDown size={14} aria-hidden="true"/>
+    </Menu.Trigger>
+    <Menu.Portal>
+      <Menu.Positioner className="work-filter-positioner" align="end" sideOffset={6} collisionPadding={8}>
+        <Menu.Popup aria-label="历史改价结果" className="work-filter-panel price-history-menu">
+          <div className="work-filter-options">
+            {recent.map(p=>{
+              const {failed,pending,expired,skipped}=priceCounts(p.items);
+              const synced=p.items.filter(r=>r.state==='success').length;
+              const summary=[synced+' 成功',failed?failed+' 失败':'',pending+expired?(pending+expired)+' 待核实':'',skipped?skipped+' 跳过':''].filter(Boolean).join(' · ');
+              return <Menu.Item key={p.id} className="work-filter-option price-history-item" disabled={busy} onClick={()=>choose(p)}>
+                <time title="北京时间">{dateLabel(p.createdAt)}</time>
+                <span>{p.items.length} 件</span>
+                <span className="price-history-summary" data-state={failed?'failed':pending+expired?'pending':synced?'success':'skipped'}>{summary}</span>
+              </Menu.Item>;
+            })}
+          </div>
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>;
+}
+
+function PriceStatus({row,waiting,checked}:{row:PriceUpdateItem;waiting:boolean;checked:string}){
+  const [expanded,toggle]=useState(false);
+  const id=useId();
+  const problem=row.state==='failed'||row.state==='skipped';
+  const message=[row.reason,row.checkError].filter((s,i,a)=>s&&a.indexOf(s)===i).join(' · ');
+  const limited=/429|限流/.test(row.checkError||row.reason);
+  return <>
+    <div className="price-status-top">
+      <span className="price-state" data-state={groupOf(row.state)}>{waiting&&row.state==='ready'?'待执行':labels[row.state]}</span>
+      {message&&<button type="button" className="price-disclosure" aria-expanded={expanded} aria-controls={id} onClick={()=>toggle(!expanded)}>
+        {expanded?'收起':problem?'查看原因':'详情'}<ChevronDown size={13} aria-hidden="true"/>
+      </button>}
+    </div>
+    {message&&<div id={id} className="price-reveal" aria-hidden={!expanded}><div><p>{message}</p></div></div>}
+    {!expanded&&(limited||row.state==='failed'&&message)&&<small className="price-reason-brief">{limited?'已限流，稍后重试':message}</small>}
+    {checked&&<small>核实于 {checked}</small>}
+  </>;
+}
+
+function PriceRules({daily,children}:{daily:boolean;children:ReactNode}){
+  const [expanded,toggle]=useState(false);
+  const id=useId();
+  return <footer className="price-review-footer">
+    <div id={id} className="price-reveal" aria-hidden={!expanded}><div><p>{daily?'当日售价 = 固定目标网站价 × 最新促销价 ÷ 最新网站价。仅最终结果四舍五入，超出范围不提交。':'本次提交价取自所需促销价，最终金额四舍五入到整数。'}工作台用平台销售价的整数值核实，待核实项仅查询。</p></div></div>
+    <div className="price-review-buttons">
+      <button type="button" className="price-disclosure" aria-expanded={expanded} aria-controls={id} onClick={()=>toggle(!expanded)}>改价与核实规则<ChevronDown size={14} aria-hidden="true"/></button>
+      {children}
+    </div>
+  </footer>;
+}
+
+// Keep display order, status filters and expansion separate from the submitted plan.
+function PriceRows({plan,daily,dailyView,limitBox,range}:{
+  plan:PricePlan;daily:boolean;dailyView:boolean;
+  limitBox:(key:string,label:string,field:'min'|'max')=>ReactNode;
+  range:(key:string)=>{min:number;max:number};
+}){
+  const [filter,select]=useState<ResultGroup>('all');
+  const scroll=useRef<HTMLDivElement>(null);
+  const waiting=plan.status==='scheduled',preview=plan.status==='preview'||waiting;
+  const targetLabel=daily||plan.daily?'参考售价':plan.dailyParent?'当日计算价':'本次提交价';
+  const {ordered,counts,unit,commonTime}=useMemo(()=>{
+    const counts:Record<ResultGroup,number>={all:plan.items.length,success:0,failed:0,skipped:0,pending:0,ready:0};
+    const currencies=new Set<string>(),times=new Map<string,number>();
+    for(const r of plan.items){
+      counts[groupOf(r.state)]++;
+      currencies.add(r.currency);
+      if(r.refreshedAt){
+        const stamp=dateLabel(r.refreshedAt);
+        times.set(stamp,(times.get(stamp)??0)+1);
+      }
+    }
+    const currency=currencies.size===1?plan.items[0]?.currency:'';
+    const common=[...times].sort((a,b)=>b[1]-a[1])[0];
+    const commonTime=common&&(plan.items.length===1||common[1]>1)?common[0]:'';
+    const ordered=preview?plan.items:[...plan.items].sort((a,b)=>rank(a.state)-rank(b.state));
+    return {ordered,counts,unit:currency==='RUB'?'₽':currency,commonTime};
+  },[plan.items,preview]);
+  const chips:[ResultGroup,string][]=[['all','全部']];
+  if(preview||counts.ready)chips.push(['ready',waiting?'待执行':dailyView?'已纳入':'将提交']);
+  if(!preview||counts.success)chips.push(['success','已同步']);
+  if(!preview||counts.failed)chips.push(['failed','失败']);
+  chips.push(['skipped','跳过']);
+  if(!preview||counts.pending)chips.push(['pending','待核实']);
+  const visible=filter==='all'?ordered:ordered.filter(r=>groupOf(r.state)===filter);
+  const suffix=unit?' ('+unit+')':'';
+  const heading=(title:string)=>title+suffix;
+  return <>
+    <div className="price-review-top">
+      <div className="price-result-counts" role="group" aria-label="按状态筛选">
+        {chips.map(([id,name])=><button key={id} type="button" data-state={id} data-empty={!counts[id]} aria-pressed={filter===id}
+          onClick={()=>{select(id===filter?'all':id);if(scroll.current)scroll.current.scrollTop=0}}>
+          {id!=='all'&&<i aria-hidden="true"/>}{name} <b>{counts[id]}</b>
+        </button>)}
+      </div>
+      {commonTime&&<small>最近核实 {commonTime}（北京）</small>}
+      {preview&&filter!=='all'&&<small>仅筛选显示，操作仍按整批执行</small>}
+    </div>
+    <div ref={scroll} className="table-scroll price-review-scroll">
+      <table className="price-result-table" data-daily={dailyView}>
+        <thead><tr>
+          <th>货号 / 店铺</th><th className="num">{heading('当前销售价')}</th><th className="num">{heading('当前促销价')}</th>
+          <th className="num">{heading(targetLabel)}</th>
+          {dailyView&&<><th className="num">{heading('固定目标网站价')}</th><th className="num">{heading('允许售价范围')}</th></>}
+          <th className="num" title="相对当前促销价">{heading('涨跌')}</th><th>状态</th>
+        </tr></thead>
+        <tbody>{visible.map(r=>{
+          const checked=r.refreshedAt?dateLabel(r.refreshedAt):'';
+          const code=unit?'':' '+(r.currency||'币种待核对');
+          const value=(n:number|null|undefined)=>n==null?'—':amount(n)+code;
+          return <tr key={r.key} data-state={groupOf(r.state)}>
+            <td className="price-item-info">
+              <div><strong title={r.offer}>{r.offer||'缺少货号'}</strong><span className="price-store-name" title={r.storeName}>{r.storeName}</span></div>
+              <small>{r.sku?'SKU '+r.sku:'SKU 未核对'}</small>
+            </td>
+            <td data-label={heading('当前销售价')} className="num">{r.currentSale==null?'未提供':value(r.currentSale)}</td>
+            <td data-label={heading('当前促销价')} className="num">{value(roundSalePrice(r.current))}</td>
+            <td data-label={heading(targetLabel)} className="num">{r.state==='skipped'&&!plan.dailyParent?'—':plan.roundingRule===SALE_PRICE_ROUNDING?
+              <PromoPrice current={r.current} required={r.submittedTarget??r.target} currency={r.currency} hideUnit={!!unit}/>:<strong>{value(r.submittedTarget??r.target)}</strong>}
+              {dailyView&&r.pick.site&&r.pick.promo?<small>折扣 {amount((1-r.pick.site/r.pick.promo)*100)}%</small>:null}
+            </td>
+            {dailyView&&<><td className="num" data-label={heading('固定目标网站价')}>{value(r.pick.target)}</td>
+              <td className="num price-range-cell" data-label={heading('允许售价范围')}>{daily&&r.state==='ready'?<>
+                <div className="pc-range">{limitBox(r.key,r.storeName+' '+r.offer,'min')}至{limitBox(r.key,r.storeName+' '+r.offer,'max')}{code}</div>
+                {validRange(range(r.key))&&!inRange(r.target,range(r.key))&&<small>按当前折扣将跳过</small>}
+              </>:r.range?r.range.min+' – '+r.range.max+code:'—'}</td></>}
+            <td data-label={heading('涨跌')} className={'num price-change '+(r.delta===null||r.delta===0?'':r.delta>0?'target-up':'target-down')}>
+              {r.delta===null?'—':(r.delta>0?'+':'')+value(r.delta)}
+            </td>
+            <td className="price-result-reason"><PriceStatus row={r} waiting={waiting} checked={checked===commonTime?'':checked}/></td>
+          </tr>;
+        })}</tbody>
+      </table>
+      {!visible.length&&<p className="price-no-results" role="status">没有符合该状态的商品</p>}
+    </div>
+  </>;
 }

@@ -1,6 +1,6 @@
 import type {LedgerMeta} from './sites-reports';
 import {reportSource} from './lite-server';
-import type {CloudDay,Line} from './cloud-source';
+import type {CloudDay,Line,ReturnReview} from './cloud-source';
 import {addMetrics} from './ads-model';
 
 const shift=(day:string,n:number)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10);
@@ -30,6 +30,7 @@ export async function cloudView(id:string,meta:LedgerMeta,params:URLSearchParams
   const orderLines:Line[]=[],finance:Line[]=[],returns:Line[]=[],adLines:Line[]=[],campaignRows:Line[]=[];
   const match=(r:Line)=>!filtered||names.has(r[1]+'|'+r[2]);
   const campaigns=[];
+  const returnReviews:(ReturnReview&{shop:string})[]=[];
   const byCampaign=new Map<string,{shop:string;rows:NonNullable<CloudDay['ads']>}>();
   const coverage=new Map<string,number>();
   for(const block of days){
@@ -43,6 +44,9 @@ export async function cloudView(id:string,meta:LedgerMeta,params:URLSearchParams
       group.rows.push(a);byCampaign.set(key,group);
      }
     }else{
+     for(const row of block.returnReviews??[]){
+       if(!filtered||names.has(block.shop+'|'+row.sku))returnReviews.push({...row,shop:block.shop});
+     }
      for(const [src,dest] of [[block.orderLines,orderLines],[block.finance,finance],[block.returns,returns]] as const){
       for(const r of src)if(match(r)){r[3]=r[3]||names.get(r[1]+'|'+r[2])||'';dest.push(r)}
      }
@@ -69,13 +73,14 @@ export async function cloudView(id:string,meta:LedgerMeta,params:URLSearchParams
   const covered=new Set(days.map(d=>d.day)).size;
   const uneven=[...coverage.values()].some(n=>n!==covered);
   const gaps=covered&&Date.parse(until!)-Date.parse(days[0].day)!==(covered-1)*86400000;
-  periods.push({start,end,until,coverage:until,ad,adLines,campaignRows,orderLines,finance,returns,mix,
+  periods.push({start,end,until,coverage:until,ad,adLines,campaignRows,orderLines,finance,returns,returnReviews,mix,
    orders:has?new Set(orderLines.map(r=>r[1]+'|'+r[4])).size:null,units,sales:has?sum(orderLines,8):null,
    rev:has&&charges.length&&!finance.some(r=>r[5]==='未拆分流水 · 待核实')?sum(charges,7):null,
    profit:null,margin:null,problems:[],skuRows:[],expenseRows:[],customer,refused,returned,
    unknown:returned===null?null:returned-Number(customer)-Number(refused),
    returnRate:units?Number(returned)/units:null,customerRate:units?Number(customer)/units:null,
-   cloudNote:covered?days[0].day+' 至 '+until+' · 已同步 '+covered+' 天 · '+coverage.size+' 家店铺'+(uneven?' · 店铺覆盖不一致':'')+(gaps?' · 日期不连续':'')+note:'该周期暂无云端数据'});
+   cloudNote:covered?days[0].day+' 至 '+until+' · 已同步 '+covered+' 天 · '+coverage.size+' 家店铺'+(uneven?' · 店铺覆盖不一致':'')+(gaps?' · 日期不连续':'')+note+
+     (returnReviews.length?' · '+returnReviews.length+' 条退货记录待核实，未计入统计':''):'该周期暂无云端数据'});
  }
  await source.verify();
  return {periods,reportVersion:meta.versions[0],unresolved:[],editVer:null,latest:null};

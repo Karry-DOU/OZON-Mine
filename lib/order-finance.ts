@@ -1,3 +1,5 @@
+import {amountPreview} from './cloud-diagnostics.ts';
+
 export type Charge = {code?:string; originalName?:string; name:string; sku:string; amount:number; offer?:string};
 export type Entry = {
   id:string; serial:string; day:string; currency:string; total:number; charges:Charge[];
@@ -7,12 +9,20 @@ export type Statement = {storeId:string; store:string; entries:Entry[]};
 export type Policy = {multiple:number};
 export const defaultPolicy:Policy={multiple:2};
 export function cents(value:unknown){
-  const raw=String(value??'').replace(/[\s₽]/g,'').replace('−','-').replace(',','.');
-  const match=/^([+-]?)(\d+)(?:\.(\d{1,2})0*)?$/.exec(raw);
-  if(!match)throw new Error('金额缺失或格式异常，无法核对');
-  const n=Number(match[2]+(match[3]||'').padEnd(2,'0'));
-  if(!Number.isSafeInteger(n))throw new Error('金额超出可核对范围');
-  return match[1]==='-'?-n:n;
+  const invalid=(reason:string)=>new Error(reason+'，原值 '+amountPreview(value));
+  if(typeof value!=='string'&&(typeof value!=='number'||!Number.isFinite(value)))
+    throw invalid('金额缺失或格式异常');
+  // Very small finite numbers can stringify in exponent notation.
+  if(typeof value==='number'&&Math.abs(value)<1e-6)return 0;
+  const raw=String(value).trim().replace(/^₽\s*|\s*₽$/g,'').replace('−','-').replace(',','.');
+  const match=/^([+-]?)(\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:\.(\d+))?$/.exec(raw);
+  if(!match)throw invalid('金额缺失或格式异常');
+  // Round the unsigned decimal once, then apply the sign (ties away from zero).
+  const fraction=match[3]??'';
+  const minor=Number(match[2].replace(/\s/g,'')+fraction.slice(0,2).padEnd(2,'0'));
+  const rounded=minor+(fraction[2]>='5'?1:0);
+  if(!Number.isSafeInteger(rounded))throw invalid('金额超出可核对范围');
+  return match[1]==='-'&&rounded!==0?-rounded:rounded;
 }
 export const money=(amount:number)=> (amount/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
 export function billingDays(from:string,to:string){
