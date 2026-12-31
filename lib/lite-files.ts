@@ -1,4 +1,5 @@
 import {columns,type Fact,type SheetRow,type RecordRow,type Tab} from './lite-master.ts';
+import type {PendingFee} from './fee-review';
 import type {Worksheet,Workbook} from 'exceljs';
 
 export function readLiteSheet(sheet:Worksheet,tab:Tab){
@@ -66,4 +67,23 @@ export async function exportLite(records:RecordRow[],facts?:Fact[]){
   if(facts)for(let i=2;i<=rows.length+1;i++)sheet.getCell(i,9).dataValidation={type:'list',allowBlank:true,formulae:['"修正,恢复"']};
  }
  await downloadBook(book,facts?'OZON_数据修正':'OZON_精简母版');
+}
+
+export async function exportPending(items:PendingFee[],stores:{id:string;name:string}[]){
+ const {workbook,addSheet,downloadBook}=await import('./workbook');
+ const book=await workbook();
+ const summary=addSheet(book,'费用待确认',['费用代码','俄文原名','流水名称','待确认原因','明细行数','原净额 RUB','生效净额 RUB','最早日期','最晚日期'],
+  items.map(g=>[g.code,g.name,g.label,g.reason,g.items.length,g.original/100,g.effective/100,g.first,g.last]));
+ const detail=addSheet(book,'待确认明细',['店铺ID','店铺','日期','流水编号','Ozon SKU','费用代码','俄文原名','原值 RUB','生效值 RUB','待确认原因'],
+  items.flatMap(g=>g.items.map(f=>{
+   const [shop,date,id,sku,,,amount,value]=f.cells;
+   return [shop,stores.find(s=>s.id===shop)?.name??shop,date,id,sku,g.code,g.name,amount,value,g.reason];
+  })));
+ summary.getColumn(2).width=68;detail.getColumn(7).width=68;
+ for(const sheet of [summary,detail]){
+  sheet.eachRow((row,i)=>{if(i>1)row.height=46});
+  const names=sheet.getColumn(sheet===summary?2:7);
+  names.alignment={vertical:'middle',wrapText:true};
+ }
+ await downloadBook(book,'OZON_费用待确认');
 }

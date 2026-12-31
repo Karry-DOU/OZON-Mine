@@ -37,7 +37,7 @@ const origin='https://test.invalid';
 const files=readdirSync('dist/server',{recursive:true}).filter(x=>x.endsWith('.js')&&x!=='index.js');
 const modules=['index.js',...files].map(x=>({type:'ESModule',path:'dist/server/'+x.replaceAll('\\','/')}));
 const requested=[];
-let cloud=false,broken=false,badPrice=false;
+let cloud=false,broken=false,badPrice=false,withFees=false;
 let incomplete=false,emptySales=false;
 const mf=new Miniflare({
   modules,compatibilityFlags:['nodejs_compat'],compatibilityDate:'2025-10-01',d1Databases:['DB'],
@@ -51,7 +51,13 @@ const mf=new Miniflare({
     if(cloud){
       if(path==='/v3/posting/fbo/list')return Response.json({postings:[{posting_number:'cloud',status:'delivered',products:[{sku:42,offer_id:'toy',quantity:2,price:badPrice?'bad':null}],financial_data:{products:[{sku:'42',price:'123.4567'}]}}],has_next:false});
       if(path==='/v3/posting/fbs/list')return Response.json({result:{postings:[],has_next:false}});
-      if(path==='/v1/finance/accrual/by-day')return Response.json({accruals:[]});
+      if(path==='/v1/finance/accrual/by-day'){
+        const accrued={currency:'RUB',amount:'-5'};
+        return Response.json({accruals:withFees?[1011,1012,1013].map(type_id=>({
+          accrual_id:'mock-'+type_id,total_amount:accrued,non_item_fee:{type_id,accrued}})):[]});
+      }
+      if(path==='/v1/finance/accrual/types')return Response.json({accrual_types:[
+        {id:1011,description:'Первый'},{id:1012,description:'Второй'},{id:1013,description:'второй'}]});
       if(path==='/v1/returns/list')return Response.json(broken?{}:{has_next:false,returns:[{id:1,product:{sku:42,quantity:1},type:'ClientReturn',logistic:{return_date:'2026-01-02T12:00:00Z'}}]});
     }
     if(path==='/v3/product/list')return Response.json({result:{items:[{product_id:1}]}});
@@ -264,6 +270,27 @@ try{
   assert.equal((await json(adjustments)).history.length,4);
   await put('ledger:v1:active','next');
   console.log('Lite master: preview, zero override, atomic edits, resync, restoration and ledger rotation passed');
+  withFees=true;
+  const testFees=await json(endpoint,submitCloud('seller','2026-01-01','2026-01-02'),headers);
+  await advance(testFees.job.ticket);
+  assert.equal((await advance(testFees.job.ticket)).job.failed,false);
+  assert.equal(requested.filter(p=>p==='/v1/finance/accrual/types').length,1);
+  const source=await json(adjustments);
+  assert.equal(source.totals.unmatched,3);
+  const rules=[
+    {tab:'费用映射',line:9,cells:['1011','按代码','平台费用','确定','按流水',null,null]},
+    {tab:'费用映射',line:10,cells:[null,'按名称','其他','原表-平摊',null,null,'Второй']},
+    {tab:'费用映射',line:11,cells:[null,'名称候选','其他','另项','店铺',null,'Первый']}
+  ];
+  const feePreview=await json(adjustments,writeLite(rules,source.revision),headers);
+  assert.equal(feePreview.after.unmatched,1);
+  await json(adjustments,writeLite(rules,source.revision,feePreview.digest),headers);
+  const matched=await json(adjustments);
+  assert.equal(matched.totals.fees,-15);
+  assert.deepEqual(matched.facts.filter(f=>f.via).map(f=>[f.via,f.originalName]),[
+    ['费用代码','Первый'],['俄文原名','Второй'],['未匹配','второй']]);
+  assert.equal(matched.master.filter(f=>f.tab==='费用映射').length,3);
+  console.log('Fee rule import, dictionary reuse, exact matches, pending review and D1 persistence passed');
   const staff='reader@example.invalid';
   assert.equal((await call('/auth/create',new URLSearchParams({email:staff,password}))).status,303);
   const staffLogin=await call('/auth/login',new URLSearchParams({email:staff,password}));

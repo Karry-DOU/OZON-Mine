@@ -1,3 +1,4 @@
+import {feeMatcher,russian,type FeeMatch} from './fee-rules.ts';
 import {lineCents} from './cloud-price.ts';
 import type {CloudDay,Line} from './cloud-source';
 
@@ -9,7 +10,7 @@ export type SheetRow={tab:Tab;line:number;cells:Line};
 export type RecordRow={tab:Tab;cells:Line;at:string;by:string};
 export type Change={key:string;before:RecordRow|null;after:RecordRow};
 export type Fact={
- key:string;cells:Line;state:string;label:string;by:string;at:string;locked:boolean;category?:string;
+ key:string;cells:Line;state:string;label:string;by:string;at:string;locked:boolean;category?:string;via?:FeeMatch;originalName?:string;
 };
 export type WindowData={
  start:string;end:string;revision:string;stores:{id:string;name:string}[];
@@ -22,6 +23,7 @@ export const money=(v:number)=>Math.round(v*100)/100;
 const keyOf=(...values:Line)=>JSON.stringify(values);
 export function rowKey(tab:Tab,c:Line){
  if(tab==='数据修正')return 'e:'+c[1]+':'+keyOf(...c.slice(0,6));
+ if(tab==='费用映射'&&!c[0])return 'f:'+keyOf(null,c[5],c[6]);
  return tab==='产品参数'?'p:'+keyOf(...c.slice(0,3)):'f:'+keyOf(c[0],c[5]);
 }
 function decimal(v:unknown,scale=2,signed=false){
@@ -33,15 +35,16 @@ export function validateRow(input:SheetRow,stores:Set<string>){
   throw Error('导入结构不匹配');
  const {tab,line}=input;
  const fail=(reason:string):never=>{throw Error(tab+' 第 '+line+' 行，'+reason)};
- const c=input.cells.map(v=>{
+ const c=input.cells.map((v,i)=>{
   if(v===null||typeof v==='number'&&Number.isFinite(v))return v;
   if(typeof v!=='string'||v.length>240||/[\u0000-\u001f]/.test(v))return fail('含无效字符、公式或过长的内容');
+  if(tab==='费用映射'&&i===6&&v.trim())return v;
   return v.trim()||null;
  });
  function text(i:number,required=false){
   if((required||c[i]!==null)&&typeof c[i]!=='string')fail(columns[tab][i]+' 须为文本，请核对编号和前导零');
  }
- text(0,true);
+ text(0,tab!=='费用映射');
  if(tab!=='费用映射'&&!stores.has(String(c[0])))fail('找不到已启用的店铺ID');
  if(tab==='产品参数'){
   text(1,true);
@@ -49,9 +52,11 @@ export function validateRow(input:SheetRow,stores:Set<string>){
   for(let i=3;i<8;i++)text(i);
   for(let i=8;i<c.length;i++)if(c[i]!==null&&!decimal(c[i],i<11?2:3))fail(columns[tab][i]+' 须为非负数，费用最多两位小数，尺寸重量最多三位');
  }else if(tab==='费用映射'){
-  if(!/^[1-9]\d{0,11}$/.test(String(c[0])))fail('费用代码须为正整数文本');
+  if(!c[0]&&!russian(c[6]))fail('费用代码和俄文原名至少填写一项');
+  if(c[0]!==null&&!/^[1-9]\d{0,11}$/.test(String(c[0])))fail('费用代码须为正整数文本');
   text(1,true);text(3);text(6);
-  if(!groups.includes(String(c[2]))||!['按流水','店铺'].includes(String(c[4])))fail('请从下拉框选择分类和归属方式');
+  const deferred=c[4]===null&&russian(c[6])&&/-(平摊|超时另计)$/.test(String(c[3]));
+  if(!groups.includes(String(c[2]))||(!deferred&&!['按流水','店铺'].includes(String(c[4]))))fail('请从下拉框选择分类和归属方式');
   if(c[5]!==null&&!validDay(String(c[5])))fail('生效日期有误');
  }else{
   if(!validDay(String(c[1]))||!fields.includes(String(c[4])))fail('日期或修正字段有误');
@@ -67,37 +72,37 @@ export function validateRow(input:SheetRow,stores:Set<string>){
  return c;
 }
 
-function index(records:RecordRow[],tab:Tab){
+function productIndex(records:RecordRow[]){
  const rows=new Map<string,Line[]>();
- for(const record of records)if(record.tab===tab){
-  const c=record.cells,id=tab==='产品参数'?keyOf(c[0],c[1]):keyOf(c[0]);
+ for(const record of records)if(record.tab==='产品参数'){
+  const c=record.cells,id=keyOf(c[0],c[1]);
   const list=rows.get(id)??[];list.push(c);rows.set(id,list);
  }
- const i=tab==='产品参数'?2:5;
+ const i=2;
  for(const list of rows.values())list.sort((a,b)=>String(b[i]??'').localeCompare(String(a[i]??'')));
  return (day:string,...ids:Line)=>rows.get(keyOf(...ids))?.find(c=>String(c[i]??'')<=day);
 }
 
 function emptyTotals(){
- return {sales:0,units:0,fees:0,returned:0,ads:0,conflicts:0,adjusted:0,missing:0,unmapped:0,costCny:0,
+ return {sales:0,units:0,fees:0,returned:0,ads:0,conflicts:0,adjusted:0,missing:0,unmapped:0,byCode:0,byName:0,unmatched:0,costCny:0,
   unassigned:0,unresolved:0,orderRows:0,feeRows:0,returnRows:0,adRows:0};
 }
 type Totals=ReturnType<typeof emptyTotals>;
 type ProductSummary={store:string;category:string;sub:string;units:number;sales:number;cost:number;missing:number};
 type FeeSummary={store:string;category:string;sub:string;lines:number;original:number;effective:number;shopAmount:number};
-type Target={cells:Line;label:string;apply:(v:number)=>void;category?:string;locked?:boolean};
+type Target={cells:Line;label:string;apply:(v:number)=>void;category?:string;via?:FeeMatch;originalName?:string;locked?:boolean};
 
 // Operate only on an in-memory clone. The published daily partitions stay untouched.
 export function projectDays(raw:CloudDay[],records:RecordRow[]){
- const days=structuredClone(raw),product=index(records,'产品参数'),fee=index(records,'费用映射');
+ const days=structuredClone(raw),product=productIndex(records),fee=feeMatcher(records);
  const edits=new Map(records.filter(r=>r.tab==='数据修正'&&r.cells[8]==='修正').map(r=>[rowKey(r.tab,r.cells),r]));
  const targets:Target[]=[],facts:Fact[]=[],totals=emptyTotals();
  const products=new Map<string,ProductSummary>(),expenses=new Map<string,FeeSummary>();
  const finish:(()=>void)[]=[];
  for(const block of days){
   const {day,storeId}=block;
-  const add=(id:Line[number],sku:Line[number],field:string,code:string|null,original:number,label:string,apply:Target['apply'],category?:string,locked=false)=>{
-   targets.push({cells:[storeId,day,String(id??''),sku?String(sku):null,field,code||null,original],label,apply,category,locked:locked||!id||!Number.isFinite(original)});
+  const add=(id:Line[number],sku:Line[number],field:string,code:string|null,original:number,label:string,apply:Target['apply'],category?:string,locked=false,via?:FeeMatch,originalName?:string)=>{
+   targets.push({cells:[storeId,day,String(id??''),sku?String(sku):null,field,code||null,original],label,apply,category,via,originalName,locked:locked||!id||!Number.isFinite(original)});
   };
   if(block.kind==='ads'){
    for(const a of block.ads){
@@ -135,10 +140,16 @@ export function projectDays(raw:CloudDay[],records:RecordRow[]){
     }
    });
   }
+  const match=fee(day);
   for(const [i,r] of block.finance.entries()){
-   const code=block.feeCodes?.[i]||'',rule=code?fee(day,code):undefined;
    if(['销售入账','销售冲回'].includes(String(r[5])))continue;
    if(r[5]==='未拆分流水 · 待核实'){totals.unresolved++;continue}
+   const code=String(block.feeCodes?.[i]||'');
+   const originalName=russian(block.feeOriginals?.[i])||russian(block.feeNames?.[code])||russian(r[5]);
+   const {rule,via}=match(code,originalName);
+   if(via==='费用代码')totals.byCode++;
+   else if(via==='俄文原名')totals.byName++;
+   else totals.unmatched++;
    const category=String(rule?.[2]||'待分类');
    if(category==='待分类')totals.unmapped++;
    const sku=r[2],label=String(rule?.[1]||r[5]),sub=String(rule?.[3]||label);
@@ -148,7 +159,7 @@ export function projectDays(raw:CloudDay[],records:RecordRow[]){
    if(rule?.[4]==='店铺')r[2]='';
    // Do not reuse a translated name as an accounting discriminator.
    r[5]=category+' / '+String(rule?.[3]||label)+(rule?.[3]&&label!==rule[3]?' / '+label:'');
-   add(r[9],sku,'费用金额',code,Number(r[6]),label,v=>{r[7]=v},category,!code);
+   add(r[9],sku,'费用金额',code,Number(r[6]),label,v=>{r[7]=v},category,!code,via,originalName);
    finish.push(()=>{
     totals.feeRows++;totals.fees+=Number(r[7]);bucket.lines++;
     bucket.original=money(bucket.original+Number(r[6]));
@@ -172,7 +183,7 @@ export function projectDays(raw:CloudDay[],records:RecordRow[]){
   if(locked||state==='平台变更')totals.conflicts++;
   if(prev&&!locked){t.apply(effective);totals.adjusted++}
   edits.delete(k);
-  facts.push({key:k,cells:[...t.cells,effective,null,null,null],state,locked,category:t.category,label:t.label,by:edit?.by||'',at:edit?.at||''});
+  facts.push({key:k,cells:[...t.cells,effective,null,null,null],state,locked,category:t.category,via:t.via,originalName:t.originalName,label:t.label,by:edit?.by||'',at:edit?.at||''});
  }
  for(const [key,edit] of edits){
   totals.conflicts++;

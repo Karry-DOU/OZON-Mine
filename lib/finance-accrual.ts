@@ -1,3 +1,4 @@
+import {russian} from './fee-rules.ts';
 import {cents,type Charge,type Entry} from './order-finance.ts';
 
 const labels:Record<number,string>={
@@ -30,7 +31,7 @@ const labels:Record<number,string>={
   152:'安全标签核验',153:'自动订单处理',154:'服务折扣结算调整'
 };
 type Money={currency:string;amount:unknown};
-type Fee={type_id:number;accrued:Money};
+type Fee={type_id?:number;accrued:Money;description?:string;type_name?:string;name?:string};
 type FeeGroup=Fee&{sku:unknown;fees?:Fee[]};
 type Accrual={accrual_id:string|number;unit_number?:string;total_amount:Money;non_item_fee?:Fee;
  posting?:{products:{sku:unknown;commission?:Partial<Record<'sale_amount'|'seller_price'|'commission'|'sale_commission',Money>>;delivery?:{services?:Fee[]}}[]};
@@ -41,14 +42,16 @@ export function decodeAccrual(a:Accrual,day:string):Entry{
   if(!/^[A-Z]{3}$/.test(currency)||!a.accrual_id||typeof a.accrual_id==='number'&&!Number.isSafeInteger(a.accrual_id))
     throw new Error('Ozon 未提供可靠的流水编号或币种');
   const total=cents(a.total_amount.amount),charges:Charge[]=[];
-  function add(name:string,value:Money|undefined,sku:unknown,code?:string){
+  function add(name:string,value:Money|undefined,sku:unknown,code?:string,originalName?:string){
     if(!value)return;
     if(value.currency!==currency)throw new Error('费用与计费币种不一致');
     const amount=cents(value.amount);
-    if(amount)charges.push({name,amount,...(code?{code}:{}),sku:String(sku??'')});
+    if(amount)charges.push({name,amount,...(originalName?{originalName}:{}),...(code?{code}:{}),sku:String(sku??'')});
   }
   function fee(f:Fee,sku?:unknown){
-    add(labels[f.type_id]||('Ozon 费用 #'+(f.type_id??'未知')),f.accrued,sku,String(f.type_id??''));
+    const code=Number.isSafeInteger(Number(f.type_id))&&Number(f.type_id)>0?String(f.type_id):'';
+    const original=russian(f.description)||russian(f.type_name)||russian(f.name);
+    add(labels[Number(code)]||('Ozon 费用 #'+(code||'未知')),f.accrued,sku,code,original);
   }
   for(const product of a.posting?.products??[]){
     const c=product.commission;
