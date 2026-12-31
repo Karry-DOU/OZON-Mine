@@ -46,7 +46,7 @@ export function mergeSupplyPlans(store:PlanStore,orders:SyncedOrder[],local:Plan
         const cluster=clusters.get(supply.clusterId);
         const state=closed.has(order.state)?order.state:supply.state||order.state;
         const base:Plan={id:JSON.stringify(['fbo',store.id,order.id,supply.id,offer]),version:0,storeId:store.id,storeName:store.name,
-          source:'fbo',fboOrderId:order.id,fboOrderNumber:order.number,fboSupplyId:supply.id,offer,skus:[...skus],quantity,received:0,cluster:cluster||(supply.clusterId?'集群 '+supply.clusterId:'未映射集群'),eta,
+          source:'fbo',inboundKind:state==='READY_TO_SUPPLY'&&eta?'transit':undefined,fboOrderId:order.id,fboOrderNumber:order.number,fboSupplyId:supply.id,offer,skus:[...skus],quantity,received:0,cluster:cluster||(supply.clusterId?'集群 '+supply.clusterId:'未映射集群'),eta,
           status:closed.has(state)?state==='COMPLETED'?'received':'cancelled':['ACCEPTED_AT_SUPPLY_WAREHOUSE','IN_TRANSIT_TO_STORAGE_WAREHOUSE','ACCEPTANCE_AT_STORAGE_WAREHOUSE','REPORTS_CONFIRMATION_WAITING','REPORT_REJECTED'].includes(state)?'shipped':'arranged',note:'FBO · '+supplyStatus(state)+' · 供货单 '+order.number,
           externalBatch:supply.id,createdAt:order.created,updatedAt:order.updated};
         // Apply receipts before allocating the remaining platform quantity to local ETAs.

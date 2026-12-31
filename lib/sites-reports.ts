@@ -49,6 +49,26 @@ export async function ledger(){
  const meta=await read<LedgerMeta>(id,'meta');
  return {meta,id,revision:id};
 }
+// Keep the old release behind the server-owned migration pointer. No caller
+// can choose an arbitrary ledger or retrieve its raw shop or order records.
+export async function archivedLedger(version:string|null){
+ const {readState}=await import('./server');
+ const id=(await readState<Seed>(seedKey))?.archive;
+ if(!id||id===liteId||!await db().prepare('SELECT 1 FROM monitor_state WHERE key=?').bind(root+id+':meta').first())return null;
+ const meta=await read<LedgerMeta>(id,'meta');
+ const versions=meta.versions??[];
+ const summary={generated:meta.generated,versions,latest:meta['/period-rule']?.latest,
+   stores:meta.shops?.length,products:meta['/preview-products']?.length};
+ if(version===null)return summary;
+ const v=versions.find(x=>String(x)===version);
+ if(v===undefined)throw Error('归档版本不存在');
+ const index=meta.filters?.find(f=>f.slice(0,4).every(x=>x===''))?.[4]??0;
+ const report=await read<{reportVersion:number;periods:Array<{start:string;end:string;sales?:number;orders?:number;units?:number}>}>(id,v+'/week/'+index);
+ if(report.reportVersion!==v)throw Error('归档版本不一致');
+ const periods=report.periods.map(p=>({start:p.start,end:p.end,sales:p.sales,orders:p.orders,units:p.units}));
+ return {...summary,version:v,periods};
+}
+
 export async function ingest(req:Request){
  const reply=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
  const deny=()=>reply({ok:false},403);
@@ -137,9 +157,9 @@ export async function report(params:URLSearchParams){
  }
  const scope=['shop','project','sub','product'].map(k=>params.get(k)||'');
  if(!id||id===liteId){
-   if(path==='/settings/fees')return reply({error:'请在账本同步的「费用待确认」中维护精简母版'},409);
+   if(path==='/settings/fees')return reply({error:'请在数据中心的「费用待确认」中维护精简母版'},409);
    if(path!=='/compare'||!['0','5','8'].includes(params.get('page')||''))
-     return reply({error:'旧母版报表已停用，请在账本同步中查看云端明细和分类汇总'},410);
+     return reply({error:'旧母版报表已停用，请在数据中心中查看云端明细和分类汇总'},410);
    if(Number(params.get('reportVersion'))!==meta.versions[0]||Number(params.get('head'))!==meta.versions[0])
      return reply({error:'母版已更新，请刷新'},409);
    const view=await (await import('./cloud-view')).cloudView(id,meta,params,scope);

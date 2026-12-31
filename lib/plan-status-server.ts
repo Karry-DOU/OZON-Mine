@@ -1,5 +1,8 @@
 import {env} from 'cloudflare:workers';
-import type {Store} from './server';
+import {compareState,readState,type Store} from './server';
+import type {StockSnapshot} from './inventory-types';
+import {pending} from './replenishment';
+import {deductionKey,deductionPrefix,reconcileInbound,type DeductionSetting} from './inbound-deductions';
 import {clusterLinks,initialDirectory,type DirectorySnapshot} from './cluster-directory';
 import type {SyncedOrder} from './fbo-sync';
 import type {Plan} from './replenishment';
@@ -24,10 +27,10 @@ async function sourceData(store:Store,stage?:string){
   ]);
   function unpack<T>(result:D1Result<unknown>):T[]{return (result.results as {value:string}[]).map(row=>JSON.parse(row.value));}
   const run=unpack<{run:string}>(pointer)[0]?.run??'';
-  const localPlans=unpack<Plan>(local),inventory=unpack<{items:{cluster:string;clusterId:string}[]}>(stock)[0];
+  const localPlans=unpack<Plan>(local),inventory=unpack<StockSnapshot>(stock)[0];
   const dirs=unpack<DirectorySnapshot>(directory)[0];
   const links=clusterLinks(dirs?.entries??initialDirectory,inventory?.items??[]);
-  return {run,localPlans,orders:unpack<SyncedOrder>(orders),links};
+  return {run,localPlans,inventory,orders:unpack<SyncedOrder>(orders),links};
 }
 
 async function storeProjection(store:Store){
@@ -35,6 +38,20 @@ async function storeProjection(store:Store){
   const local=data.localPlans.map(p=>({...p,cluster:data.links.planCluster(p.cluster)}));
   return {...projectPlanStatuses(store,data.orders,local,data.links.supplyIds,controls),controls,data};
 }
+export async function setDeduction(store:Store,id:string,revision:number,ignored:boolean){
+  const view=await storeProjection(store);
+  const plans=reconcileInbound(store,view.plans,view.data.inventory,view.data.links.stockIds,[]);
+  const plan=plans.find(p=>deductionKey(p)===id);
+  if(!plan||!store.enabled||!pending(plan))throw new PlanStatusConflict('待入库计划已变化，请刷新后重试');
+  const key=deductionPrefix(store)+id;
+  const previous=await readState<DeductionSetting>(key);
+  const next={key:id,ignored,revision:revision+1};
+  if((previous?.revision??0)!==revision||!await compareState(key,next,previous)){
+    throw new PlanStatusConflict('抵扣设置已变化，请刷新后重试');
+  }
+  return next;
+}
+
 export async function changePlanStatus(store:Store,id:string,action:'manual'|'restore',status:unknown,revision:number,actor:{userId:string;email:string}){
   const view=await storeProjection(store);
   const plan=view.byKey.get(id);

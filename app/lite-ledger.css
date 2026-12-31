@@ -1,32 +1,29 @@
-.ledger-body .lite-open { background:#e8f0fd; color:#164da9; padding:11px; font-weight:600 }
-.ledger-dialog.lite-panel {
-  width:min(1180px,96vw);max-width:96vw;max-height:92dvh;overflow:auto;color-scheme:light;
-  & fieldset,& section {margin:0;padding:0;border:0;display:grid;gap:12px;min-width:0}
-  & .ledger-body { grid-template-columns:minmax(0,1fr);gap:10px }
+.data-center .lite-panel {
+  & fieldset,& section {margin:0;padding:0;border:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
   & .lite-bar,& .lite-summary { display:flex;align-items:center;flex-wrap:wrap;gap:8px }
-  & .lite-edit,& .lite-summary {background:#f2f6fc;border-radius:12px;padding:12px}
+  & .lite-edit,& .lite-summary {background:var(--surface-subtle);border-radius:12px;padding:12px}
   & .lite-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-variant-numeric:tabular-nums}
   & :is(select,input) {max-width:100%;min-height:34px;border-radius:7px;background:white;border:1px solid #c8d6e9;color:#153354;padding:5px 8px}
-  & .lite-bar button,& td button {background:#e5edf9;color:#1a4d93;padding:6px 12px;white-space:nowrap}
+  & .lite-bar button,& td button {cursor:pointer;border:0;border-radius:7px;font:inherit;transition:background .18s var(--ease-apple);background:var(--surface-subtle);color:var(--accent);padding:6px 12px;white-space:nowrap}
   & .lite-bar :is(button[aria-pressed=true],.ledger-action) {background:#185cba;color:white}
   & button:disabled {opacity:.5;cursor:default}
-  & .lite-scroll {max-height:42dvh;overflow:auto;border:1px solid #dbe4f2;border-radius:10px;min-width:0}
-  & table {width:100%;border-collapse:separate;border-spacing:0;text-align:left;line-height:1.5;font-size:13px;font-variant-numeric:tabular-nums}
-  & th,& td {padding:8px 10px;border-bottom:1px solid #e3eaf4;min-width:90px;overflow-wrap:anywhere}
-  & th {position:sticky;top:0;background:#eaf1fb;color:#1c426c;z-index:1}
-  & tbody tr[data-current=true] {background:#fff4d8}
+  & .lite-scroll {max-height:42dvh;overflow:auto;border:1px solid var(--border-subtle);border-radius:10px;min-width:0}
+  & .lite-scroll table {width:100%;border-collapse:separate;border-spacing:0;text-align:left;line-height:1.5;font-size:13px;font-variant-numeric:tabular-nums}
+  & .lite-scroll :is(th,td) {padding:8px 10px;border-bottom:1px solid var(--border-subtle);min-width:90px;overflow-wrap:anywhere}
+  & .lite-scroll th {position:sticky;top:0;background:var(--surface-subtle);color:var(--ink);z-index:1}
+  & tbody tr[data-current=true] {background:color-mix(in srgb,#d99b17 12%,transparent)}
   & td button {padding:5px;margin:2px}
   & .fee-raw {white-space:pre-wrap;overflow-wrap:anywhere}
-  & .lite-rule {background:#edf5ff;padding:14px;border-radius:12px}
+  & .lite-rule {background:var(--surface-subtle);padding:14px;border-radius:12px}
   & .lite-rule label {display:grid;gap:4px;min-width:0}
   & .fee-review td:nth-child(2) {min-width:210px}
-  & .fee-review summary {cursor:pointer;color:#164da9}
+  & .fee-review summary {cursor:pointer;color:var(--accent)}
   @media(max-width:768px){
    & .fee-review :is(table,tbody,tr,td) {display:block;width:100%}
    & .fee-review thead {display:none}
-   & .fee-review tr {padding:10px;border-bottom:1px solid #d2e0ef}
+   & .fee-review tr {padding:10px;border-bottom:1px solid var(--border-subtle)}
    & .fee-review td {border:none;padding:3px 0 3px 90px;position:relative}
-   & .fee-review td::before {content:attr(data-title);position:absolute;left:0;color:#466383}
+   & .fee-review td::before {content:attr(data-title);position:absolute;left:0;color:var(--muted)}
    & .lite-summary {grid-template-columns:1fr}
    & .lite-bar>* { flex:1 1 145px;min-width:0 }
    & .lite-scroll {max-height:55dvh}

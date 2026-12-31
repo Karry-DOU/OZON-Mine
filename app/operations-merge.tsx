@@ -19,7 +19,7 @@ export const groups=[
   {title:'店铺',icon:Plug,items:[['opsStores','API 配置']]},
   {title:'设置',icon:ShieldCheck,items:[['accounts','网站权限'],['fees','计费类型'],['strategy','补货策略']]},
 ];
-export const operations:Record<string,number>={sales:0,skuReport:1,dataCenter:2,adReport:5,opsStores:7,returnReport:8,storage:10,fx:11,fees:12,finance:0,advertising:5,returns:8};
+export const operations:Record<string,number>={sales:0,skuReport:1,adReport:5,opsStores:7,returnReport:8,storage:10,fx:11,fees:12,finance:0,advertising:5,returns:8};
 export const monitorViews=['finance','advertising','returns'];
 import {localMerge} from '../lib/workspace';
 export {localMerge};

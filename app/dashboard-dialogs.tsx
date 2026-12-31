@@ -1,11 +1,10 @@
 'use client';
 import type {DashboardData,InventoryRow} from '../lib/inventory-types';
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect, type ReactNode } from 'react';
 import { ExternalLink, X, ChevronRight } from 'lucide-react';
 import { LiquidButton } from './liquid-controls';
 import { clusterLabel } from '../lib/cluster-label';
 import { ForecastDetail } from './replenishment';
-import { StockRecordDialog, RecordConfidence } from './record-confidence';
 import { fmt, humanTime, StockStatus } from './inventory-display';
 
 export function useStockDetail(data:DashboardData|null) {
@@ -80,7 +79,7 @@ export function DashboardDialog({
           <div className="modal-head">
             <h2>{modal === 'store' ? (editStore.id ? '编辑店铺' : '添加店铺') : '数据来源与计算口径'}</h2>
             <button onClick={() => setModal('')} aria-label="关闭窗口">
-              <X size={21} />
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
           {modal === 'store' ? (
@@ -167,8 +166,7 @@ export function DashboardDialog({
                 所选日均销量。分集群的预测独立计算；不分集群则按店铺与货号汇总原始库存和销量，用默认规则重算日销与预警，不启用断货修正。不同店铺不合并。
               </p>
               <p>
-                <b>在途：</b>Ozon
-                返回的无日期调拨在途只展示。补货计划的未入库数量按预计到货日日末计入；逾期、已取消、已入库及目标期外计划不抵扣。请勿重复登记同一批货。
+                <b>补货抵扣</b>　未忽略的在途和申请中余量全部抵扣建议量。预计到货日仅用于判断何时缺货，已入库和已取消数量不参与抵扣。
               </p>
               <p>
                 <b>断货修正：</b>每次成功库存同步积累当日最低观测值，保留 120 天；仅发货集群且至少 7
@@ -199,6 +197,22 @@ export function DashboardDialog({
   );
 }
 
+function DetailDialog({onClose,children}:{onClose:()=>void;children:ReactNode}) {
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const dialog=ref.current!;
+    dialog.showModal();
+    return ()=>dialog.close();
+  },[]);
+  return <dialog ref={ref} className="modal detail-modal fee-dialog" aria-label="货号补货详情"
+    onCancel={event=>{event.preventDefault();onClose();}}
+    onClick={event=>{
+      if(event.target!==event.currentTarget)return;
+      const box=event.currentTarget.getBoundingClientRect();
+      if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)onClose();
+    }}>{children}</dialog>;
+}
+
 export function InventoryDetail({
   detail,
   closeDetail,
@@ -212,25 +226,26 @@ export function InventoryDetail({
 }) {
   return (
     detail && (
-      <StockRecordDialog key={detail.id} onClose={closeDetail}>
+      <DetailDialog key={detail.id} onClose={closeDetail}>
         <div className="modal-head">
           <div>
             <small className="eyebrow">货号明细</small>
             <h2>{detail.offer}</h2>
           </div>
           <button onClick={closeDetail} aria-label="关闭详情">
-            <X size={20} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
         <div className="detail-context">
           {detail.store} <ChevronRight size={14} /> {clusterLabel(detail.cluster)}
         </div>
         <StockStatus row={detail} />
-        <RecordConfidence demand={detail.demand} />
         <dl>
           {[
             ['可售库存', fmt(detail.available) + ' 件'],
-            ['调拨在途', fmt(detail.transit) + ' 件'],
+            ['在途 / 抵扣', fmt(detail.transitPending) + ' / ' + fmt(detail.transitDeducted) + ' 件'],
+            ['申请中 / 抵扣', fmt(detail.requestedPending) + ' / ' + fmt(detail.requestedDeducted) + ' 件'],
+            ['抵扣合计', fmt(detail.plannedInbound) + ' 件'],
             ['近期销量', fmt(detail.recent) + ' 件'],
             ['同期销量', fmt(detail.comparison) + ' 件'],
             ['预测日销', fmt(detail.daily, 2) + ' 件/天'],
@@ -258,7 +273,7 @@ export function InventoryDetail({
           <p className="notice neutral">停售原因：{detail.stop.reason}。该店铺所有集群的补货建议已暂停。</p>
         )}
         <ForecastDetail row={detail} onArrange={onArrange} />
-      </StockRecordDialog>
+      </DetailDialog>
     )
   );
 }

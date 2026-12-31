@@ -27,7 +27,7 @@ export type StoreStatus=ReturnType<typeof safeStore>&{
 };
 export type InventorySource={
   id:string;storeId:string;store:string;offer:string;cluster:string;name:string;sku?:string;skus?:string[];
-  available:number|null;transit:number|null;recent:number|null;comparison:number|null;
+  available:number|null;transit:number|null;requested?:number|null;recent:number|null;comparison:number|null;
   hasStock:boolean;stockAt:string|null;clusterCount?:number;plannedInbound?:number;
 };
 export type InventoryRow=InventorySource&ReturnType<typeof projectInventory>&{

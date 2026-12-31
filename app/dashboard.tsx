@@ -5,6 +5,7 @@ import type {DashboardData,InventoryRow} from '../lib/inventory-types';
 import {LiveOzon} from './live-ozon';
 import {DashboardSidebar} from './dashboard-sidebar';
 import {DashboardHeader} from './dashboard-header';
+import {DataCenter} from './data-center';
 import {StockPeriodCompare} from './stock-period-compare';
 import {InventoryPanel} from './inventory-panel';
 import {StrategyPage} from './strategy-page';
@@ -268,7 +269,6 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
     <DashboardSidebar merged={merged} railHidden={railHidden} compactNav={compactNav} narrowScreen={narrowScreen}
       group={group} lastTabs={lastTabs} tab={tab} accountEmail={accountEmail}
       storeCount={data?.stores.length??0} alertCount={rows.filter(isAlert).length}
-      generatedAt={business.ctx?.synced} reload={business.reload}
       hideRail={hideRail} toggleNav={toggleNav} selectView={selectView} setView={setView}/>
     <div className="main">
       <main className="content" data-view={tab}><IssueArea>
@@ -281,6 +281,7 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
         onSync={()=>sync(store==='all'?undefined:store,true)}/>
       <div ref={stageRef} className="view-stage">
       {loggedIn&&merged&&<LiveOzon stores={data?.stores} tab={overview?'overview':tab} refresh={()=>{business.reload();void load()}}/>}
+      {tab==='dataCenter'&&<DataCenter/>}
       {loggedIn&&merged&&tab==='sales'&&<DailySales shop={opsShop} matches={business.matches} onRefresh={load}/>}
       {merged&&reporting&&(!tool||!loggedIn)&&(
        preview||loggedIn
@@ -326,10 +327,10 @@ export default function Dashboard({accessLogVisible,email,loginAdmin}:{accessLog
       {(!merged||loggedIn&&tool)&&tab==='advertising'&&<AdvertisingPanel matches={business.matches} onManage={()=>selectView('opsStores')} inventoryVersion={data?.generatedAt}/>}
       {tab==='inactivity'&&(data||!error)&&<InactivityPanel scope={scope} data={viewData} onRefresh={load} onDetail={openDetail}/>}
       {tab==='stopped'&&<StoppedPanel data={viewData} onRefresh={async()=>{await load();}}/>}
-      {tab==='plans'&&(data||!error)&&<PlansPanel category={inventory.category} setCategory={inventory.setCategory} data={viewData} onDetail={openDetail} onRefresh={async()=>{await load();}}/>}
+      {tab==='plans'&&(data||!error)&&<PlansPanel category={inventory.category} setCategory={inventory.setCategory} data={viewData} onDetail={openDetail} onRefresh={async()=>{if(!await load())throw Error('操作已提交，读取最新建议失败，请刷新核对');}}/>}
       {tab==='stores'&&!data&&!error&&<PanelSkeleton cards={3} label="正在读取店铺"/>}
       {tab==='stores'&&data&&<><div className="section-title"><div><h2>已配置的店铺 <span className="count">{data?.stores.length||0}</span></h2></div><LiquidButton className="button primary" onClick={()=>{setEditStore({name:'',client_id:'',api_key:'',enabled:true});setModal('store');}}><Plus size={16}/>添加店铺</LiquidButton></div><div className="store-grid">{data?.stores.map((s,i:number)=><article className="panel store-card" key={s.id}><div className="store-card-top"><span className={'store-avatar color-'+i%5}>{s.name.slice(0,1)}</span><div><h3>{s.name}</h3><small>Client ID · {s.client_id}</small></div><span className={'badge '+(!s.enabled?'gray':s.at&&!s.stale&&!s.health.inventoryError?'blue':'amber')}><i/>{!s.enabled?'已停用':s.at&&!s.stale&&!s.health.inventoryError?'已连接':'待验证'}</span></div><div className="connection-line"><span>Seller API Key</span><b>{s.keyConfigured?'•••• •••• •••• 已配置':'尚未配置'}</b></div><div className="connection-line"><span>库存最近成功同步</span><b>{humanTime(s.at)}</b></div><div className="connection-line"><span>销量 / 同期覆盖</span><b>{s.salesAt?'已获取':'待获取'} / {s.comparisonAt?'已获取':'待获取'}</b></div>{Object.entries(s.health).filter(([k])=>k.endsWith('Error')).map(([k,v])=><div className="store-error" key={k}><TriangleAlert size={14}/><span>{s.health[k.replace('Error','RetryAt') as `${string}RetryAt`]<=Date.now()?'上次同步受限 · 可重试':String(v)}</span></div>)}<div className="store-actions"><button onClick={()=>storeAction('test',s)}>测试连接 <ArrowUpRight size={14}/></button><button onClick={()=>{setEditStore({...s,api_key:''});setModal('store');}}><Pencil size={14}/>编辑</button><button aria-label={'移除 '+s.name} onClick={()=>storeAction('delete',s)}><Trash2 size={15}/></button></div></article>)}</div></>}
-      {!reporting&&<footer><span>K <span className="subtle">/</span> OZON工作台</span><button onClick={async()=>{if(!('Notification'in window)){setMessage('当前浏览器不支持系统通知');return;}const p=await Notification.requestPermission();setNotification(p==='granted');setMessage(p==='granted'?'已开启本页面的浏览器补货通知':'未获得浏览器通知权限');}}><Activity size={14}/>{notification?'页面补货通知已开启':'开启浏览器补货通知'}</button><span>显示时间：北京时间</span></footer>}
+      {!reporting&&tab!=='dataCenter'&&<footer><span>K <span className="subtle">/</span> OZON工作台</span><button onClick={async()=>{if(!('Notification'in window)){setMessage('当前浏览器不支持系统通知');return;}const p=await Notification.requestPermission();setNotification(p==='granted');setMessage(p==='granted'?'已开启本页面的浏览器补货通知':'未获得浏览器通知权限');}}><Activity size={14}/>{notification?'页面补货通知已开启':'开启浏览器补货通知'}</button><span>显示时间：北京时间</span></footer>}
       </div>
     </IssueArea></main></div>
     {message&&<div className="toast" role="status"><Check size={17}/>{message}</div>}

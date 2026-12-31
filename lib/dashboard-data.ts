@@ -1,6 +1,7 @@
 import type {StockSnapshot,SalesSnapshot,Health,Advice,InventorySource,InventoryRow,Daily,IdleTask,StoreStatus} from './inventory-types';
 import {deliveryKey,deliveryPrefix,withMinimum,type DeliveryRule} from './delivery-minimum';
 import { getStores, getSettings, readState, safeStore, stateRange, publishedSupplies } from './server';
+import {reconcileInbound,deductionPrefix,type DeductionSetting} from './inbound-deductions';
 import {projectPlanStatuses} from './plan-status';
 import {storeStatusControls} from './plan-status-server';
 import {clusterLinks,initialDirectory,type DirectorySnapshot} from './cluster-directory';
@@ -22,7 +23,7 @@ export async function dashboardData() {
   const rows:InventoryRow[]=[], aggregatedRows:InventoryRow[]=[], statuses:StoreStatus[]=[], daily:Daily[]=[];
   for(const store of stores) {
     const adviceDay=reportingPeriod(new Date(),store.timezone).day;
-    const [stock,currentRecent,currentComparison,health,snapshots,orders,directory,advice,controls]=await Promise.all([
+    const [stock,currentRecent,currentComparison,health,snapshots,orders,directory,advice,controls,deductions]=await Promise.all([
       readState<StockSnapshot>('inventory:'+store.id),
       readState<SalesSnapshot>('sales:'+store.id+':'+range.recent.start+':'+range.recent.end),
       readState<SalesSnapshot>('sales:'+store.id+':'+range.comparison.start+':'+range.comparison.end),
@@ -31,7 +32,7 @@ export async function dashboardData() {
       store.enabled?publishedSupplies<SyncedOrder>(store.client_id):[],
       store.enabled?readState<DirectorySnapshot>('fbo-clusters:'+store.client_id):null,
       store.enabled?readState<Advice>(adviceKey(store,adviceDay)):null,
-      storeStatusControls(store),
+      storeStatusControls(store),stateRange<DeductionSetting>(deductionPrefix(store)),
     ]);
     // On a day rollover the new window has its own key. Keep the last complete,
     // equal-length snapshot visible, with its actual dates, while a refresh fails.
@@ -49,7 +50,7 @@ export async function dashboardData() {
     const rawLocal=localPlans.filter(p=>p.storeId===store.id);
     const storeLocal=rawLocal.map(p=>({...p,cluster:links.planCluster(p.cluster)}));
     const projected=projectPlanStatuses(store,orders,storeLocal,links.supplyIds,controls);
-    const storePlans=projected.plans;
+    const storePlans=reconcileInbound(store,projected.plans,stock,links.stockIds,deductions);
     visibleLocalPlans.push(...projected.localPlans.map((p,i)=>({...p,cluster:rawLocal[i].cluster})));
     plans.push(...storePlans);
     if(!store.enabled) continue;
@@ -68,13 +69,13 @@ export async function dashboardData() {
     const grouped=new Map<string,InventorySource>();
     const ensure=(offer:string,cluster:string,name:string)=>{
       const key=JSON.stringify([offer,cluster]);
-      if(!grouped.has(key)) grouped.set(key,{id:JSON.stringify([store.id,cluster,offer]),storeId:store.id,store:store.name,offer,cluster,name,available:null,transit:null,recent:recent?0:null,comparison:comparison?0:null,hasStock:false,stockAt:stock?.at||null});
+      if(!grouped.has(key)) grouped.set(key,{id:JSON.stringify([store.id,cluster,offer]),storeId:store.id,store:store.name,offer,cluster,name,available:null,transit:null,requested:null,recent:recent?0:null,comparison:comparison?0:null,hasStock:false,stockAt:stock?.at||null});
       return grouped.get(key)!;
     };
     for(const r of stock?.items||[]) {
       const row=ensure(r.offer,links.stockIds.get(r.clusterId)||r.cluster,r.name);
-      if(!row.hasStock) { row.available=r.available;row.transit=r.transit;row.hasStock=true; }
-      else {row.available=row.available===null||r.available===null?null:row.available+r.available;row.transit=row.transit===null||r.transit===null?null:row.transit+r.transit;}
+      if(!row.hasStock) { row.available=r.available;row.transit=r.transit;row.requested=r.requested??null;row.hasStock=true; }
+      else {row.available=row.available===null||r.available===null?null:row.available+r.available;row.transit=row.transit===null||r.transit===null?null:row.transit+r.transit;row.requested=row.requested==null||r.requested==null?null:row.requested+r.requested;}
     }
     for(const [period,data] of [['recent',recent],['comparison',comparison]] as const) {
       for(const r of data?.items||[]) if(r.direction===settings.direction) {
@@ -99,13 +100,12 @@ export async function dashboardData() {
       const reason=issue||(missingCluster?'集群未映射':row.available===null?'可售库存未知':'');
       const history=wholeStore?[]:snapshots.flatMap(s=>s.items.filter(o=>o.offer===row.offer&&clusterName(o.cluster)===row.cluster).map(observation=>({date:s.date,observation})));
       const demand=estimateDemand({recent:row.recent,comparison:row.comparison,days:settings.days,basis:settings.basis,direction:settings.direction,enabled:!wholeStore&&settings.correction,start,end,snapshots:history,sales:daily.filter(d=>d.storeId===store.id&&d.offer===row.offer&&(wholeStore||d.cluster===row.cluster)&&d.period==='recent')});
-      if(wholeStore)demand.reason='整店货号汇总使用完整周期日均；暂不做断货修正，低可信度建议请复核';
+      if(wholeStore)demand.reason='整店货号汇总使用完整周期日均，暂不做断货修正。';
       const rowPlans=storePlans.filter(p=>p.offer===row.offer&&(wholeStore||p.cluster===row.cluster));
-      row.plannedInbound=rowPlans.reduce((sum,p)=>sum+pending(p),0);
       const projection=projectInventory(row.available,demand.daily,rule,rowPlans,!reason);
       projection.timeline=projection.timeline.filter(t=>t.day===0||t.incoming>0||t.day===rule.lead||t.day===rule.target||t.date===projection.firstShortage);
       const selectedCoverage=wholeStore?aggregateCoverage:coverage;
-      (wholeStore?aggregatedRows:rows).push({...row,plannedInbound:row.plannedInbound,rule,stale,forecastIssue:reason,unmapped:missingCluster,recentDaily:row.recent===null?null:row.recent/settings.days,demand,history,plans:rowPlans,inactivity:{...inactivityFor(row,selectedCoverage,idleRules,!stale&&!health?.inventoryError,today),recentDaily:coveredDaily(row,selectedCoverage,settings.days,today)},...withMinimum(applyStop(projection,stopped.find(p=>p.storeId===store.id&&p.offer===row.offer)),
+      (wholeStore?aggregatedRows:rows).push({...row,rule,stale,forecastIssue:reason,unmapped:missingCluster,recentDaily:row.recent===null?null:row.recent/settings.days,demand,history,plans:rowPlans,inactivity:{...inactivityFor(row,selectedCoverage,idleRules,!stale&&!health?.inventoryError,today),recentDaily:coveredDaily(row,selectedCoverage,settings.days,today)},...withMinimum(applyStop(projection,stopped.find(p=>p.storeId===store.id&&p.offer===row.offer)),
         wholeStore?undefined:minimums.get(deliveryKey({storeId:store.id,clientId:store.client_id,offer:row.offer})))});
     }
   }

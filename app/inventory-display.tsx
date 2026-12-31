@@ -32,11 +32,12 @@ export function Badge({ status }: { status: string }) {
   );
 }
 export function StockStatus({ row }: { row: InventoryRow }) {
+  const pending = row.transitPending + row.requestedPending;
   return (
     <>
       <Badge status={row.status} />
-      {row.plannedInbound > 0 && (
-        <small className="arranged-note">已安排补货 · 待入库 {fmt(row.plannedInbound)} 件</small>
+      {pending > 0 && (
+        <small className="arranged-note">待入库 {fmt(pending)} 件{pending > row.plannedInbound && ' · 已忽略 ' + fmt(pending - row.plannedInbound) + ' 件'}</small>
       )}
     </>
   );

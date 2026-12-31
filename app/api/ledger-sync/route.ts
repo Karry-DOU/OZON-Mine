@@ -6,15 +6,17 @@ import {runPart} from '../../../lib/workbench-sync';
 import {live} from '../../../lib/live-ozon';
 import {isWorkspaceOwner} from '../../../lib/account-permissions-server';
 import {liteId} from '../../../lib/lite-source';
-import {ledger} from '../../../lib/sites-reports';
+import {archivedLedger,ledger} from '../../../lib/sites-reports';
 export async function GET(req:Request){
  try{const user=await authorize(req);
  if(new URL(req.url).searchParams.has('daily'))return await dailySales(await isWorkspaceOwner(user));
  if(new URL(req.url).searchParams.has('ozon')){
    if(!await isWorkspaceOwner(user))return reply({error:'仅限管理员'},403);
+   const params=new URL(req.url).searchParams;
+   if(params.has('archive'))return reply(await archivedLedger(params.get('version')));
    const {id}=await ledger();
    const mark=await published(id);
-   return reply({standalone:id===liteId,job:await status(),today:today(),configured:true,latest:mark?.seller||today(),published:mark?.at});
+   return reply({standalone:id===liteId,job:await status(),today:today(),configured:true,latest:mark?.seller||today(),published:mark?.at,seller:mark?.seller,ads:mark?.ads});
  }
  const task=await status();
  return reply({configured:true,pending:task?.running?new Date(task.at).toISOString():null,delayed:!!task?.running&&Date.now()-task.at>300000})}catch(e){return failure(e)}
