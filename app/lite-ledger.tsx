@@ -2,6 +2,7 @@
 import {useRef,useState} from 'react';
 import {columns,fields,type Change,type Fact,type Preview,type SheetRow,type Tab,type WindowData} from '../lib/lite-master';
 import {importLite,exportLite} from '../lib/lite-files';
+import {FeeReview} from './fee-review';
 import './lite-ledger.css';
 
 type Review=Preview&{rows:SheetRow[]};
@@ -20,6 +21,7 @@ function Summary({totals:t}:{totals:WindowData['totals']}){
   <span>订单金额 ₽ <b>{show(t.orderRows?t.sales:null)}</b>　{show(t.orderRows?t.units:null)} 件</span>
   <span>订单成本 ¥ <b>{show(t.orderRows&&!t.missing?t.costCny:null)}</b>{t.missing?'　缺成本 '+t.missing+' 行':''}</span>
   <span>费用净额 ₽ <b>{show(t.feeRows?t.fees:null)}</b>　待分类 {t.unmapped} 行</span>
+  <span>代码命中 {t.byCode} 行　原名命中 {t.byName} 行　待确认 <b>{t.unmatched}</b> 行</span>
   <span>店铺级费用 ₽ <b>{show(t.feeRows?t.unassigned:null)}</b>　未拆分 {t.unresolved} 笔</span>
   <span>退货 {show(t.returnRows?t.returned:null)} 件　广告 ₽ {show(t.adRows?t.ads:null)}</span>
   <span>已修正 {t.adjusted} 项　待核对 {t.conflicts} 项</span>
@@ -43,7 +45,7 @@ function Changes({items,history=false}:{items:Change[];history?:boolean}){
  <tbody>{items.map(({key,before,after},i)=>{
   const {tab,cells:c}=after;
   const fix=tab==='数据修正';
-  const desc=fix?[c[0],c[1],c[2],c[3],c[4],c[5]]:tab==='费用映射'?[c[0],c[5]]:c.slice(0,3);
+  const desc=fix?[c[0],c[1],c[2],c[3],c[4],c[5]]:tab==='费用映射'?[c[0]||c[6],c[5]]:c.slice(0,3);
   const changed=columns[tab].map((label,n)=>({label,n})).filter(({n})=>c[n]!==before?.cells[n]&&(before||c[n]!=null));
   return <tr key={key+i}><td>{tab}<br/>{desc.filter(Boolean).join(' / ')}</td>
    <td>{fix?'API '+show(c[6])+'，生效 '+show(c[7]):!before?'新增':changed.map(({label,n})=>label+' '+show(before.cells[n])).join('，')}</td>
@@ -62,7 +64,7 @@ export function LiteLedger({start,end}:{start:string;end:string}){
  const [page,turn]=useState(0),[draft,edit]=useState<Draft>({value:'',reason:'',reset:false});
  const [single,select]=useState<string>();
  const matches=(data?.facts??[]).filter(r=>(!store||r.cells[0]===store)&&(!field||field===r.cells[4])&&
-  (!query.trim()||[r.cells[2],r.cells[3],r.label,r.cells[5]].some(t=>String(t??'').includes(query.trim())))&&
+  (!query.trim()||[r.cells[2],r.cells[3],r.label,r.cells[5],r.originalName].some(t=>String(t??'').includes(query.trim())))&&
   (!status||(status==='待核对'?r.locked||r.state==='平台变更':status==='已修正'?!!r.by:r.category==='待分类')));
  const active=matches.filter(f=>!f.locked&&(!single||single===f.key)&&(!draft.reset||f.by));
  const clear=()=>{turn(0);select(undefined);edit({value:'',reason:'',reset:false})};
@@ -123,14 +125,15 @@ export function LiteLedger({start,end}:{start:string;end:string}){
       {stale?'日期已改变，请重新读取':data?.coverage}
      </div>
      {data&&!stale&&<>
-      <div className="lite-bar">{['明细','分类汇总','母版与导入','修改历史'].map(t=><button key={t} aria-pressed={mode===t} onClick={()=>{view(t);clear();note('')}}>{t}</button>)}</div>
-      {mode==='分类汇总'?<Breakdown data={data}/>:mode==='母版与导入'?<>
-       <p>按店铺ID和 SKU 维护档案，每个生效日填写完整一行。每次只导入选中的工作表，不删除未列出的行。费用代码按原始计费类型匹配。</p>
+      <div className="lite-bar">{['明细','费用待确认','分类汇总','母版与导入','修改历史'].map(t=><button key={t} aria-pressed={mode===t} onClick={()=>{view(t);clear();note('')}}>{t}{t==='费用待确认'?'（'+data.totals.unmatched+'）':''}</button>)}</div>
+      {mode==='费用待确认'?<FeeReview data={data} run={run} send={send}/>:mode==='分类汇总'?<Breakdown data={data}/>:mode==='母版与导入'?<>
+       <p>按店铺ID和 SKU 维护档案，每个生效日填写完整一行。每次只导入选中的工作表，不删除未列出的行。费用优先按代码匹配，找不到时按俄文原名逐字匹配。代码可留空，原名需保留大小写、空格和标点。</p>
        <div className="lite-bar"><select aria-label="选择导入表" value={tab} onChange={e=>choose(e.target.value as Tab)}>{Object.keys(columns).map(t=><option key={t}>{t}</option>)}</select>
         <label>选择文件预览 <input type="file" accept=".xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(async()=>send(await importLite(file,tab)))}}/></label>
         <button onClick={()=>run(()=>exportLite(data.master))}>导出当前母版</button>
        </div>
        <p>店铺ID 对照　{data.stores.map(s=>s.name+'（'+s.id+'）').join('，')}</p>
+       {tab==='费用映射'&&<p>“平摊”和“超时另计”若归属留空，仅分类并保留原流水归属，暂不分摊或另加费用。历史日报没有原名时需重新同步。</p>}
        {tab==='数据修正'?<p>在「明细」筛选并导出，仅填写操作、修正值和原因。恢复时请将修正值留空。修正日期须在读取范围内。</p>:<>
         <b>{tab}　{data.master.filter(r=>r.tab===tab).length} 条</b>
         <div className="lite-scroll"><table><thead><tr>{columns[tab].map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>
@@ -159,7 +162,7 @@ export function LiteLedger({start,end}:{start:string;end:string}){
        {single&&<p>已选　{active[0]?.cells.slice(0,6).filter(Boolean).join(' / ')||'未找到可恢复的记录'}</p>}
        <div className="lite-scroll"><table><thead><tr>{['店铺 / 日期','业务编号 / SKU','字段 / 费用代码','名称与归属','API 原值','生效值','状态','操作'].map(c=><th key={c}>{c}</th>)}</tr></thead>
        <tbody>{matches.slice(page*pageSize,(page+1)*pageSize).map((r,i)=><tr key={r.key+i} data-current={r.key===single}>
-        <td>{r.cells[0]}<br/>{r.cells[1]}</td><td>{r.cells[2]}<br/>{r.cells[3]}</td><td>{r.cells[4]} {r.cells[5]}</td><td>{r.label}<br/>{r.category}</td>
+        <td>{r.cells[0]}<br/>{r.cells[1]}</td><td>{r.cells[2]}<br/>{r.cells[3]}</td><td>{r.cells[4]} {r.cells[5]}</td><td>{r.label}<br/>{r.category}{r.via&&<><br/><small>{r.via}</small><div className="fee-raw">{r.originalName}</div></>}</td>
         <td>{show(r.cells[6])}</td><td data-warning={!!r.by}>{show(r.cells[7])}</td><td title={r.by+' '+r.at}>{r.state}</td>
         <td>{!r.locked&&<><button onClick={()=>change(r,false)}>修改</button>{r.by&&<button onClick={()=>change(r,true)}>恢复</button>}</>}</td>
        </tr>)}</tbody></table></div>

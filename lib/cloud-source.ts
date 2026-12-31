@@ -1,6 +1,7 @@
 import {orderPrice,type Posting,type PostingEndpoint} from './cloud-price';
 import {ozon} from './ozon';
-import type {Store} from './server';
+import {type Store,readState,writeState} from './server';
+import {accrualNames} from './fee-rules';
 import {readAccrualDay} from './finance-accrual';
 import {fullReport,decodeReportPage,reportBody} from './returns';
 import {returnType,returnStatus} from './returns-display';
@@ -39,7 +40,23 @@ async function orders(store:Store,day:string,fbs:boolean){
  }
  throw Error('单日订单分页超限');
 }
-export async function collectDay(store:Store,day:string,kind:'seller'|'ads'){
+// Reuse the same dictionary for one shop throughout a multi-day sync.
+// Published days keep their own snapshot and never consult a later dictionary.
+async function feeDictionary(store:Store,ticket:string){
+ const key='cloud-fee-types:'+store.id;
+ const saved=await readState<{ticket:string;names:Record<string,string>}>(key);
+ if(saved?.ticket===ticket)return saved.names;
+ let names:Record<string,string>;
+ try{
+  names=accrualNames(await ozon<unknown>(store,'/v1/finance/accrual/types',{}));
+ }catch{
+  // The ledger remains usable by code. Unidentified types go to manual review.
+  names={};
+ }
+ await writeState(key,{ticket,names});
+ return names;
+}
+export async function collectDay(store:Store,day:string,kind:'seller'|'ads',ticket:string){
  const shop=store.name;
  if(kind==='ads'){
   const auth=await adsCredential(store);
@@ -51,13 +68,19 @@ export async function collectDay(store:Store,day:string,kind:'seller'|'ads'){
  const fbo=await orders(store,day,false),fbs=await orders(store,day,true);
  const orderLines=[...fbo.rows,...fbs.rows],prices=[...fbo.prices,...fbs.prices];
  const entries=await readAccrualDay(day,last_id=>ozon(store,'/v1/finance/accrual/by-day',{date:day,last_id}));
- const finance:Line[]=[],feeCodes:string[]=[];
+ const finance:Line[]=[],feeCodes:string[]=[],feeOriginals:Record<number,string>={};
  for(const e of entries){
   if(e.currency!=='RUB')throw Error('计费币种非 RUB');
   for(const c of e.charges){
    finance.push([day,shop,c.sku,'',e.id,c.name,c.amount/100,c.amount/100,'AO',e.serial]);
+   if(c.originalName)feeOriginals[feeCodes.length]=c.originalName;
    feeCodes.push(c.code??'');
   }
+ }
+ const feeNames:Record<string,string>={};
+ if(feeCodes.some((code,i)=>code&&!feeOriginals[i])){
+  const names=await feeDictionary(store,ticket);
+  for(const code of new Set(feeCodes))if(Object.hasOwn(names,code))feeNames[code]=names[code];
  }
  const rows=await fullReport('returns',async cursor=>decodeReportPage('returns',
     await ozon(store,'/v1/returns/list',reportBody('returns',day,day,cursor))));
@@ -66,6 +89,6 @@ export async function collectDay(store:Store,day:string,kind:'seller'|'ads'){
   return [r.time,shop,r.sku,r.productName||'',returnType(r.returnType),r.posting,r.returnBarcode,r.quantity,
     returnStatus(r.statusLabel||r.statusCode),r.reason||r.rawReason,null,r.number,i+1];
  });
- return {kind,day,shop,orderLines,finance,returns,storeId:store.id,prices,feeCodes};
+ return {kind,day,shop,orderLines,finance,returns,storeId:store.id,prices,feeCodes,feeNames,feeOriginals};
 }
 export type CloudDay=Awaited<ReturnType<typeof collectDay>>;

@@ -1,4 +1,4 @@
-export type Charge = {code?:string; name:string; sku:string; amount:number; offer?:string};
+export type Charge = {code?:string; originalName?:string; name:string; sku:string; amount:number; offer?:string};
 export type Entry = {
   id:string; serial:string; day:string; currency:string; total:number; charges:Charge[];
   unresolved?:boolean; relatedSkus?:string[];

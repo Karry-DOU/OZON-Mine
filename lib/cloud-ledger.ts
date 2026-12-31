@@ -80,7 +80,7 @@ export async function advance(ticket:string,cancel=false){
    const s=stores.find(v=>v.enabled&&v.id===task.id&&v.name===task.name&&v.client_id===task.client&&
     (task.kind==='seller'?v.sellerConfigured:v.performanceConfigured));
    if(!s)throw Error('店铺授权发生变化');
-   const data=await collectDay({...s,requestSource:'cloud-report'},day,task.kind);
+   const data=await collectDay({...s,requestSource:'cloud-report'},day,task.kind,run.ticket);
    if(new TextEncoder().encode(JSON.stringify(data)).length>1800000)throw Error('单日数据过大');
    await lease.renew();
    await writeState(stage(run)+day+':'+task.kind+':'+encodeURIComponent(s.id),data);

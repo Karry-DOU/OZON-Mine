@@ -4,6 +4,8 @@ import Excel from 'exceljs';
 import Zip from 'jszip';
 import {columns,plan,projectDays,validateRow} from '../lib/lite-master.ts';
 import {excelInput,readLiteBook} from '../lib/lite-files.ts';
+import {pendingFees} from '../lib/fee-review.ts';
+import {accrualNames} from '../lib/fee-rules.ts';
 import {decodeAccrual} from '../lib/finance-accrual.ts';
 
 const day='2026-12-01',stores=new Set(['a','b']);
@@ -104,4 +106,94 @@ test('Accept both Excel exports and prefixed SpreadsheetML, skip untouched corre
   assert.equal(validateRow(rows[0],stores)[9],0);
   assert.equal(validateRow(readLiteBook(out,'产品参数')[0],stores)[1],'0042');
  }
+});
+
+const rule=(code,name,sub,date=null,owner='按流水')=>({tab:'费用映射',line:7,cells:[code,'项目','平台费用',sub,owner,date,name]});
+test('Code first, exact original second, review only the remainder without changing corrections',()=>{
+ const raw=sample();
+ raw.feeNames={'69':'Тест А','46':'Тест Б'};
+ const records=apply([rule('69','Тест Б','代码规则'),rule(null,'Тест А','原名规则')]);
+ const exact=projectDays([raw],records);
+ assert.equal(exact.facts[2].via,'费用代码');
+ assert.equal(exact.facts[3].via,'俄文原名');
+ assert.equal(exact.facts[3].cells[5],'46');
+ assert.equal(exact.totals.byCode,1);
+ assert.equal(exact.totals.byName,1);
+ assert.equal(exact.totals.unmatched,0);
+ assert.equal(exact.expenses[0].lines,2);
+ const fixed=apply([fix(exact.facts[3],-0.45)],records,[raw]);
+ const revised=projectDays([raw],fixed);
+ assert.equal(revised.totals.fees,-30.45);
+ raw.feeNames['46']='Тест Б ';
+ const missing=projectDays([raw,sample('b')],fixed);
+ assert.equal(missing.totals.unmatched,2);
+ const queue=pendingFees(missing.facts,'a','Тест');
+ assert.equal(queue.length,1);
+ assert.equal(queue[0].effective,-45);
+ assert.equal(queue[0].original,-1200);
+ assert.equal(queue[0].name,'Тест Б ');
+ assert.equal(queue[0].code,'46');
+ assert.equal(pendingFees(missing.facts,'b')[0].reason,'未取得俄文原名');
+ const saved=apply([rule(null,'Тест Б ','新规则')],fixed,[raw]);
+ const result=projectDays([raw],saved);
+ assert.equal(pendingFees(result.facts).length,0);
+ assert.equal(result.totals.fees,-30.45);
+ assert.equal(result.facts[3].cells[5],'46');
+});
+test('No trimming, case folding, е/ё substitution, punctuation folding or name-based amount edits',()=>{
+ const raw=sample();
+ delete raw.feeCodes;
+ const name='Приём  А-Б';
+ const rules=apply([rule(null,name,'测试'),rule(null,'Другое','其他')]);
+ assert.throws(()=>apply([rule(null,null,'无效')]),/至少/);
+ assert.throws(()=>apply([rule(null,'中文名称','无效')]),/至少/);
+ assert.throws(()=>apply([rule(null,name,'重复'),rule(null,name,'重复')]),/重复/);
+ for(const n of [name,name+' ','приём  А-Б','Прием  А-Б','Приём А-Б','Приём  А–Б']){
+  raw.feeOriginals={0:n};
+  const fact=projectDays([raw],rules).facts[2];
+  assert.equal(fact.via,n===name?'俄文原名':'未匹配');
+  assert.equal(fact.locked,true);
+ }
+ const split=sample();split.finance[0][5]='未拆分流水 · 待核实';
+ const report=projectDays([split],rules);
+ assert.equal(report.totals.unresolved,1);
+ assert.equal(report.totals.unmatched,1);
+ assert.equal(pendingFees(report.facts).length,1);
+});
+test('Select the active version, retire old aliases, require confirmation for shared originals',()=>{
+ const raw=sample();raw.feeNames={'46':'Название'};
+ const future='2026-12-20';
+ const records=apply([rule('90','Название','旧'),rule('90','Новое','新',future),rule('91','Название','同名')]);
+ assert.equal(projectDays([raw],records).facts[3].via,'原名冲突');
+ const next=projectDays([{...raw,day:future}],records);
+ assert.equal(next.expenses[1].sub,'同名');
+ const resolved=apply([rule(null,'Название','确认',day)],records);
+ assert.equal(projectDays([raw],resolved).expenses[1].sub,'确认');
+ const newer=apply([rule('46','Разное','最终',future)],resolved);
+ const mixed=projectDays([raw,{...raw,day:future}],newer);
+ assert.deepEqual(mixed.expenses.map(x=>x.sub),['成交','确认','最终']);
+});
+test('Read Russian originals from inline charges and conflict-free type descriptions',()=>{
+ const fee={amount:'-7',currency:'RUB'};
+ const entry=decodeAccrual({accrual_id:42,total_amount:fee,non_item_fee:{description:' Услуга ',accrued:fee}},day);
+ assert.equal(entry.charges[0].originalName,' Услуга ');
+ assert.equal(entry.charges[0].code,undefined);
+ const names=accrualNames({accrual_types:[{id:1,description:'Услуга',name:'Service'},{id:2,name:'Сбор'},
+  {id:3,name:'English'},{id:4,description:'А'},{id:4,description:'Б'},{id:4,description:'А'}]});
+ assert.deepEqual(names,{1:'Услуга',2:'Сбор'});
+ assert.deepEqual(accrualNames(null),{});
+});
+test('Import original-only rows from Excel, keeping deferred allocation and independent keys',async()=>{
+ const book=new Excel.Workbook(),sheet=book.addWorksheet('费用映射');
+ sheet.getRow(8).values=[null,...columns.费用映射];
+ sheet.getRow(9).values=[null,...rule(null,'Товар ','测试-平摊',null,null).cells];
+ sheet.getRow(10).values=[null,...rule(null,'Товар','测试-超时另计',null,null).cells];
+ const saved=new Excel.Workbook();await saved.xlsx.load(await book.xlsx.writeBuffer());
+ const imported=apply(readLiteBook(saved,'费用映射'),[]);
+ assert.equal(imported.length,2);
+ const raw=sample();raw.feeNames={69:'Товар ',46:'Товар'};
+ const result=projectDays([raw],imported);
+ assert.deepEqual(result.expenses.map(e=>[e.sub,e.shopAmount]),[['测试-平摊',0],['测试-超时另计',-12]]);
+ assert.equal(result.totals.unmatched,0);
+ assert.throws(()=>apply([rule(null,'Товар','其他',null,null)]),/归属方式/);
 });

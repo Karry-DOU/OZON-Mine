@@ -16,7 +16,17 @@
   & th {position:sticky;top:0;background:#eaf1fb;color:#1c426c;z-index:1}
   & tbody tr[data-current=true] {background:#fff4d8}
   & td button {padding:5px;margin:2px}
+  & .fee-raw {white-space:pre-wrap;overflow-wrap:anywhere}
+  & .lite-rule {background:#edf5ff;padding:14px;border-radius:12px}
+  & .lite-rule label {display:grid;gap:4px;min-width:0}
+  & .fee-review td:nth-child(2) {min-width:210px}
+  & .fee-review summary {cursor:pointer;color:#164da9}
   @media(max-width:768px){
+   & .fee-review :is(table,tbody,tr,td) {display:block;width:100%}
+   & .fee-review thead {display:none}
+   & .fee-review tr {padding:10px;border-bottom:1px solid #d2e0ef}
+   & .fee-review td {border:none;padding:3px 0 3px 90px;position:relative}
+   & .fee-review td::before {content:attr(data-title);position:absolute;left:0;color:#466383}
    & .lite-summary {grid-template-columns:1fr}
    & .lite-bar>* { flex:1 1 145px;min-width:0 }
    & .lite-scroll {max-height:55dvh}
