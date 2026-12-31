@@ -5,6 +5,7 @@ import {today} from '../../../lib/report-jobs';
 import {runPart} from '../../../lib/workbench-sync';
 import {live} from '../../../lib/live-ozon';
 import {isWorkspaceOwner} from '../../../lib/account-permissions-server';
+import {liteId} from '../../../lib/lite-source';
 import {ledger} from '../../../lib/sites-reports';
 export async function GET(req:Request){
  try{const user=await authorize(req);
@@ -13,7 +14,7 @@ export async function GET(req:Request){
    if(!await isWorkspaceOwner(user))return reply({error:'仅限管理员'},403);
    const {id}=await ledger();
    const mark=await published(id);
-   return reply({job:await status(),today:today(),configured:true,latest:mark?.seller||today(),published:mark?.at});
+   return reply({standalone:id===liteId,job:await status(),today:today(),configured:true,latest:mark?.seller||today(),published:mark?.at});
  }
  const task=await status();
  return reply({configured:true,pending:task?.running?new Date(task.at).toISOString():null,delayed:!!task?.running&&Date.now()-task.at>300000})}catch(e){return failure(e)}

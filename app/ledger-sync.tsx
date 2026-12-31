@@ -3,7 +3,7 @@ import {LiteLedger} from './lite-ledger';
 import {ChevronRight,RefreshCw,X} from 'lucide-react';
 import {useState,useEffect,useRef} from 'react';
 
-type Progress={today:string;latest:string;published?:string;job?:{message:string;ticket:string;running:boolean;percent:number;failed:boolean}};
+type Progress={standalone?:boolean;today:string;latest:string;published?:string;job?:{message:string;ticket:string;running:boolean;percent:number;failed:boolean}};
 const endpoint='/api/ledger-sync?ozon=1';
 
 export function LedgerSync({generatedAt}:{generatedAt?:string;reload:()=>void}){
@@ -50,7 +50,7 @@ export function LedgerSync({generatedAt}:{generatedAt?:string;reload:()=>void}){
    <div className="ledger-body">
     <header><h2 id="ledger-title">同步云端日报</h2><button aria-label="关闭" onClick={()=>dialog.current?.close()}><X size={18}/></button></header>
     <p>按授权店铺分批读取 Ozon，每批最多 31 天。请保持工作台打开，关闭后下次进入会继续。历史账本独立保留。</p>
-    {generatedAt&&<p>原账本生成于 {generatedAt}</p>}
+    {data?.standalone?<p>已启用精简母版，旧母版同步已停用。</p>:generatedAt&&<p>原账本生成于 {generatedAt}</p>}
     {data?.published&&<p>最近发布于 {new Date(data.published).toLocaleString('zh-CN')}</p>}
     {data&&!running&&<div style={{display:'grid',gap:10}}>
      <select aria-label="同步模块" value={kind} onChange={e=>select(e.target.value)}>

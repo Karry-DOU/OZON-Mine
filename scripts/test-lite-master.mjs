@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Excel from 'exceljs';
 import Zip from 'jszip';
 import {columns,plan,projectDays,validateRow} from '../lib/lite-master.ts';
-import {excelInput,readLiteBook} from '../lib/lite-files.ts';
+import {excelInput,readLiteBook,readMasterBook} from '../lib/lite-files.ts';
 import {matchShops} from '../lib/lite-shops.ts';
 import {pendingFees} from '../lib/fee-review.ts';
 import {accrualNames} from '../lib/fee-rules.ts';
@@ -26,6 +26,26 @@ const initial=plan([product('2026-11-01',8),product('2027-01-01',11),fee],[],[],
 const fix=(f,v)=>({tab:'数据修正',line:9,cells:[...f.cells.slice(0,8),v==null?'恢复':'修正',v,'人工核对']});
 const apply=(rows,records=initial,data=[sample()])=>plan(rows,records,projectDays(data,records).facts,stores,day,day,'owner',day).records;
 const [price,qty,commission,storage,ret]=projectDays([sample()],initial).facts;
+
+test('Full workbook requires both tabs and preserves corrections even with no changed rows',()=>{
+ const book=new Excel.Workbook(),p=book.addWorksheet('产品参数');
+ p.addRow(columns.产品参数);p.addRow(product(day,9).cells);
+ assert.throws(()=>readMasterBook(book),/费用映射/);
+ const f=book.addWorksheet('费用映射');f.addRow(columns.费用映射);
+ assert.throws(()=>readMasterBook(book),/没有输入/);
+ f.addRow(fee.cells);book.addWorksheet('说明').addRow(['ignore']);
+ const input=readMasterBook(book);
+ const replace=(rows,prior)=>plan(rows,prior,[],stores,day,day,'owner',day,true);
+ assert.throws(()=>replace([fee],initial),/两表/);
+ assert.throws(()=>replace([...input,fix(price,0)],initial),/两表/);
+ assert.throws(()=>replace([...input,fee],initial),/重复/);
+ const before=apply([fix(price,0)]);
+ const result=replace(input,before);
+ assert.equal(result.retired.length,2);
+ assert.equal(result.records.length,3);
+ assert.equal(projectDays([sample()],result.records).totals.sales,0);
+ assert.equal(replace(input,result.records).changes.length,0);
+});
 
 test('Date-specific CNY costs, signed fees, SKU isolation and raw amounts',()=>{
  const raw=sample(),copy=structuredClone(raw);

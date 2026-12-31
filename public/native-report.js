@@ -128,6 +128,12 @@ const Compare=(()=>{
  function cloudMode(){return cloudAvailable&&!archive}
  function chooseSource(){
    const latest=page===5?rule.cloud?.ads:[0,8].includes(page)?rule.cloud?.seller:null;
+   if(rule.standalone){
+     archive=false;
+     cloudAvailable=[0,5,8].includes(page);
+     rule.latest=latest||rule.today;rule.first=rule.cloud?.first||rule.latest;
+     return;
+   }
    cloudAvailable=!!latest;
    if(cloudMode()){
      rule.latest=latest;rule.today=rule.cloud.today;rule.first=rule.cloud.first||latest;
@@ -187,7 +193,7 @@ const Compare=(()=>{
      el('periodSegment').after(source);
      source.onclick=()=>{archive=!archive;previousHead=null;mount()}
    }
-   source.hidden=!cloudAvailable;
+   source.hidden=!cloudAvailable||!!rule.standalone;
    source.textContent=cloudMode()?'云端日报 · 切换原账本':'原账本 · 切换云端日报';
    if(cloudMode()){el('reportVersions').hidden=true;previousHead=null}
    let stockMode=el('stockMode');
@@ -271,7 +277,7 @@ const Compare=(()=>{
      editVer=data.editVer;columns=data.periods;returnIssues=data.unresolved||[];last=data.latest;paint();
      if(cloudMode()){
        const info=document.createElement('p');info.className='stockRule';
-       info.textContent='云端日报 · '+columns.map(p=>p.cloudNote).join(' / ')+(page===0?' · 订单不含取消，结算按已拆分流水。成本分摊与毛利请查原账本。':page===5?' · 按广告活动统计，不分摊到 SKU。':'');
+       info.textContent='云端日报 · '+columns.map(p=>p.cloudNote).join(' / ')+(page===0?' · 订单不含取消，结算按已拆分流水。成本和分摊请查账本同步中的分类汇总。':page===5?' · 按广告活动统计，不分摊到 SKU。':'');
        el('modules').before(info)
      }
      enterContent(el('modules'))
@@ -1946,6 +1952,14 @@ show('week');
    csrf=X.csrf;
    exclude.value=X.issue?'1':'0';
    if(next===-1){demo();return}
+   if(X.standalone&&[2,6,10,12].includes(next)){
+     page=next;
+     main.textContent=next===12?'费用规则已迁移。请在「账本同步」中打开「费用待确认」。':
+       next===6?'旧母版库存快照已归档。请在库存工作台查看 API 库存。':
+       next===10?'旧母版超时仓储报表已归档。请在「账本同步」的分类汇总中核对已同步的仓储费用，缺少明细时无法还原历史分摊。':
+       '已停用旧母版。请在「账本同步」中查看云端日报、精简母版和数据修正。';
+     return;
+   }
    if([2,7,12].includes(next)){if(page===next)return;page=next;mountManagement(next,navigate,registry,loadData,signal,upload);return}
    const {shop,...values}=choice;
    if(next!==page){main.replaceChildren();page=next}

@@ -13,7 +13,7 @@ export async function cloudView(id:string,meta:LedgerMeta,params:URLSearchParams
  if(!starts.length||starts.length>60||starts.some(s=>!/^\d{4}-\d\d-\d\d$/.test(s)||!Number.isFinite(Date.parse(s))))throw Error('请选择有效周期');
  const [shop,project,sub,product]=scope;
  const filtered=!!(project||sub||product);
- if(ads&&filtered)throw Error('云端广告日报按活动汇总，请清除商品筛选或切换原账本');
+ if(ads&&filtered)throw Error('云端广告日报按活动汇总，请清除商品筛选');
  const items=meta['/workbench-context'].items as {s:string;k:string;project:string;sub:string;name:string}[];
  const names=new Map((items||[]).filter(x=>(!project||project===x.project)&&(!sub||sub===x.sub)&&(!product||product===x.name))
    .map(x=>[x.s+'|'+x.k,x.name]));

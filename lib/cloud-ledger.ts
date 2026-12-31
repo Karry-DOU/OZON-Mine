@@ -32,7 +32,9 @@ export async function begin({kind,start,end}:RequestRange){
   }
  }
  if(!tasks.length)return reply({error:'没有已启用并配置对应 API 的店铺'},400);
- const run:Run={ticket:crypto.randomUUID(),base:(await ledger()).id,kind,start,end,tasks,index:0,total:days*tasks.length,
+ const {id:base}=await ledger();
+ if(!base)return reply({error:'请先导入并启用精简母版'},409);
+ const run:Run={ticket:crypto.randomUUID(),base,kind,start,end,tasks,index:0,total:days*tasks.length,
   running:true,failed:false,at:Date.now(),percent:0,message:'云端任务已创建'};
  return await compareState(key,run,before)?reply({job:visible(run)},202):reply({error:'请刷新同步状态'},409);
 }
