@@ -238,6 +238,13 @@ try{
   const unit=raw.facts.find(f=>f.cells[4]==='订单单价');
   assert.equal(unit.cells[6],123.4567);
   const product={tab:'产品参数',line:9,cells:['a','42','2026-01-01','toy','玩具','一级','二级',null,12,0,2,null,null,null,null]};
+  assert.ok(raw.stores.some(s=>s.id==='a'&&s.bound));
+  const namedProduct={...product,storeName:' A ',cells:[null,...product.cells.slice(1)]};
+  const byName=await json(adjustments,writeLite([namedProduct],raw.revision),headers);
+  assert.equal(byName.changes[0].after.cells[0],'a');
+  const unmatchedShop={...namedProduct,storeName:'unbound'};
+  assert.equal((await call(adjustments,writeLite([namedProduct,unmatchedShop],raw.revision),headers)).status,409);
+  assert.equal((await json(adjustments)).master.length,0);
   const change=(f,value)=>({tab:'数据修正',line:9,cells:[...f.cells.slice(0,8),value==null?'恢复':'修正',value,'测试原因']});
   const patch=[product,change(unit,0),change(raw.facts.find(f=>f.cells[4]==='广告花费'),3)];
   const preview=await json(adjustments,writeLite(patch,raw.revision),headers);

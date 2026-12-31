@@ -4,6 +4,7 @@ import Excel from 'exceljs';
 import Zip from 'jszip';
 import {columns,plan,projectDays,validateRow} from '../lib/lite-master.ts';
 import {excelInput,readLiteBook} from '../lib/lite-files.ts';
+import {matchShops} from '../lib/lite-shops.ts';
 import {pendingFees} from '../lib/fee-review.ts';
 import {accrualNames} from '../lib/fee-rules.ts';
 import {decodeAccrual} from '../lib/finance-accrual.ts';
@@ -196,4 +197,40 @@ test('Import original-only rows from Excel, keeping deferred allocation and inde
  assert.deepEqual(result.expenses.map(e=>[e.sub,e.shopAmount]),[['测试-平摊',0],['测试-超时另计',-12]]);
  assert.equal(result.totals.unmatched,0);
  assert.throws(()=>apply([rule(null,'Товар','其他',null,null)]),/归属方式/);
+});
+
+test('Match only unique bound stores, preserve IDs and isolate unresolved product rows',()=>{
+ const shops=[{id:'s1',name:'Alpha One',bound:true},{id:'s2',name:'Beta',bound:false}];
+ const source=product(day,1),row={...source,storeName:'  Ａlpha ONE ',cells:[null,...source.cells.slice(1)]};
+ const result=matchShops([row,fee],shops);
+ assert.deepEqual(result.issues,[]);
+ assert.equal(result.rows[0].cells[0],'s1');
+ assert.equal(result.rows[1],fee);
+ assert.equal(row.cells[0],null);
+ assert.deepEqual(matchShops([source],shops).rows,[source]);
+ const issues=matchShops(['Beta','Alpha One Extra','','Alpha  One'].map((storeName,i)=>({...row,storeName,line:9+i})),shops).issues;
+ assert.deepEqual(issues.map(i=>i.line),[9,10,11,12]);
+ assert.match(matchShops([row],[...shops,{id:'s3',name:'alpha one',bound:true}]).issues[0].reason,/同名/);
+ assert.match(matchShops(result.rows,[{id:'new',name:'Alpha One',bound:true}]).issues[0].reason,/不一致/);
+});
+test('Store names in new and legacy Excel plus original ID exports preserve stable product keys',()=>{
+ const shops=[{id:'a',name:'Example',bound:true}];
+ for(const layout of ['name','plain','legacy','conflict','id']){
+  const book=new Excel.Workbook(),sheet=book.addWorksheet('产品参数');
+  const headers=[...columns.产品参数],cells=[...product(day,5).cells];
+  const plain=layout==='plain',named=plain||layout==='name';
+  if(named){headers[0]='店铺名称';cells[0]='Example'}
+  if(layout==='legacy'||layout==='conflict'){
+   headers.push('单件合计 CNY','原店名');cells.push({formula:'SUM(J9:L9)'},'Example');
+   cells[0]=layout==='legacy'?null:'another';
+  }
+  sheet.getRow(plain?1:8).values=plain?headers:[null,...headers];
+  sheet.getRow(plain?2:9).values=plain?cells:[null,...cells];
+  const parsed=readLiteBook(book,'产品参数');
+  const result=matchShops(parsed,shops);
+  if(layout==='conflict'){assert.equal(result.issues.length,1);continue}
+  assert.deepEqual(result.issues,[]);
+  assert.deepEqual(validateRow(result.rows[0],stores),product(day,5).cells);
+  if(named){sheet.getRow(plain?2:9).getCell(plain?1:2).value={formula:'1+1'};assert.throws(()=>readLiteBook(book,'产品参数'),/公式/)}
+ }
 });

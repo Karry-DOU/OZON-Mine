@@ -1,6 +1,7 @@
 'use client';
 import {useRef,useState} from 'react';
 import {columns,fields,type Change,type Fact,type Preview,type SheetRow,type Tab,type WindowData} from '../lib/lite-master';
+import {matchShops,type ShopIssue} from '../lib/lite-shops';
 import {importLite,exportLite} from '../lib/lite-files';
 import {FeeReview} from './fee-review';
 import './lite-ledger.css';
@@ -15,6 +16,17 @@ async function request<T>(path:string,body?:object):Promise<T>{
  const data=await r.json() as T&{error?:string};
  if(!r.ok)throw Error(data.error||'读取失败，请刷新');
  return data;
+}
+function ShopPreview({rows}:{rows:SheetRow[]}){
+ const counts=new Map<string,number>();
+ for(const r of rows)if(r.storeName){
+  const label=r.storeName+' → '+r.cells[0];
+  counts.set(label,(counts.get(label)??0)+1);
+ }
+ if(!counts.size)return null;
+ return <section><h3>店铺名称与 ID</h3>
+  <div className="lite-summary">{[...counts].map(([label,n])=><span key={label}>{label} · {n} 行</span>)}</div>
+ </section>;
 }
 function Summary({totals:t}:{totals:WindowData['totals']}){
  return <div className="lite-summary">
@@ -62,6 +74,7 @@ export function LiteLedger({start,end}:{start:string;end:string}){
  const [tab,choose]=useState<Tab>('产品参数'),[mode,view]=useState('明细');
  const [field,setField]=useState('订单单价'),[query,search]=useState(''),[store,scope]=useState(''),[status,filter]=useState('');
  const [page,turn]=useState(0),[draft,edit]=useState<Draft>({value:'',reason:'',reset:false});
+ const [issues,setIssues]=useState<ShopIssue[]>([]);
  const [single,select]=useState<string>();
  const matches=(data?.facts??[]).filter(r=>(!store||r.cells[0]===store)&&(!field||field===r.cells[4])&&
   (!query.trim()||[r.cells[2],r.cells[3],r.label,r.cells[5],r.originalName].some(t=>String(t??'').includes(query.trim())))&&
@@ -74,7 +87,7 @@ export function LiteLedger({start,end}:{start:string;end:string}){
   try{await work()}catch(e){note(e instanceof Error?e.message:'操作未完成，请重新读取核对')}finally{lock(false)}
  }
  async function reload(s:string,e:string){
-  setData(undefined);setReview(undefined);clear();
+  setData(undefined);setReview(undefined);setIssues([]);clear();
   setData(await request<WindowData>(endpoint(s,e)));
  }
  function begin(){
@@ -95,6 +108,17 @@ export function LiteLedger({start,end}:{start:string;end:string}){
    note('已保存 '+result.count+' 项。重新打开云端报表即可查看最新结果。');
   }
  }
+ async function upload(file:File){
+  if(!data)return;
+  setIssues([]);
+  const match=matchShops(await importLite(file,tab),data.stores);
+  if(match.issues.length){
+   setIssues(match.issues);
+   note('有 '+match.issues.length+' 行店铺待确认，本批未提交。请核对下表后重新选择文件。');
+   return;
+  }
+  await send(match.rows);
+ }
  function preview(){
   if(!draft.reason.trim())throw Error('请填写本次操作原因');
   if(!draft.reset&&!draft.value.trim())throw Error('请填写修正值，零值请填 0');
@@ -114,6 +138,7 @@ export function LiteLedger({start,end}:{start:string;end:string}){
      <h3>确认 {review.changes.length} 项调整</h3>
      <p>当前查询期间的合计变化。母版规则按生效日期应用至全部相关期间，同一标识和日期会替换整行。</p>
      <b>保存前</b><Summary totals={review.before}/><b>保存后</b><Summary totals={review.after}/>
+     <ShopPreview rows={review.rows}/>
      <Changes items={review.changes}/>
      <div className="lite-bar"><button onClick={()=>setReview(undefined)}>返回修改</button>
       <button className="ledger-action" onClick={()=>run(()=>send(review.rows,review.digest))}>确认保存 {review.changes.length} 项</button></div>
@@ -127,12 +152,16 @@ export function LiteLedger({start,end}:{start:string;end:string}){
      {data&&!stale&&<>
       <div className="lite-bar">{['明细','费用待确认','分类汇总','母版与导入','修改历史'].map(t=><button key={t} aria-pressed={mode===t} onClick={()=>{view(t);clear();note('')}}>{t}{t==='费用待确认'?'（'+data.totals.unmatched+'）':''}</button>)}</div>
       {mode==='费用待确认'?<FeeReview data={data} run={run} send={send}/>:mode==='分类汇总'?<Breakdown data={data}/>:mode==='母版与导入'?<>
-       <p>按店铺ID和 SKU 维护档案，每个生效日填写完整一行。每次只导入选中的工作表，不删除未列出的行。费用优先按代码匹配，找不到时按俄文原名逐字匹配。代码可留空，原名需保留大小写、空格和标点。</p>
-       <div className="lite-bar"><select aria-label="选择导入表" value={tab} onChange={e=>choose(e.target.value as Tab)}>{Object.keys(columns).map(t=><option key={t}>{t}</option>)}</select>
-        <label>选择文件预览 <input type="file" accept=".xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(async()=>send(await importLite(file,tab)))}}/></label>
+       <p>产品按店铺名称自动匹配已绑定的店铺 ID，预览时可核对。仍可导入原有 ID 版。每次只导入选中的工作表，不删除未列出的行。费用优先按代码匹配，找不到时按俄文原名逐字匹配。代码可留空，原名需保留大小写、空格和标点。</p>
+       <div className="lite-bar"><select aria-label="选择导入表" value={tab} onChange={e=>{choose(e.target.value as Tab);setIssues([]);note('')}}>{Object.keys(columns).map(t=><option key={t}>{t}</option>)}</select>
+        <label>选择文件预览 <input type="file" accept=".xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(()=>upload(file))}}/></label>
         <button onClick={()=>run(()=>exportLite(data.master))}>导出当前母版</button>
        </div>
-       <p>店铺ID 对照　{data.stores.map(s=>s.name+'（'+s.id+'）').join('，')}</p>
+       {tab==='产品参数'&&<p>已绑定店铺　{data.stores.filter(s=>s.bound).map(s=>s.name+'（'+s.id+'）').join('，')||'暂无'}</p>}
+       {!!issues.length&&<section><h3>店铺待确认 · {issues.length} 行</h3>
+        <div className="lite-scroll"><table><thead><tr><th>原表行</th><th>店铺名称</th><th>SKU</th><th>原因</th></tr></thead>
+        <tbody>{issues.map(i=><tr key={i.line}><td>{i.line}</td><td>{i.name||'—'}</td><td>{i.sku}</td><td>{i.reason}</td></tr>)}</tbody></table></div>
+       </section>}
        {tab==='费用映射'&&<p>“平摊”和“超时另计”若归属留空，仅分类并保留原流水归属，暂不分摊或另加费用。历史日报没有原名时需重新同步。</p>}
        {tab==='数据修正'?<p>在「明细」筛选并导出，仅填写操作、修正值和原因。恢复时请将修正值留空。修正日期须在读取范围内。</p>:<>
         <b>{tab}　{data.master.filter(r=>r.tab===tab).length} 条</b>

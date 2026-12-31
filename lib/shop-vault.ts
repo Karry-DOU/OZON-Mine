@@ -1,3 +1,4 @@
+import {storeNameKey as normalize} from './lite-shops';
 import {env} from 'cloudflare:workers';
 import {ledger} from './sites-reports';
 import {authorize,compareState,readState,reply,stateRange,type Store} from './server';
@@ -7,7 +8,6 @@ const prefix='shop-vault:v1:';
 const secrets=()=>env as unknown as {STORE_KEY_V1?:string;STORE_KEY_V2?:string};
 type SecretBox={version?:2;iv:string;ciphertext:string};
 export type RecordRow={name:string;deleted?:boolean;seller?:SecretBox;performance?:SecretBox};
-const normalize=(name:string)=>name.normalize('NFKC').trim().toLowerCase();
 export const shopName=(name:string)=>normalize(name)==='hydrolab'?'Hydrolab':name;
 const rowKey=(name:string)=>prefix+encodeURIComponent(normalize(name));
 const base64=(b:Uint8Array)=>btoa(String.fromCharCode(...b));
