@@ -7,7 +7,7 @@ import {FeeReview} from './fee-review';
 import {PeriodBreakdown} from './period-breakdown';
 import './lite-ledger.css';
 
-type Review=Preview&{rows:SheetRow[]};
+type Review=Preview&{rows:SheetRow[];replace:boolean};
 type Draft={value:string;reason:string;reset:boolean};
 const pageSize=40;
 const show=(v:unknown)=>v==null?'—':typeof v==='number'?v.toLocaleString('zh-CN',{maximumFractionDigits:8}):String(v);
@@ -96,30 +96,30 @@ export function LiteLedger({start,end}:{start:string;end:string}){
   setFrom(start);setTo(end);view('明细');panel.current?.showModal();
   void run(()=>reload(start,end));
  }
- async function send(rows:SheetRow[],digest?:string){
+ async function send(rows:SheetRow[],digest?:string,replace=false){
   if(!data)return;
-  const options={rows,revision:data.revision,digest,action:digest?'apply':'preview'};
+  const options={rows,replace,revision:data.revision,digest,action:digest?'apply':'preview'};
   const path=endpoint(data.start,data.end);
   if(!digest){
-   const p=await request<Preview>(path,options);setReview({...p,rows});
+   const p=await request<Preview>(path,options);setReview({...p,rows,replace});
   }else{
    setReview(undefined);
    const result=await request<{count:number}>(path,options);
    window.dispatchEvent(new Event('ledger:changed'));
    await reload(data.start,data.end);
-   note('已保存 '+result.count+' 项。重新打开云端报表即可查看最新结果。');
+   note(replace?'已启用精简母版，回读核对 '+rows.length+' 行一致。旧母版已停用。':'已保存 '+result.count+' 项。重新打开云端报表即可查看最新结果。');
   }
  }
- async function upload(file:File){
+ async function upload(file:File,replace=false){
   if(!data)return;
   setIssues([]);
-  const match=matchShops(await importLite(file,tab),data.stores);
+  const match=matchShops(await importLite(file,replace?'整本母版':tab),data.stores);
   if(match.issues.length){
    setIssues(match.issues);
    note('有 '+match.issues.length+' 行店铺待确认，本批未提交。请核对下表后重新选择文件。');
    return;
   }
-  await send(match.rows);
+  await send(match.rows,undefined,replace);
  }
  function preview(){
   if(!draft.reason.trim())throw Error('请填写本次操作原因');
@@ -137,13 +137,19 @@ export function LiteLedger({start,end}:{start:string;end:string}){
     <div role="status" data-warning={!!message}>{busy?'正在核对数据…':message}</div>
     <fieldset disabled={busy}>
     {review?<section>
-     <h3>确认 {review.changes.length} 项调整</h3>
+     <h3>{review.replace?'整本切换至精简母版':'确认调整'} · {review.changes.length} 项变更</h3>
+      {review.replace&&<>
+       <p>产品参数 {review.rows.filter(r=>r.tab==='产品参数').length} 行，费用映射 {review.rows.filter(r=>r.tab==='费用映射').length} 行。确认后停用旧母版及旧报表入口，保留历史归档、API 流水和数据修正。未列入本次工作簿的参数和规则将移出当前母版。</p>
+       {!!review.retired?.length&&<details><summary>将移出 {review.retired.length} 行，点击核对</summary>
+        <ul>{review.retired.map(({tab,cells:c},i)=><li key={i}>{tab}　{(tab==='产品参数'?c.slice(0,3):[c[0]||c[6],c[5]]).join(' · ')}</li>)}</ul>
+       </details>}
+      </>}
      <p>当前查询期间的合计变化。母版规则按生效日期应用至全部相关期间，同一标识和日期会替换整行。</p>
      <b>保存前</b><Summary totals={review.before}/><b>保存后</b><Summary totals={review.after}/>
      <ShopPreview rows={review.rows}/>
      <Changes items={review.changes}/>
      <div className="lite-bar"><button onClick={()=>setReview(undefined)}>返回修改</button>
-      <button className="ledger-action" onClick={()=>run(()=>send(review.rows,review.digest))}>确认保存 {review.changes.length} 项</button></div>
+      <button className="ledger-action" onClick={()=>run(()=>send(review.rows,review.digest,review.replace))}>{review.replace?'确认整本替换并停用旧母版':'确认保存 '+review.changes.length+' 项'}</button></div>
     </section>:<>
      <div className="lite-bar">
       <label>开始 <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>
@@ -154,7 +160,11 @@ export function LiteLedger({start,end}:{start:string;end:string}){
      {data&&!stale&&<>
       <div className="lite-bar">{['明细','费用待确认','分类汇总','母版与导入','修改历史'].map(t=><button key={t} aria-pressed={mode===t} onClick={()=>{view(t);clear();note('')}}>{t}{t==='费用待确认'?'（'+data.totals.unmatched+'）':''}</button>)}</div>
       {mode==='费用待确认'?<FeeReview data={data} run={run} send={send}/>:mode==='分类汇总'?<Breakdown data={data}/>:mode==='母版与导入'?<>
-       <p>产品按店铺名称自动匹配已绑定的店铺 ID，预览时可核对。仍可导入原有 ID 版。每次只导入选中的工作表，不删除未列出的行。费用优先按代码匹配，找不到时按俄文原名逐字匹配。代码可留空，原名需保留大小写、空格和标点。</p>
+       <h3>{data.standalone?'精简母版已启用 · 旧母版已停用':'整本切换至精简母版'}</h3>
+       <p>同时读取产品参数和费用映射。按名称匹配已绑定店铺，费用先匹配代码，再精确匹配俄文原名。预览后确认才会替换。</p>
+       <div className="lite-bar"><label>整本导入预览 <input type="file" accept=".xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(()=>upload(file,true))}}/></label></div>
+       <h3>单表更新</h3>
+       <p>只更新所选工作表中的记录，保留未列出的行。俄文原名请保留大小写、空格和标点。</p>
        <div className="lite-bar"><select aria-label="选择导入表" value={tab} onChange={e=>{choose(e.target.value as Tab);setIssues([]);note('')}}>{Object.keys(columns).map(t=><option key={t}>{t}</option>)}</select>
         <label>选择文件预览 <input type="file" accept=".xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(()=>upload(file))}}/></label>
         <button onClick={()=>run(()=>exportLite(data.master))}>导出当前母版</button>
@@ -164,7 +174,7 @@ export function LiteLedger({start,end}:{start:string;end:string}){
         <div className="lite-scroll"><table><thead><tr><th>原表行</th><th>店铺名称</th><th>SKU</th><th>原因</th></tr></thead>
         <tbody>{issues.map(i=><tr key={i.line}><td>{i.line}</td><td>{i.name||'—'}</td><td>{i.sku}</td><td>{i.reason}</td></tr>)}</tbody></table></div>
        </section>}
-       {tab==='费用映射'&&<p>新版按归属方式核算。费用代码优先，其次逐字匹配俄文原名。旧版空白归属只保留流水。可在「分类汇总」查看分摊及原表复算。</p>}
+       {tab==='费用映射'&&<p>新版按归属方式核算。费用代码优先，其次逐字匹配俄文原名。旧版空白归属只保留流水。可在「分类汇总」查看分摊结果。</p>}
        {tab==='数据修正'?<p>在「明细」筛选并导出，仅填写操作、修正值和原因。恢复时请将修正值留空。修正日期须在读取范围内。</p>:<>
         <b>{tab}　{data.master.filter(r=>r.tab===tab).length} 条</b>
         <div className="lite-scroll"><table><thead><tr>{columns[tab].map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>

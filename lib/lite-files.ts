@@ -64,11 +64,14 @@ export async function excelInput(bytes:ArrayBuffer){
  return zip.generateAsync({type:'arraybuffer'});
 }
 
-export async function importLite(file:File,tab:Tab){
+export function readMasterBook(book:Workbook){
+ return [...readLiteBook(book,'产品参数'),...readLiteBook(book,'费用映射')];
+}
+export async function importLite(file:File,tab:Tab|'整本母版'){
  if(!/\.xlsx$/i.test(file.name)||file.size>8*1024*1024)throw Error('请选择不超过 8 MB 的 xlsx 文件');
  const {workbook}=await import('./workbook');
  const book=await workbook();await book.xlsx.load(await excelInput(await file.arrayBuffer()));
- return readLiteBook(book,tab);
+ return tab==='整本母版'?readMasterBook(book):readLiteBook(book,tab);
 }
 export async function exportLite(records:RecordRow[],facts?:Fact[]){
  const {workbook,addSheet,downloadBook}=await import('./workbook');

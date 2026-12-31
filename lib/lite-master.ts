@@ -14,11 +14,11 @@ export type Fact={
  key:string;cells:Line;state:string;label:string;by:string;at:string;locked:boolean;category?:string;via?:FeeMatch;originalName?:string;
 };
 export type WindowData={
- start:string;end:string;revision:string;stores:{id:string;name:string;bound?:boolean}[];
+ standalone?:boolean;start:string;end:string;revision:string;stores:{id:string;name:string;bound?:boolean}[];
  master:RecordRow[];facts:Fact[];history:Change[];totals:Totals;coverage:string;
  products:ProductSummary[];expenses:FeeSummary[];
 };
-export type Preview={changes:Change[];before:Totals;after:Totals;revision:string;digest:string};
+export type Preview={retired?:RecordRow[];changes:Change[];before:Totals;after:Totals;revision:string;digest:string};
 export const validDay=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 export const money=(v:number)=>Math.round(v*100)/100;
 const keyOf=(...values:Line)=>JSON.stringify(values);
@@ -196,8 +196,10 @@ export function projectDays(raw:CloudDay[],records:RecordRow[]){
  return {days,facts,totals,products:[...products.values()],expenses:[...expenses.values()]};
 }
 
-export function plan(rows:SheetRow[],current:RecordRow[],facts:Fact[],stores:Set<string>,start:string,end:string,by:string,at:string){
+export function plan(rows:SheetRow[],current:RecordRow[],facts:Fact[],stores:Set<string>,start:string,end:string,by:string,at:string,replace=false){
  if(!Array.isArray(rows)||!rows.length||rows.length>2000)throw Error('每批请提交 1 至 2000 行');
+ if(replace&&(!rows.some(r=>r.tab==='产品参数')||!rows.some(r=>r.tab==='费用映射')||rows.some(r=>r.tab==='数据修正')))
+  throw Error('整本切换只接受产品参数和费用映射，两表都须有数据');
  const live=new Map(facts.map(f=>[f.key,f])),seen=new Set<string>();
  const map=new Map(current.map(r=>[rowKey(r.tab,r.cells),r]));
  const changes:Change[]=[];
@@ -218,6 +220,11 @@ export function plan(rows:SheetRow[],current:RecordRow[],facts:Fact[],stores:Set
   const after={tab,cells:c,by,at};map.set(key,after);
   changes.push({key,before,after});
  }
- if(!changes.length)throw Error('没有需要保存的变化');
- return {records:[...map.values()],changes};
+ if(!replace&&!changes.length)throw Error('没有需要保存的变化');
+ const retired:RecordRow[]=[];
+ if(replace)for(const [key,row] of map){
+  if(row.tab==='数据修正'||seen.has(key))continue;
+  retired.push(row);map.delete(key);
+ }
+ return {records:[...map.values()],changes,retired};
 }

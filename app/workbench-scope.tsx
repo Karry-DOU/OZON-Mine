@@ -33,7 +33,8 @@ export function useWorkbench(enabled:boolean,stores:StoreStatus[]){
    const check=()=>{if(!document.hidden)reload()};
    const timer=setInterval(check,120000);
    document.addEventListener('visibilitychange',check);
-   return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check)};
+   window.addEventListener('ledger:changed',reload);
+   return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check);window.removeEventListener('ledger:changed',reload)};
  },[enabled,reload]);
  async function logout(){
    const r=await fetch('/auth/logout',{method:'POST'});
