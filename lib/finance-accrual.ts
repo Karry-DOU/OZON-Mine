@@ -41,21 +41,21 @@ export function decodeAccrual(a:Accrual,day:string):Entry{
   if(!/^[A-Z]{3}$/.test(currency)||!a.accrual_id||typeof a.accrual_id==='number'&&!Number.isSafeInteger(a.accrual_id))
     throw new Error('Ozon 未提供可靠的流水编号或币种');
   const total=cents(a.total_amount.amount),charges:Charge[]=[];
-  function add(name:string,value:Money|undefined,sku:unknown){
+  function add(name:string,value:Money|undefined,sku:unknown,code?:string){
     if(!value)return;
     if(value.currency!==currency)throw new Error('费用与计费币种不一致');
     const amount=cents(value.amount);
-    if(amount)charges.push({name,amount,sku:String(sku??'')});
+    if(amount)charges.push({name,amount,...(code?{code}:{}),sku:String(sku??'')});
   }
   function fee(f:Fee,sku?:unknown){
-    add(labels[f.type_id]||('Ozon 费用 #'+(f.type_id??'未知')),f.accrued,sku);
+    add(labels[f.type_id]||('Ozon 费用 #'+(f.type_id??'未知')),f.accrued,sku,String(f.type_id??''));
   }
   for(const product of a.posting?.products??[]){
     const c=product.commission;
     if(c){
       const sale=c.sale_amount??c.seller_price;
       add(Number(sale?.amount)<0?'销售冲回':'销售入账',sale,product.sku);
-      add('销售佣金',c.commission??c.sale_commission,product.sku);
+      add('销售佣金',c.commission??c.sale_commission,product.sku,'69');
     }
     for(const f of product.delivery?.services??[])fee(f,product.sku);
   }

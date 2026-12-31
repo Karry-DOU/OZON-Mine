@@ -1,4 +1,5 @@
 'use client';
+import {LiteLedger} from './lite-ledger';
 import {ChevronRight,RefreshCw,X} from 'lucide-react';
 import {useState,useEffect,useRef} from 'react';
 
@@ -61,6 +62,7 @@ export function LedgerSync({generatedAt}:{generatedAt?:string;reload:()=>void}){
     <p role="status" data-warning={!!error||data?.job?.failed}>{error||data?.job?.message||(data?'准备就绪':'正在读取进度…')}</p>
     {running&&<progress max={100} value={data.job?.percent}/>}
     <button className="ledger-action" disabled={!data||busy} onClick={()=>submit(!!running)}>{running?'停止同步':'开始同步'}</button>
+    {data&&!running&&<LiteLedger start={start} end={end}/>}
    </div>
   </dialog>
  </>;

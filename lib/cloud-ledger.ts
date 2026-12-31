@@ -41,9 +41,14 @@ const stage=(run:Run)=>'cloud-stage:'+run.ticket+':';
 export const prefix=(base:string)=>'cloud-day:'+base+':';
 export const stamp=(base:string)=>'cloud-published:'+base;
 type Published={at:string;first?:string;seller?:string;ads?:string};
-export const published=(id:string)=>readState<Published>(stamp(id));
+// Pin the first live namespace, including #26 partitions. Later workbook
+// replacements can change the legacy pointer without hiding the API history.
+export const anchor='cloud-anchor:v2';
+export async function cloudBase(id:string){return (await readState<string>(anchor))??id}
+export async function published(id:string){return readState<Published>(stamp(await cloudBase(id)))}
 async function publish(run:Run,next:Run){
- const from=stage(run),to=prefix(run.base),now=new Date().toISOString();
+ const base=await cloudBase(run.base);
+ const from=stage(run),to=prefix(base),now=new Date().toISOString();
  const mark:Published={...await published(run.base),at:now};
  if(!mark.first||mark.first>run.start)mark.first=run.start;
  for(const t of run.tasks)if((mark[t.kind]||'')<run.end)mark[t.kind]=run.end;
@@ -54,8 +59,9 @@ async function publish(run:Run,next:Run){
  const result=await db().batch([
   db().prepare('INSERT OR REPLACE INTO monitor_state SELECT ? || substr(key,?),value,? FROM monitor_state WHERE key>=? AND key<? AND '+check)
    .bind(to,from.length+1,now,from,from+'~',...args),
-  db().prepare('INSERT OR REPLACE INTO monitor_state SELECT ?,?,? WHERE '+check).bind(stamp(run.base),JSON.stringify(mark),now,...args),
+  db().prepare('INSERT OR REPLACE INTO monitor_state SELECT ?,?,? WHERE '+check).bind(stamp(base),JSON.stringify(mark),now,...args),
   db().prepare('UPDATE monitor_state SET value=?,updated_at=? WHERE key=? AND '+check).bind(JSON.stringify(next),now,key,...args),
+  db().prepare('INSERT OR IGNORE INTO monitor_state SELECT ?,?,? WHERE '+guard).bind(anchor,JSON.stringify(base),now,key,JSON.stringify(next)),
   db().prepare('DELETE FROM monitor_state WHERE key>=? AND key<? AND '+guard).bind(from,from+'~',key,JSON.stringify(next))
  ]);
  if(!result[2].meta.changes)throw Error('账本版本变化或分片缺失');

@@ -78,6 +78,11 @@ export async function ingest(req:Request){
    const meta=await read<LedgerMeta>(id,'meta');
    const week=await read(id,meta.versions[0]+'/week/0');
    if(week.reportVersion!==meta['/workbench-context'].ver||!week.periods.length)return deny();
+   if(previous){
+    const {anchor,stamp}=await import('./cloud-ledger');
+    await db().prepare('INSERT OR IGNORE INTO monitor_state SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM monitor_state WHERE key=? AND value=?) AND EXISTS (SELECT 1 FROM monitor_state WHERE key=?)')
+     .bind(anchor,JSON.stringify(previous),now,head,previous,stamp(previous)).run();
+   }
    const changed=previous===null?
     await db().prepare('INSERT OR IGNORE INTO monitor_state(key,value,updated_at) VALUES(?,?,?)').bind(head,id,now).run():
     await db().prepare('UPDATE monitor_state SET value=?,updated_at=? WHERE key=? AND value=?').bind(id,now,head,previous).run();
