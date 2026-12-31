@@ -27,3 +27,31 @@ test('runner resumes after a wait and surfaces failed batches without logging th
  assert.equal(waits,1);
  assert.equal(steps.length,0);
 });
+
+test('private Sites uses separate dispatch and app credentials, with a read-only probe',async()=>{
+ const options={...config,SITES_URL:'https://demo.chatgpt.site',SITES_API_TOKEN:'gateway',LEDGER_CLOCK_STATUS_ONLY:'true'};
+ let calls=0;
+ const send=async(url,request)=>{
+  calls++;
+  assert.equal(request.headers['OAI-Sites-Authorization'],'Bearer gateway');
+  assert.equal(request.headers.authorization,'Bearer offline');
+  assert.equal(request.redirect,'manual');
+  assert.equal(JSON.parse(request.body).action,'status');
+  return Response.json({running:true,autoEnabled:false});
+ };
+ assert.match(await runClock(options,send),/已暂停/);
+ await assert.rejects(runClock({...options,SITES_URL:'https://demo.chatgpt.site.example.org'},send));
+ assert.equal(calls,1);
+});
+test('both credentials travel on ensure and tick, and redirects are refused',async()=>{
+ const opts={...config,SITES_URL:'https://demo.chatgpt.site',SITES_API_TOKEN:'gateway'};
+ const actions=[];
+ await runClock(opts,async(url,r)=>{
+  actions.push(JSON.parse(r.body).action);
+  assert.equal(r.headers['OAI-Sites-Authorization'],'Bearer gateway');
+  assert.equal(r.headers.authorization,'Bearer offline');
+  return Response.json({running:actions.length===1});
+ });
+ assert.deepEqual(actions,['ensure','tick']);
+ await assert.rejects(runClock(opts,async()=>Response.redirect('https://example.org/')));
+});

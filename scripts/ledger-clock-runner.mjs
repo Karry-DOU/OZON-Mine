@@ -1,20 +1,24 @@
 import {setTimeout as sleep} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 
-export async function runClock({SITES_URL,LEDGER_CLOCK_TOKEN},send=fetch,now=Date.now,pause=sleep){
+export async function runClock({SITES_URL,LEDGER_CLOCK_TOKEN,SITES_API_TOKEN,LEDGER_CLOCK_STATUS_ONLY},send=fetch,now=Date.now,pause=sleep){
  if(!SITES_URL||!LEDGER_CLOCK_TOKEN)return '未配置后台同步，跳过';
  const url=new URL(SITES_URL);
  if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.pathname!=='/')
   throw Error('需要 HTTPS 站点根地址');
+ if(SITES_API_TOKEN&&(!url.hostname.endsWith('.chatgpt.site')||url.port))
+  throw Error('私有站点令牌只能用于 Sites 官方地址');
+ const headers={'content-type':'application/json',authorization:'Bearer '+LEDGER_CLOCK_TOKEN};
+ if(SITES_API_TOKEN)headers['OAI-Sites-Authorization']='Bearer '+SITES_API_TOKEN;
  const endpoint=new URL('/api/ledger-clock',url);
  const deadline=now()+600000;
  const wait=()=>pause(Math.max(0,Math.min(4000,deadline-now())));
- let action='ensure',retries=0;
+ let action=LEDGER_CLOCK_STATUS_ONLY==='true'?'status':'ensure',retries=0;
  while(now()<deadline){
   let data;
   try{
    const res=await send(endpoint,{method:'POST',redirect:'manual',
-    headers:{'content-type':'application/json',authorization:'Bearer '+LEDGER_CLOCK_TOKEN},
+    headers,
     signal:AbortSignal.timeout(Math.max(1,Math.min(95000,deadline-now()))),
     body:JSON.stringify({action})});
    if(!res.ok&&res.status!==408&&res.status!==429&&res.status<500)
@@ -29,6 +33,10 @@ export async function runClock({SITES_URL,LEDGER_CLOCK_TOKEN},send=fetch,now=Dat
    continue;
   }
   retries=0;
+  if(action==='status'){
+   if(typeof data.autoEnabled!=='boolean')throw Error('状态响应无效');
+   return data.autoEnabled?'鉴权成功，自动同步开关已开启':'鉴权成功，自动同步已暂停';
+  }
   if(!data.running){
    if(data.job?.failed)throw Error('任务未发布');
    return data.skipped==='disabled'?'自动同步已暂停':'同步结束';
