@@ -28,6 +28,13 @@ async function save(id:string,changes:{key:string;previous:string|null;value:str
   return result.meta.changes===changes.length;
 }
 
+// Use the same manual overrides as the daily rate editor, without loading unrelated history.
+export async function periodRates(base:Record<string,number>|undefined,first:string,last:string){
+  const rates={...base};
+  for(const row of await stateRange<DailyRate>(prefix,first,last+'~'))rates[row.day]=row.rate;
+  return rates;
+}
+
 export async function dailyFx(req:Request){
   try{
     const user=await authorize(req);

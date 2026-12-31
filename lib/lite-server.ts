@@ -5,7 +5,7 @@ import {anchor,cloudBase,prefix,stamp} from './cloud-ledger';
 import {readState,reply,getStores,pageStates} from './server';
 import {ledger} from './sites-reports';
 import type {CloudDay} from './cloud-source';
-import {plan,rowKey,projectDays,validDay,type Change,type RecordRow,type SheetRow,type WindowData} from './lite-master';
+import {plan,rowKey,productIndex,projectDays,validDay,type Change,type RecordRow,type SheetRow,type WindowData} from './lite-master';
 
 const db=()=>env.DB!;
 const root='lite:v1:',version=root+'rev',history=root+'history:',rows=root+'row:';
@@ -41,11 +41,12 @@ export async function reportSource(id:string,first:string,last:string){
  const master=records.filter(r=>r.tab!=='数据修正');
  const edits=records.filter(r=>r.tab==='数据修正'&&r.cells[8]==='修正');
  return {
+  product:productIndex(master),
   async project(start:string,end:string){
    const raw=await readRange(base,start,end);
    const overrides=edits.filter(r=>String(r.cells[1])>=start&&String(r.cells[1])<=end);
    const result=projectDays(raw,[...master,...overrides]);
-   return {days:result.days,facts:result.facts.filter(r=>r.state!=='原始')};
+   return {days:result.days,financeSources:result.financeSources,facts:result.facts.filter(r=>r.state!=='原始')};
   },
   async verify(){if(before!==await token())throw Error(changed)}
  };

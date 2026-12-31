@@ -2,6 +2,8 @@ import type {LedgerMeta} from './sites-reports';
 import {reportSource} from './lite-server';
 import type {CloudDay,Line,ReturnReview} from './cloud-source';
 import {addMetrics} from './ads-model';
+import {periodRates} from './daily-fx';
+import {cloudSettlement} from './cloud-settlement';
 
 const shift=(day:string,n:number)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10);
 function bounds(start:string,monthly:boolean){
@@ -17,7 +19,9 @@ export async function cloudView(id:string,meta:LedgerMeta,params:URLSearchParams
  const items=meta['/workbench-context'].items as {s:string;k:string;project:string;sub:string;name:string}[];
  const names=new Map((items||[]).filter(x=>(!project||project===x.project)&&(!sub||sub===x.sub)&&(!product||product===x.name))
    .map(x=>[x.s+'|'+x.k,x.name]));
- const source=await reportSource(id,starts[0],bounds(starts[starts.length-1],monthly));
+ const last=bounds(starts[starts.length-1],monthly);
+ const source=await reportSource(id,starts[0],last);
+ const rates=!ads&&params.get('page')!=='8'?await periodRates(meta['/fx']?.rates,starts[0],last):null;
  const periods=[];
  for(const start of starts){
   const end=bounds(start,monthly);
@@ -69,17 +73,19 @@ export async function cloudView(id:string,meta:LedgerMeta,params:URLSearchParams
   const until=days.at(-1)?.day??null;
   const ad={...metrics,a:days.length&&ads?metrics.spend:null,adSales:metrics.revenue,ctrViews:traffic.views,ctrClicks:traffic.clicks,
     ctr:traffic.views&&traffic.clicks!==null?traffic.clicks/traffic.views:null,coverage:{rows:campaigns.length,pairs:pairs.length},until:ads?until:null};
-  const charges=finance.filter(r=>['销售入账','销售冲回'].includes(String(r[5])));
-  const covered=new Set(days.map(d=>d.day)).size;
+  const dates=new Set(days.map(d=>d.day)),covered=dates.size;
+  const settlement=rates?cloudSettlement({finance,orders:orderLines,sources:report.financeSources,product:source.product,dates,rates}):null;
+  const salesRows=settlement?[]:finance.filter(row=>row[5]==='销售入账'||row[5]==='销售冲回');
+  const {notes,...summary}=settlement??{rev:salesRows.length?sum(salesRows,7):null,profit:null,margin:null,problems:[],skuRows:[],expenseRows:[],notes:[]};
   const uneven=[...coverage.values()].some(n=>n!==covered);
   const gaps=covered&&Date.parse(until!)-Date.parse(days[0].day)!==(covered-1)*86400000;
   periods.push({start,end,until,coverage:until,ad,adLines,campaignRows,orderLines,finance,returns,returnReviews,mix,
    orders:has?new Set(orderLines.map(r=>r[1]+'|'+r[4])).size:null,units,sales:has?sum(orderLines,8):null,
-   rev:has&&charges.length&&!finance.some(r=>r[5]==='未拆分流水 · 待核实')?sum(charges,7):null,
-   profit:null,margin:null,problems:[],skuRows:[],expenseRows:[],customer,refused,returned,
+   ...summary,customer,refused,returned,
    unknown:returned===null?null:returned-Number(customer)-Number(refused),
    returnRate:units?Number(returned)/units:null,customerRate:units?Number(customer)/units:null,
    cloudNote:covered?days[0].day+' 至 '+until+' · 已同步 '+covered+' 天 · '+coverage.size+' 家店铺'+(uneven?' · 店铺覆盖不一致':'')+(gaps?' · 日期不连续':'')+note+
+     (notes.length?' · '+notes.join(' · '):'')+
      (returnReviews.length?' · '+returnReviews.length+' 条退货记录待核实，未计入统计':''):'该周期暂无云端数据'});
  }
  await source.verify();
