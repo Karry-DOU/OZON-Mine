@@ -76,6 +76,29 @@ test('by-day expenses use realized amounts, service detail or its subtotal exact
    commission:{seller_price:money(10),sale_commission:money(-1)}}]}}),
    [['销售入账',1000,'42',null],['销售佣金',-100,'42',null]]);
 });
+test('explicit partner amounts reconcile once, including reversals, without using bonus points or a subset',()=>{
+ const posting=(total,products)=>decodeAccrual({accrual_id:'partner',total_amount:money(total),posting:{products}},day);
+ const sale={sku:42,quantity:1,commission:{sale_amount:money('90'),commission:money('-10'),coinvestment:money('3.15'),bonus:money('2')}};
+ const refund={sku:43,quantity:1,commission:{sale_amount:money('-20'),commission:money('2'),coinvestment:money('-0.75')}};
+ const products=[sale,refund];
+ const entry=posting('64.40',products);
+ assert.equal(entry.unresolved,false);
+ assert.deepEqual(entry.charges.filter(c=>c.name==='合作伙伴计划').map(c=>[c.sku,c.amount]),[['42',315],['43',-75]]);
+ assert.equal(entry.charges.reduce((n,c)=>n+c.amount,0),entry.total);
+ assert.equal(posting('62',products).charges.length,4);
+ for(const total of ['65.15','64','64.41']){
+  const mismatch=posting(total,products);
+  assert.match(mismatch.unresolvedReason,/coinvestment.*total_amount/);
+  assert.deepEqual(mismatch.charges.map(c=>[c.name,c.amount]),[['未拆分流水 · 待核实',cents(total)]]);
+ }
+ const withService={...sale,delivery:{services:[{...fee(999,'3.15'),description:'Программы партнёров'}]}};
+ assert.equal(posting('83.15',[withService]).charges.length,3);
+ assert.match(posting('86.30',[withService]).unresolvedReason,/已有费用明细/);
+ for(const invalid of [money(''),money('3.15','USD')]){
+  assert.throws(()=>posting('83.15',[{...sale,commission:{...sale.commission,coinvestment:invalid}}]),/partner.*commission.coinvestment/);
+ }
+});
+
 test('item, non-item and container charges preserve signs, codes and SKU attribution',()=>{
  const rows=[
   {item_fees:{fees:[{sku:42,quantity:3,fees:[fee(46,'-2'),fee(41,'-3')]}]}},
@@ -104,6 +127,19 @@ function summary(raw=block,records=master,rates={[day]:10}){
  const {days:[d],financeSources}=projectDays([raw],records);
  return cloudSettlement({finance:d.finance,orders:d.orderLines,product:productIndex(records),sources:financeSources,dates:new Set([day]),rates});
 }
+test('partner and service credits stay separate from sales and reconcile against SKU costs',()=>{
+ const original='Пересчёт стоимости услуг';
+ const rules=[...master,{tab:'费用映射',cells:[null,'服务费用重新核算','店铺服务','店铺服务费-具体','按流水',null,original]}];
+ const result=summary({...block,finance:[row('销售入账',90,'order'),row('销售冲回',-20,'back'),
+  row('销售佣金',-10,'order'),row('销售佣金',2,'back'),row('合作伙伴计划',3.15,'order'),
+  row('合作伙伴计划',-0.75,'back'),row('服务费调整',1.23,'service')],
+  feeCodes:['','','69','69','','','154'],feeOriginals:{6:original},settledUnits:{0:1,1:-1}},rules);
+ assert.equal(result.rev,70);
+ assert.deepEqual(result.expenses,{lines:[['平台费用',8],['店铺服务费',-1.23],['待分类 · 合作伙伴计划',-2.4]],
+  positive:8,credit:-3.63,net:4.37});
+ assert.equal(result.expenseRows[0].slice(4).reduce((s,n)=>s+cents(n),0),437);
+ assert.equal(result.profit,65.63);
+});
 test('native expense columns, signed net subjects, overrides and settled cost use the effective version',()=>{
  const corrected={tab:'数据修正',cells:['A',day,'storage','42','费用金额','46',-9,-9,'修正',-12,'checked']};
  const result=summary(block,[...master,corrected]);

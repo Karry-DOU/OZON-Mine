@@ -61,6 +61,7 @@ export function decodeAccrual(a:Accrual,day:string):Entry{
     return rows;
   }
   const total=parse(a.total_amount,'total_amount'),charges:Charge[]=[];
+  const partners:Charge[]=[];
   const checks:string[]=[];
   const sum=(lines:Charge[])=>lines.reduce((s,c)=>s+BigInt(c.amount),BigInt(0));
   function add(name:string,amount:number,sku:unknown,code?:string,originalName?:string,settledUnits?:number){
@@ -75,8 +76,7 @@ export function decodeAccrual(a:Accrual,day:string):Entry{
   for(const [i,product] of list(a.posting?.products,'posting.products').entries()){
     const path='posting.products['+i+']',c=product.commission;
     if(c){
-      // The realized sale and final commission take precedence. Buyer prices, bonuses,
-      // co-investment and the list commission are not additional ledger lines.
+      // Buyer prices, bonus points and the list commission never supplement realized amounts.
       const sale=c.sale_amount!=null?'sale_amount':'seller_price';
       const commission=c.commission!=null?'commission':'sale_commission';
       if(c[sale]!=null){
@@ -86,6 +86,10 @@ export function decodeAccrual(a:Accrual,day:string):Entry{
         add(amount<0?'销售冲回':'销售入账',amount,product.sku,undefined,undefined,units);
       }
       if(c[commission]!=null)add('销售佣金',parse(c[commission],path+'.commission.'+commission),product.sku,'69');
+      if(c.sale_amount!=null&&c.coinvestment!=null){
+        const amount=parse(c.coinvestment,path+'.commission.coinvestment');
+        if(amount)partners.push({name:'合作伙伴计划',amount,sku:String(product.sku??'')});
+      }
     }
     const services=list(product.delivery?.services,path+'.delivery.services');
     const delivery=product.delivery?.total_accrued;
@@ -114,7 +118,17 @@ export function decodeAccrual(a:Accrual,day:string):Entry{
   groups(a.item_fees?.fees,'item_fees.fees');
   if(a.non_item_fee)fee(a.non_item_fee,'non_item_fee');
   groups(a.container_fees?.fees,'container_fees.fees');
-  const difference=BigInt(total)-sum(charges);
+  let difference=BigInt(total)-sum(charges);
+  // Only the complete set of explicit partner amounts may reconcile a posting.
+  // Never pick a subset, infer a charge from a remainder, or duplicate a named service.
+  if(difference!==BigInt(0)&&partners.length&&!checks.length){
+    const partnerTotal=sum(partners);
+    if(charges.some(c=>c.originalName==='Программы партнёров'))checks.push('合作伙伴计划已有费用明细，未重复计入');
+    else if(difference===partnerTotal){
+      charges.push(...partners);
+      difference=BigInt(0);
+    }else checks.push('commission.coinvestment 合计与差额不符');
+  }
   if(difference!==BigInt(0)){
     if(!charges.length)checks.push('未找到有效的销售、配送或费用明细');
     checks.push('total_amount 与已解析明细相差 '+difference+(currency==='RUB'?' 戈比':' 个最小货币单位'));
